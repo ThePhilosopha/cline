@@ -51,15 +51,6 @@ import type {
 	ProviderModelsResponse,
 	ProviderSettingsUpdate,
 } from "@/lib/provider-schema";
-import {
-	type HubAccent,
-	type HubTheme,
-	readStoredHubAccent,
-	readStoredHubTheme,
-	readSystemHubTheme,
-	setStoredHubAccent,
-	setStoredHubTheme,
-} from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import {
 	MarketplaceExplorerView,
@@ -75,6 +66,10 @@ import { DebugContent } from "./debug-view";
 import { HubPanel } from "./hub-panel";
 import { ImportContent } from "./import-view";
 import { KeybindingsContent } from "./keybindings-view";
+import {
+	NimbleAmbientSwitch,
+	NimbleThemeCard,
+} from "@/components/nimble/nimble-theme-switcher";
 import { LocalModelsContent } from "./local-models-view";
 import { NotificationSettings } from "./notification-settings";
 import {
@@ -691,29 +686,7 @@ export function SettingsView({
 	);
 }
 
-/**
- * Swatches shown in the accent picker. The swatch color is the accent's
- * light-mode primary (see the [data-cline-accent] blocks in globals.css);
- * violet reads the live brand token so it always matches the default theme.
- */
-const ACCENT_OPTIONS: { id: HubAccent; label: string; swatch: string }[] = [
-	{ id: "violet", label: "Violet", swatch: "var(--brand-violet)" },
-	{ id: "graphite", label: "Graphite", swatch: "oklch(0.27 0.012 248)" },
-	{ id: "cyan", label: "Cyan", swatch: "oklch(0.6 0.12 222)" },
-	{ id: "pink", label: "Pink", swatch: "oklch(0.75 0.1 354)" },
-	{ id: "espresso", label: "Espresso", swatch: "oklch(0.36 0.035 35)" },
-	{ id: "ember", label: "Ember", swatch: "oklch(0.6 0.19 33)" },
-];
-
 function GeneralSettingsContent() {
-	const [theme, setTheme] = useState<HubTheme>(() => {
-		if (typeof window === "undefined") return "light";
-		return readStoredHubTheme() ?? readSystemHubTheme();
-	});
-	const [accent, setAccent] = useState<HubAccent>(() => {
-		if (typeof window === "undefined") return "violet";
-		return readStoredHubAccent();
-	});
 	const [fontSize, setFontSize] = useState(() => {
 		if (typeof window === "undefined") return DEFAULT_APP_FONT_SIZE;
 		return readStoredAppFontSize();
@@ -807,15 +780,6 @@ function GeneralSettingsContent() {
 		}
 	};
 
-	const updateTheme = (darkModeEnabled: boolean) => {
-		const nextTheme = darkModeEnabled ? "dark" : "light";
-		setTheme(setStoredHubTheme(nextTheme));
-	};
-
-	const updateAccent = (nextAccent: HubAccent) => {
-		setAccent(setStoredHubAccent(nextAccent));
-	};
-
 	const updateFontSizePreference = (nextFontSize: number) => {
 		if (isAppFontSize(nextFontSize)) {
 			setFontSize(setStoredAppFontSize(nextFontSize));
@@ -858,19 +822,6 @@ function GeneralSettingsContent() {
 			/>
 			<section className="max-w-344">
 				<NotificationSettings />
-				<div className="flex py-4 items-center justify-between gap-5 border-b max-[720px]:flex-col max-[720px]:items-stretch max-[720px]:py-4">
-					<div className="flex flex-col gap-1">
-						<p className="text-base font-semibold text-foreground">Dark mode</p>
-						<p className="text-sm text-muted-foreground">
-							Keep the desktop interface in dark mode on this browser.
-						</p>
-					</div>
-					<Switch
-						aria-label="Dark mode"
-						checked={theme === "dark"}
-						onCheckedChange={updateTheme}
-					/>
-				</div>
 				<div className="flex items-center justify-between gap-5 border-b py-4 max-[720px]:flex-col max-[720px]:items-stretch">
 					<div className="flex flex-col gap-1">
 						<p className="text-base font-semibold text-foreground">Font size</p>
@@ -918,39 +869,33 @@ function GeneralSettingsContent() {
 						</output>
 					</div>
 				</div>
-				<div className="flex py-4 items-center justify-between gap-5 border-b max-[720px]:flex-col max-[720px]:items-stretch max-[720px]:py-4">
+				<div className="flex flex-col gap-2 border-b py-4">
+					<div className="flex flex-col gap-1">
+						<p className="text-base font-semibold text-foreground">Theme</p>
+						<p className="text-sm text-muted-foreground">
+							Pick Nimble's colour theme. It sets the backdrop and accents
+							together.
+						</p>
+					</div>
+					<NimbleThemeCard />
+				</div>
+				<div className="flex items-center justify-between gap-5 border-b py-4 max-[720px]:flex-col max-[720px]:items-stretch">
 					<div className="flex flex-col gap-1">
 						<p className="text-base font-semibold text-foreground">
-							Accent color
+							Move the background gently
 						</p>
 						<p className="text-sm text-muted-foreground">
-							Tint buttons, links, and highlights across the app.
+							Let the coloured lights behind Nimble drift very slowly. Off
+							automatically if your computer asks for reduced motion.
 						</p>
 					</div>
-					<div className="flex shrink-0 items-center gap-2">
-						{ACCENT_OPTIONS.map((option) => (
-							<button
-								aria-label={option.label}
-								aria-pressed={accent === option.id}
-								className={cn(
-									"size-7 rounded-full border border-foreground/10 transition-transform hover:scale-110",
-									accent === option.id &&
-										"ring-2 ring-ring ring-offset-2 ring-offset-background",
-								)}
-								key={option.id}
-								onClick={() => updateAccent(option.id)}
-								style={{ backgroundColor: option.swatch }}
-								title={option.label}
-								type="button"
-							/>
-						))}
-					</div>
+					<NimbleAmbientSwitch />
 				</div>
 				<div className="flex items-center justify-between gap-5 border-b py-4 max-[720px]:flex-col max-[720px]:items-stretch">
 					<div className="flex flex-col gap-1">
 						<p className="text-base font-semibold text-foreground">App icon</p>
 						<p className="text-sm text-muted-foreground">
-							Pick the icon Cline shows in the {appIconLocation}.
+							Pick the icon Nimble shows in the {appIconLocation}.
 						</p>
 						{appIconError ? (
 							<p className="mt-2 text-xs text-destructive" role="alert">
@@ -1021,7 +966,7 @@ function GeneralSettingsContent() {
 					<div className="flex flex-col gap-1">
 						<p className="text-base font-semibold text-foreground">Telemetry</p>
 						<p className="text-sm text-muted-foreground">
-							Enable error and usage reports to help improve Cline.
+							Enable error and usage reports to help improve Nimble.
 						</p>
 						{telemetryError ? (
 							<p className="mt-2 text-xs text-destructive" role="alert">
@@ -1042,7 +987,7 @@ function GeneralSettingsContent() {
 							New user experience
 						</p>
 						<p className="text-sm text-muted-foreground">
-							Replay the first-run experience new users see when they open Cline
+							Replay the first-run experience new users see when they open Nimble
 							for the first time.
 						</p>
 					</div>

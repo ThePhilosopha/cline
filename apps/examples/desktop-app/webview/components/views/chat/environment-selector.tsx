@@ -66,10 +66,10 @@ export function buildEnvironmentSelectorModel(
 
 	return {
 		activeKind: localSelected ? "local" : "remote",
-		activeLabel: activeRemote?.label ?? (localSelected ? "Local" : "Remote"),
+		activeLabel: activeRemote?.label ?? (localSelected ? "This computer" : "Another computer"),
 		local: {
 			id: LOCAL_WORKSPACE_ENVIRONMENT_ID,
-			label: "Local",
+			label: "This computer",
 			kind: "local",
 			selected: localSelected,
 		},
@@ -149,11 +149,11 @@ export function EnvironmentSelector({
 		<DropdownMenu onOpenChange={setOpen} open={open}>
 			<DropdownMenuTrigger asChild>
 				<Button
-					aria-label={`Environment: ${activeLabel}`}
+					aria-label={`Working on: ${activeLabel}`}
 					className="size-9 shrink-0 rounded-md border border-border/70 bg-background/80 p-0 text-foreground shadow-none transition-colors hover:bg-accent hover:text-foreground"
 					disabled={busy}
 					id="environment-selector-btn"
-					title={`Environment: ${activeLabel}`}
+					title={`Working on: ${activeLabel}`}
 					variant="ghost"
 				>
 					{busy ? (
@@ -173,7 +173,7 @@ export function EnvironmentSelector({
 					onSelect={() => void selectEnvironment(model.local.id)}
 				>
 					<Laptop />
-					<span className="uppercase">{model.local.label}</span>
+					<span>{model.local.label}</span>
 					{optionStatus(model.local)}
 					{!cloudSelected && model.local.selected ? (
 						<Check className="ml-auto" />
@@ -193,7 +193,7 @@ export function EnvironmentSelector({
 							}}
 						>
 							<Cloud className="size-4" />
-							<span className="uppercase">Cloud</span>
+							<span>Cloud</span>
 							{!cloudEnabled ? (
 								<span className="ml-auto rounded bg-muted px-1.5 py-0.5 text-[10px] font-normal normal-case tracking-normal text-muted-foreground">
 									Coming soon
@@ -207,9 +207,9 @@ export function EnvironmentSelector({
 
 				<DropdownMenuSeparator />
 				<div className="flex items-center justify-between">
-					<DropdownMenuLabel className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+					<DropdownMenuLabel className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
 						<Server className="size-4" />
-						Remote
+						Another computer
 					</DropdownMenuLabel>
 					<DropdownMenuItem
 						aria-label="Add SSH Host"

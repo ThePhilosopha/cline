@@ -425,22 +425,25 @@ describe("DesktopClient command deadlines", () => {
 });
 
 describe("DesktopClient endpoint resolution", () => {
+	// The native shell is Wails; isTauriAvailable() (kept name) detects the
+	// Wails runtime global and the bridge's invoke() is the command path.
 	const tauriInvoke = vi.fn<(command: string) => Promise<string>>();
 
 	beforeEach(() => {
 		tauriInvoke.mockReset();
 		delete (window as unknown as Record<string, unknown>)
 			.__SIDECAR_WS_ENDPOINT__;
-		(window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
-		vi.doMock("@tauri-apps/api/core", () => ({ invoke: tauriInvoke }));
+		vi.doMock("@/lib/native-bridge", () => ({
+			invoke: tauriInvoke,
+			isNativeShellAvailable: () => true,
+		}));
 	});
 
 	afterEach(() => {
-		delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
-		vi.doUnmock("@tauri-apps/api/core");
+		vi.doUnmock("@/lib/native-bridge");
 	});
 
-	it("keeps retrying when the Tauri shell reports the backend endpoint is not ready yet", async () => {
+	it("keeps retrying when the native shell reports the backend endpoint is not ready yet", async () => {
 		tauriInvoke
 			.mockRejectedValueOnce(new Error("desktop backend endpoint not ready"))
 			.mockResolvedValue("ws://127.0.0.1:3126/transport?approval_token=fresh");

@@ -10,6 +10,14 @@ import { createCloudSessionTestRuntime } from "./cloud-session-test-runtime";
 import type { CloudSessionManager, CloudSessionRecord } from "./cloud-sessions";
 import type { LiveSession, SidecarContext } from "./types";
 
+// Tests inherited Cline behaviour, so Nimble's fixed "removed" stage is off.
+vi.mock("../webview/lib/cline-provider-stage", async (importOriginal) => ({
+	...(await importOriginal<
+		typeof import("../webview/lib/cline-provider-stage")
+	>()),
+	NIMBLE_CLINE_PROVIDER_STAGE: undefined,
+}));
+
 const createCoreMock = vi.hoisted(() => vi.fn());
 const connectMock = vi.hoisted(() => vi.fn());
 const ensureCompatibleLocalHubUrlMock = vi.hoisted(() => vi.fn());

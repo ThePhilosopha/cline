@@ -257,7 +257,7 @@ export function WorkspaceSelector({
 							variant="ghost"
 							aria-label={
 								hasGit
-									? `Workspace ${workspaceName}, branch ${currentBranch}`
+									? `Project ${workspaceName}, branch ${currentBranch}`
 									: `Folder ${workspaceName}`
 							}
 							className="flex max-w-full min-w-0 items-center gap-1 h-auto px-1 py-0.5 hover:text-foreground transition-colors max-[560px]:size-7 max-[560px]:justify-center max-[560px]:p-0 text-sm"
@@ -326,7 +326,7 @@ export function WorkspaceSelector({
 								value={search}
 								onChange={(e) => setSearch(e.target.value)}
 								placeholder={
-									hasGit ? "Search workspaces & branches" : "Search workspaces"
+									hasGit ? "Search projects and branches" : "Search projects"
 								}
 								className="h-8 flex-1 border-0 bg-transparent px-0 py-0 text-xs shadow-none focus-visible:ring-0 dark:bg-transparent"
 							/>
@@ -366,7 +366,7 @@ export function WorkspaceSelector({
 											<div className="px-2 py-2 text-xs text-muted-foreground">
 												{looksLikeFolderPath(search)
 													? "Press the option above to open this folder"
-													: "No workspaces found — type a full folder path to add one"}
+													: "No projects found — type a full folder path to open one"}
 											</div>
 										) : (
 											filteredWorkspaces.map((wp) => {

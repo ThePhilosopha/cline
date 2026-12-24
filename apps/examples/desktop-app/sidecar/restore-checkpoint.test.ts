@@ -10,6 +10,14 @@ import {
 import { useIsolatedTrustList } from "./session-test-helpers";
 import type { SidecarContext } from "./types";
 
+// Tests inherited Cline behaviour, so Nimble's fixed "removed" stage is off.
+vi.mock("../webview/lib/cline-provider-stage", async (importOriginal) => ({
+	...(await importOriginal<
+		typeof import("../webview/lib/cline-provider-stage")
+	>()),
+	NIMBLE_CLINE_PROVIDER_STAGE: undefined,
+}));
+
 const originalDataDir = process.env.CLINE_SESSION_DATA_DIR;
 let dataDir: string;
 

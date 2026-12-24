@@ -7,8 +7,8 @@ Tauri desktop shell + desktop backend (`sidecar/`) + Next.js UI for running and 
 From `apps/examples/desktop-app/`:
 
 - `bun run dev:headless` - Next.js UI (`http://localhost:3125`) and sidecar backend with a fresh shared approval credential
-- `bun run dev:web` - Next.js UI only (approval-gated tools require `dev:headless` or the native app)
-- `bun run dev:sidecar` - sidecar backend only (approval-gated tools require `dev:headless` or the native app)
+- `bun run dev:web` - Next.js UI only (cannot reach a backend without its token: use `dev:headless` or the native app)
+- `bun run dev:sidecar` - sidecar backend only (every connection needs its `approval_token`, printed in the ready line)
 - `bun run dev` - Tauri desktop dev
 - `bun run build:web` - build production web assets only (includes the shared UI build)
 - `bun run build` - build web assets and the desktop runtime

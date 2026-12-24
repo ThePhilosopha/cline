@@ -342,16 +342,16 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 		<div className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground">
 			<header className="flex shrink-0 items-end justify-between gap-6 px-18 pb-7 pt-10 max-[1200px]:px-8 max-md:pl-12 max-[720px]:flex-col max-[720px]:items-stretch max-[720px]:pr-4 max-[720px]:pt-5">
 				<div className="min-w-0">
-					<h1 className="text-3xl font-semibold">Sessions</h1>
+					<h1 className="text-3xl font-semibold">Conversations</h1>
 					<p className="mt-3 text-base leading-6 text-muted-foreground">
-						Recent sessions across clients and workspaces.
+						Recent conversations, wherever you started them.
 					</p>
 				</div>
 				<div className="flex min-w-0 items-center gap-2">
 					<div className="relative min-w-44 max-w-72 flex-1">
 						<Search className="-translate-y-1/2 pointer-events-none absolute left-2.5 top-1/2 size-4 text-muted-foreground" />
 						<Input
-							aria-label="Search sessions"
+							aria-label="Search conversations"
 							className="h-8 pl-8"
 							onChange={(event) => setQuery(event.target.value)}
 							placeholder="Search"
@@ -359,11 +359,11 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 						/>
 					</div>
 					<Button
-						aria-label="Import sessions from other tools"
+						aria-label="Import conversations from other tools"
 						className="h-8 rounded-md px-2.5"
 						onClick={() => setImportDialogOpen(true)}
 						size="sm"
-						title="Import sessions from Claude Code, Codex, or opencode"
+						title="Import conversations from other tools"
 						type="button"
 						variant="outline"
 					>
@@ -373,10 +373,10 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>
 							<Button
-								aria-label="Sort sessions"
+								aria-label="Sort conversations"
 								className="h-8 rounded-md px-2.5"
 								size="sm"
-								title="Sort sessions"
+								title="Sort conversations"
 								type="button"
 								variant="outline"
 							>
@@ -405,10 +405,10 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 					>
 						<DropdownMenuTrigger asChild>
 							<Button
-								aria-label="Filter sessions"
+								aria-label="Filter conversations"
 								className="h-8 rounded-md px-2.5"
 								size="sm"
-								title="Filter sessions"
+								title="Filter conversations"
 								type="button"
 								variant={sessionFilters.length > 0 ? "default" : "outline"}
 							>
@@ -452,10 +452,10 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 			</header>
 
 			<section className="min-h-0 flex-1 overflow-auto px-18 pb-10 max-[1200px]:px-8 max-[720px]:px-4">
-				<div className="min-w-240 overflow-hidden rounded-lg border bg-card">
+				<div className="n-sessions-card min-w-240 overflow-hidden rounded-lg border">
 					<div className="grid grid-cols-[minmax(14rem,1.35fr)_minmax(9rem,0.8fr)_minmax(12rem,1fr)_7rem_5rem_6rem_1.75rem] gap-x-4 bg-muted/40 px-4 py-3 text-sm font-medium text-muted-foreground">
 						<span>Title</span>
-						<span>Workspace</span>
+						<span>Project</span>
 						<span>Model</span>
 						<span>Tokens</span>
 						<span>Cost</span>
@@ -594,7 +594,7 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 												<span className="sr-only">Open session: </span>
 												<SessionStatus
 													className="shrink-0"
-													label={`Session status: ${thread.status}`}
+													label={`Conversation status: ${thread.status}`}
 													showLabel={false}
 													style={
 														{
@@ -632,7 +632,7 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 														? thread.repoUrl || "Cloud repository"
 														: workspace
 															? basenamePath(workspace)
-															: "No workspace"}
+															: "No project"}
 												</span>
 											</span>
 											<span
@@ -656,7 +656,7 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 										<DropdownMenu>
 											<DropdownMenuTrigger asChild>
 												<button
-													aria-label={`Session actions for ${thread.title}`}
+													aria-label={`Conversation actions for ${thread.title}`}
 													className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 													disabled={Boolean(pendingKind)}
 													type="button"
@@ -804,11 +804,11 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 			>
 				<AlertDialogContent>
 					<AlertDialogHeader>
-						<AlertDialogTitle>Delete session?</AlertDialogTitle>
+						<AlertDialogTitle>Delete this conversation?</AlertDialogTitle>
 						<AlertDialogDescription>
 							{deleteCandidate?.origin === "cloud"
-								? `This deletes "${deleteCandidate?.title ?? "this session"}" and its cloud workspace.`
-								: `This removes "${deleteCandidate?.title ?? "this session"}" from local history.`}
+								? `This deletes "${deleteCandidate?.title ?? "this conversation"}" and its cloud files.`
+								: `This removes "${deleteCandidate?.title ?? "this conversation"}" from this computer.`}
 							{deleteCandidate?.origin !== "cloud" &&
 							isTaskWorktreePath(deleteCandidate?.workspacePath ?? "")
 								? ` ${TASK_WORKTREE_DELETE_WARNING}`

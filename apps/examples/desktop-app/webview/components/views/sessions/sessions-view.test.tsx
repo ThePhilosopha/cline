@@ -133,7 +133,7 @@ describe("SessionsView table", () => {
 			.map((node) => node.textContent);
 		expect(headers).toEqual([
 			"Title",
-			"Workspace",
+			"Project",
 			"Model",
 			"Tokens",
 			"Cost",
@@ -233,7 +233,7 @@ describe("SessionsView table", () => {
 		await view.render();
 
 		const search = container.querySelector<HTMLInputElement>(
-			'input[aria-label="Search sessions"]',
+			'input[aria-label="Search conversations"]',
 		);
 		expect(search).not.toBeNull();
 		await act(async () => {
@@ -255,7 +255,7 @@ describe("SessionsView table", () => {
 		await view.render();
 
 		const filterButton = container.querySelector<HTMLButtonElement>(
-			'button[aria-label="Filter sessions"]',
+			'button[aria-label="Filter conversations"]',
 		);
 		await act(async () => {
 			filterButton?.dispatchEvent(
@@ -270,7 +270,7 @@ describe("SessionsView table", () => {
 
 		view.loadAllSessions.mockClear();
 		const sortButton = container.querySelector<HTMLButtonElement>(
-			'button[aria-label="Sort sessions"]',
+			'button[aria-label="Sort conversations"]',
 		);
 		await act(async () => {
 			sortButton?.dispatchEvent(
@@ -306,7 +306,7 @@ describe("SessionsView table", () => {
 			await view.render();
 
 			const actions = container.querySelector<HTMLButtonElement>(
-				`button[aria-label="Session actions for ${thread.title}"]`,
+				`button[aria-label="Conversation actions for ${thread.title}"]`,
 			);
 			await act(async () => {
 				actions?.dispatchEvent(
@@ -325,7 +325,7 @@ describe("SessionsView table", () => {
 				deleteItem?.click();
 			});
 
-			expect(document.body.textContent).toContain("Delete session?");
+			expect(document.body.textContent).toContain("Delete this conversation?");
 			expect(document.body.textContent).toContain(TASK_WORKTREE_DELETE_WARNING);
 		} finally {
 			registerTaskWorktreeRoot("");

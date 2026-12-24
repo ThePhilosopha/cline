@@ -32,21 +32,24 @@ export const DESKTOP_CLI_NAME = "cline-cli";
 export const DESKTOP_BACKEND_BUNDLE = `${BIN_DIR}/desktop-backend/index.js`;
 export const REMOTE_CLI_DIR = `${BIN_DIR}/remote-helpers`;
 
+// Resolves the Bun cross-compile triple from the host OS/architecture.
+// Upstream asked `rustc -vV` for this; Nimble has no Rust toolchain, so the
+// values are mapped directly from process.platform / process.arch. TARGET
+// still overrides (CI cross-builds).
 export const resolveTargetTriple = async (): Promise<string> => {
-	const fromEnv = process.env.TAURI_ENV_TARGET_TRIPLE ?? process.env.TARGET;
+	const fromEnv = process.env.NIMBLE_TARGET ?? process.env.TARGET;
 	if (fromEnv?.trim()) {
 		return fromEnv.trim();
 	}
-
-	const rustcVersion = await $`rustc -vV`.text();
-	const hostLine = rustcVersion
-		.split("\n")
-		.find((line) => line.startsWith("host: "));
-	const host = hostLine?.slice("host: ".length).trim();
-	if (!host) {
-		throw new Error("failed to resolve Rust host target triple");
-	}
-	return host;
+	const platform = process.platform;
+	const arch = process.arch;
+	if (platform === "darwin" && arch === "arm64") return "aarch64-apple-darwin";
+	if (platform === "darwin" && arch === "x64") return "x86_64-apple-darwin";
+	if (platform === "win32" && arch === "x64") return "x86_64-pc-windows-msvc";
+	if (platform === "win32" && arch === "arm64") return "aarch64-pc-windows-msvc";
+	if (platform === "linux" && arch === "x64") return "x86_64-unknown-linux-gnu";
+	if (platform === "linux" && arch === "arm64") return "aarch64-unknown-linux-gnu";
+	throw new Error(`unsupported host for the desktop runtime: ${platform}/${arch}`);
 };
 
 // Bun cross-compiles --compile binaries, so a CI runner can produce the CLI
@@ -142,7 +145,13 @@ const bundleDesktopBackend = async (): Promise<void> => {
 // Bun skips the download when `$BUN_INSTALL_CACHE_DIR/bun-<target>-v<version>`
 // already exists, so seed those two files from the @oven/bun-<target> npm
 // packages first; desktop-publish.yml does exactly that in its Windows job.
+// Remote Environments (SSH) need a Linux CLI copy shipped beside the app.
+// Nimble v0.1 is a local macOS app and the two cross-compiled CLIs add ~200 MB
+// to the bundle, so they are opt-in: set NIMBLE_BUNDLE_REMOTE_CLI=1 to build
+// them. The spawn code in Go already passes CLINE_REMOTE_HELPER_DIRECTORY
+// when the folder exists, so nothing else changes when they are enabled.
 const buildRemoteClis = async (): Promise<void> => {
+	if (process.env.NIMBLE_BUNDLE_REMOTE_CLI !== "1") return;
 	for (const targetTriple of [
 		"x86_64-unknown-linux-gnu",
 		"aarch64-unknown-linux-gnu",
@@ -186,8 +195,12 @@ const main = async () => {
 	// architectures), which needs the target platforms' OpenTUI native
 	// packages in addition to the host's.
 	const needed: Array<[string, string]> = [
-		["linux", "x64"],
-		["linux", "arm64"],
+		...(process.env.NIMBLE_BUNDLE_REMOTE_CLI === "1"
+			? ([
+					["linux", "x64"],
+					["linux", "arm64"],
+				] as Array<[string, string]>)
+			: []),
 		...(targetTriple === "universal-apple-darwin"
 			? ([
 					["darwin", "x64"],

@@ -116,7 +116,7 @@ function AgentHeaderImpl({
 	const statusTone = sessionStatusTone(status);
 	const statusColor = sessionStatusColor(status);
 	const threadTitle = useMemo(
-		() => normalizeTitle(title?.trim()) || "New Session",
+		() => normalizeTitle(title?.trim()) || "New conversation",
 		[title],
 	);
 
@@ -229,7 +229,7 @@ function AgentHeaderImpl({
 							/>
 						) : (
 							<Button
-								aria-label="New session"
+								aria-label="New conversation"
 								onClick={() => onNewThread?.()}
 								size="icon-xs"
 								variant="toolbar"
@@ -243,7 +243,7 @@ function AgentHeaderImpl({
 		>
 			<SessionStatus
 				className="shrink-0 font-mono"
-				label={`Session status: ${status}`}
+				label={`Conversation status: ${status}`}
 				showLabel={false}
 				style={
 					{
@@ -313,7 +313,7 @@ function AgentHeaderImpl({
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
 					<Button
-						aria-label="Session actions"
+						aria-label="Conversation actions"
 						className="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
 						id="show-more-btn"
 						variant="ghost"
@@ -330,7 +330,7 @@ function AgentHeaderImpl({
 						onClick={triggerDeleteSession}
 					>
 						<Trash2 className="size-4" />
-						<span>{deletingSession ? "Deleting..." : "Delete session"}</span>
+						<span>{deletingSession ? "Deleting..." : "Delete conversation"}</span>
 					</DropdownMenuItem>
 				</DropdownMenuContent>
 			</DropdownMenu>

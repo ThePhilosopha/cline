@@ -438,7 +438,7 @@ describe("installed connectors", () => {
 			),
 		);
 		expect(container.textContent).toContain(
-			"Sign in to Cline to use connectors",
+			"Sign in to Nimble to use connectors",
 		);
 		expect(container.textContent).not.toContain("Browse");
 		expect(
@@ -472,7 +472,7 @@ describe("installed connectors", () => {
 			),
 		);
 		expect(container.textContent).toContain(
-			"Sign in to Cline to use connectors",
+			"Sign in to Nimble to use connectors",
 		);
 		expect(button("Sign in")).toBeDefined();
 		expect(button("Create account")).toBeUndefined();

@@ -13,8 +13,9 @@ import {
 	Loader2,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ClineLogo } from "@/components/cline-logo";
 import { ImportSessionsDialog } from "@/components/import-sessions-dialog";
+import { NimbleMark } from "@/components/nimble/nimble-logo";
+import { NimbleOrb } from "@/components/nimble/nimble-orb";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
@@ -303,15 +304,15 @@ function WelcomeStep({ onContinue }: { onContinue: () => void }) {
 	return (
 		<OnboardingContent surface="transparent">
 			<div className="flex flex-col items-center py-4 text-center">
-				<div className="w-full">
-					<AgentWelcomeHero variant="bot-only" />
-				</div>
-				<h1 className="mt-5 text-4xl font-semibold text-foreground">Cline</h1>
-				<p className="mt-2 text-lg text-foreground">Build software your way</p>
+				<NimbleOrb size="sm" />
+				<h1 className="mt-5 text-4xl font-semibold text-foreground">Nimble</h1>
+				<p className="mt-2 text-lg text-foreground">
+					Your assistant for writing, research and work
+				</p>
 				<p className="mt-6 text-md text-muted-foreground">
-					Cline is an AI coding agent. It reads your code, edits files, runs
-					commands, and works through tasks with you — in any project on your
-					machine.
+					Nimble helps you write, summarise, research and get things done in
+					plain language. It works with the files on this computer, and you
+					always stay in charge of what it changes.
 				</p>
 				<Button
 					className="mt-8 w-full max-w-64"
@@ -403,7 +404,7 @@ function ConnectStep({
 				// A typed not-authenticated result means the sidecar found no
 				// usable credential after the save — the key did not stick.
 				if (isClineAccountNotAuthenticatedResult(verified)) {
-					throw new Error("no Cline account credentials were found");
+					throw new Error("no Nimble account credentials were found");
 				}
 			} catch (verifyError) {
 				// Roll back the persisted key so an unusable credential does
@@ -524,14 +525,14 @@ function ConnectStep({
 		<SetupOptionCard
 			id="cline"
 			onSelect={() => setSelectedMethod("cline")}
-			selectLabel={signUpPaused ? "Sign in to Cline" : "Sign in with Cline"}
+			selectLabel={signUpPaused ? "Sign in to Nimble" : "Sign in with Nimble"}
 			selected={selectedMethod === "cline"}
 		>
 			<SetupOptionHeader
 				accessory={signUpPaused ? null : recommendedBadge}
 				description={
 					signUpPaused ? (
-						"Use your existing Cline account"
+						"Use your existing Nimble account"
 					) : (
 						<ul className="flex flex-col gap-1">
 							{CLINE_SIGN_IN_BENEFITS.map((benefit) => (
@@ -546,8 +547,8 @@ function ConnectStep({
 						</ul>
 					)
 				}
-				icon={<ClineLogo className="size-5" />}
-				title={signUpPaused ? "Sign in to Cline" : "Sign in with Cline"}
+				icon={<NimbleMark className="size-7 rounded-[9px]" />}
+				title={signUpPaused ? "Sign in to Nimble" : "Sign in with Nimble"}
 			/>
 			{user ? (
 				<div className="mt-6 flex flex-wrap items-center justify-end gap-6">
@@ -644,7 +645,7 @@ function ConnectStep({
 						type="button"
 						variant="ghost"
 					>
-						Use a Cline API key
+						Use a Nimble API key
 						<ChevronDown aria-hidden="true" className="size-3.5" />
 					</Button>
 					<ExpandablePanel
@@ -655,7 +656,7 @@ function ConnectStep({
 						<div className="flex flex-col gap-2 pt-3 ml-2 max-[720px]:ml-0">
 							<div className="flex flex-wrap items-center gap-2">
 								<Input
-									aria-label="Cline API key"
+									aria-label="Nimble API key"
 									autoComplete="off"
 									className="min-w-52 flex-1 bg-background"
 									disabled={clineKeySaving}
@@ -672,7 +673,7 @@ function ConnectStep({
 											void connectWithClineApiKey();
 										}
 									}}
-									placeholder="Cline API key"
+									placeholder="Nimble API key"
 									type="password"
 									value={clineApiKey}
 								/>
@@ -729,45 +730,16 @@ function ConnectStep({
 					<ArrowLeft className="size-4" />
 				</IconButton>
 				<h1 className="mt-6 text-2xl font-semibold tracking-tight text-foreground">
-					Set up Cline
+					Set up Nimble
 				</h1>
 				<p className="mt-4 text-sm text-muted-foreground">
-					Choose how Cline connects to models. You can add more providers
+					Choose how Nimble connects to models. You can add more providers
 					anytime in Settings.
 				</p>
 			</div>
 
 			<div className="mt-8 flex flex-col gap-3">
 				{signUpPaused ? null : clineCard}
-				<SetupOptionCard
-					id="local"
-					onSelect={() => {
-						setSelectedMethod("local");
-						setClineKeyFormExpanded(false);
-					}}
-					selectLabel="Run local model"
-					selected={selectedMethod === "local"}
-				>
-					<SetupOptionHeader
-						accessory={signUpPaused ? recommendedBadge : null}
-						description="An open model runs on your own hardware with Ollama or LM Studio. Free, no account, and your code stays on this machine."
-						icon={<Laptop className="size-4" />}
-						title="Run local model"
-					/>
-					<ExpandablePanel expanded={selectedMethod === "local"}>
-						<div className="flex justify-end pt-6">
-							<Button
-								onClick={onOpenLocalModels}
-								size="md"
-								tone="accent"
-								type="button"
-								variant="fill"
-							>
-								Choose a local model
-							</Button>
-						</div>
-					</ExpandablePanel>
-				</SetupOptionCard>
 				<SetupOptionCard
 					id="api-key"
 					onSelect={() => {
@@ -778,6 +750,7 @@ function ConnectStep({
 					selected={selectedMethod === "api-key"}
 				>
 					<SetupOptionHeader
+						accessory={signUpPaused ? recommendedBadge : null}
 						description="Anthropic, OpenAI, OpenRouter, and more."
 						icon={<KeyRound className="size-4" />}
 						title="Use your own API key"
@@ -874,7 +847,35 @@ function ConnectStep({
 						</div>
 					</ExpandablePanel>
 				</SetupOptionCard>
-				{signUpPaused ? clineCard : null}
+				<SetupOptionCard
+					id="local"
+					onSelect={() => {
+						setSelectedMethod("local");
+						setClineKeyFormExpanded(false);
+					}}
+					selectLabel="Run local model"
+					selected={selectedMethod === "local"}
+				>
+					<SetupOptionHeader
+						description="An open model runs on your own hardware with Ollama or LM Studio. Free, no account, and your code stays on this machine."
+						icon={<Laptop className="size-4" />}
+						title="Run local model"
+					/>
+					<ExpandablePanel expanded={selectedMethod === "local"}>
+						<div className="flex justify-end pt-6">
+							<Button
+								onClick={onOpenLocalModels}
+								size="md"
+								tone="accent"
+								type="button"
+								variant="fill"
+							>
+								Choose a local model
+							</Button>
+						</div>
+					</ExpandablePanel>
+				</SetupOptionCard>
+				{signUpPaused && !clineRemoved ? clineCard : null}
 			</div>
 
 			<div className="mt-5 flex justify-center">
@@ -994,8 +995,8 @@ function ImportHistoryStep({
 				</h1>
 				<p className="mt-3 text-md text-muted-foreground">
 					{imported
-						? "Your sessions are in Cline's history now. You can import more anytime from the Sessions page."
-						: `Cline found ${found.count} session${found.count === 1 ? "" : "s"} from ${toolList} on this machine. Import them to keep your past conversations — and continue them here.`}
+						? "Your sessions are in Nimble's history now. You can import more anytime from the Sessions page."
+						: `Nimble found ${found.count} session${found.count === 1 ? "" : "s"} from ${toolList} on this machine. Import them to keep your past conversations — and continue them here.`}
 				</p>
 				{imported ? (
 					<Button
@@ -1134,7 +1135,7 @@ function DoneStep({
 				<p className="mt-3 text-md text-muted-foreground">
 					{connection?.kind === "provider"
 						? `${connection.providerName} is connected.`
-						: "Your Cline account is connected."}
+						: "Your Nimble account is connected."}
 				</p>
 				{connection?.kind === "cline" ? <ClineModelsSummary /> : null}
 				<Button

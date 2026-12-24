@@ -1,10 +1,11 @@
 "use client";
 
-import {
-	isPermissionGranted,
-	requestPermission,
-} from "@tauri-apps/plugin-notification";
 import { desktopClient, isTauriAvailable } from "@/lib/desktop-client";
+import {
+	isWindowFocused,
+	notificationPermissionStatus,
+	requestNotificationPermissionNative,
+} from "@/lib/native-bridge";
 import { eventEnvironmentId, sessionKey } from "./session-identity";
 
 const DESKTOP_NOTIFICATION_SETTINGS_STORAGE_KEY =
@@ -154,8 +155,9 @@ export async function getDesktopNotificationPermission(): Promise<DesktopNotific
 		return "unsupported";
 	}
 	try {
-		if (await isPermissionGranted()) {
-			return "granted";
+		const status = await notificationPermissionStatus();
+		if (status === "granted" || status === "denied") {
+			return status;
 		}
 		return typeof Notification === "undefined"
 			? "default"
@@ -170,8 +172,12 @@ export async function requestDesktopNotificationPermission(): Promise<DesktopNot
 		return "unsupported";
 	}
 	try {
-		if (await isPermissionGranted()) {
+		const status = await notificationPermissionStatus();
+		if (status === "granted") {
 			return "granted";
+		}
+		if (status === "denied") {
+			return "denied";
 		}
 		if (
 			typeof Notification !== "undefined" &&
@@ -179,7 +185,7 @@ export async function requestDesktopNotificationPermission(): Promise<DesktopNot
 		) {
 			return "denied";
 		}
-		return await requestPermission();
+		return await requestNotificationPermissionNative();
 	} catch {
 		return "unsupported";
 	}
@@ -197,12 +203,7 @@ function notificationSound(): string {
 }
 
 async function isMainWindowFocused(): Promise<boolean> {
-	try {
-		const { getCurrentWindow } = await import("@tauri-apps/api/window");
-		return await getCurrentWindow().isFocused();
-	} catch {
-		return typeof document !== "undefined" && document.hasFocus();
-	}
+	return isWindowFocused();
 }
 
 function asNonEmptyString(value: unknown): string {
@@ -331,7 +332,7 @@ export function watchDesktopNotifications(): () => void {
 				eventType: "taskCompletion",
 				sessionId,
 				title: "Task completed",
-				body: "Cline finished working and the result is ready.",
+				body: "Nimble finished working and the result is ready.",
 			});
 			return;
 		}
@@ -339,7 +340,7 @@ export function watchDesktopNotifications(): () => void {
 			eventType: "sessionError",
 			sessionId,
 			title: "Task failed",
-			body: detail || "Cline encountered an error while running this task.",
+			body: detail || "Nimble encountered an error while running this task.",
 		});
 	};
 
@@ -450,10 +451,10 @@ export function watchDesktopNotifications(): () => void {
 			void notify({
 				eventType: "questionAsked",
 				sessionId,
-				title: "Cline has a question",
+				title: "Nimble has a question",
 				body:
 					asNonEmptyString(item.question) ||
-					"Open this task to answer Cline's question.",
+					"Open this task to answer Nimble's question.",
 			});
 		}),
 	];

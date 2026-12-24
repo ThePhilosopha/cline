@@ -27,6 +27,7 @@ import {
 	CLINE_PROVIDER_STAGE_FLAG,
 	type ClineProviderStage,
 	clineProviderCapabilities,
+	NIMBLE_CLINE_PROVIDER_STAGE,
 	resolveClineProviderStage,
 } from "../webview/lib/cline-provider-stage";
 
@@ -258,11 +259,13 @@ export function buildFeatureFlagsSnapshot(
 	const cached = service.getCacheSnapshot().flagsPayload;
 	return {
 		flags,
-		// Read the variant, not getFlagPayload, which prefers the payload.
-		clineProviderStage: resolveClineProviderStage(
-			cached?.featureFlags?.[CLINE_PROVIDER_STAGE_FLAG],
-			cached?.featureFlagPayloads?.[CLINE_PROVIDER_STAGE_FLAG],
-		),
+		clineProviderStage:
+			NIMBLE_CLINE_PROVIDER_STAGE ??
+			// Read the variant, not getFlagPayload, which prefers the payload.
+			resolveClineProviderStage(
+				cached?.featureFlags?.[CLINE_PROVIDER_STAGE_FLAG],
+				cached?.featureFlagPayloads?.[CLINE_PROVIDER_STAGE_FLAG],
+			),
 	};
 }
 

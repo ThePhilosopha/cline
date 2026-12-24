@@ -136,7 +136,7 @@ const BUILTIN_SLASH_COMMANDS: SlashCommand[] = [
 ];
 const CLOUD_HANDOFF_SLASH_COMMAND: SlashCommand = {
 	name: "cloud",
-	description: "Continue this local session in Cline Cloud",
+	description: "Continue this local session in Nimble Cloud",
 };
 
 export function withCloudHandoffSlashCommand(
@@ -629,7 +629,7 @@ function ChatInputBarImpl({
 			toast({
 				title: "Add a message to go with your attachments",
 				description:
-					"Describe what you want Cline to do with the attached files before sending.",
+					"Describe what you want Nimble to do with the attached files before sending.",
 			});
 			return;
 		}
@@ -891,7 +891,7 @@ function ChatInputBarImpl({
 			variant: "destructive",
 			title: "Speech input failed",
 			description: isMicrophoneError
-				? "Check the microphone permission for Cline and try again."
+				? "Check the microphone permission for Nimble and try again."
 				: message,
 		});
 	}, []);
@@ -1258,6 +1258,7 @@ function ChatInputBarImpl({
 
 	return (
 		<AgentComposer
+			data-nimble-composer
 			className="group/composer"
 			data-compact={compact || undefined}
 			ref={composerRef}
@@ -1524,15 +1525,15 @@ function ChatInputBarImpl({
 										: (placeholder ??
 											(isBusy && variant !== "welcome"
 												? isCompacting
-													? "Compacting... click Stop to cancel"
+													? "Tidying up… press Stop to cancel"
 													: promptsInQueue.length > 0
-														? "Agent is working... submit to queue another message, or Enter to send the first message from the queue"
-														: "Agent is working... submit to queue another message"
+														? "Nimble is working… press Enter to send the next queued request"
+														: "Nimble is working… type to queue another request"
 												: executionTarget === "cloud"
-													? "Describe what Cline should do in this repository."
+													? "Describe what Nimble should do…"
 													: variant === "welcome"
-														? "Ask to make changes, @mention files, reference #PRs, or run /commands."
-														: "Enter your question or type / for commands or @ for context"))
+														? "Or just ask…"
+														: "Reply, or ask for a change…"))
 							}
 							readOnly={speechInputActive || readOnly}
 							ref={promptInputRef}
@@ -2531,7 +2532,7 @@ const ModelSelector = memo(function ModelSelector({
 			) : null}
 
 			<div className="flex min-w-0 items-center gap-0.5 group-data-[compact]/composer:hidden">
-				{/* Wide enough for the longest built-in provider names ("Cline
+				{/* Wide enough for the longest built-in provider names ("Nimble
 				    Usage-Billing", "OpenAI ChatGPT Subscription") untruncated. */}
 				<div className="shrink-0">{renderProviderSelect("max-w-56")}</div>
 				<div className="bg-border-2 h-4 w-[0.1rem] shrink-0" />

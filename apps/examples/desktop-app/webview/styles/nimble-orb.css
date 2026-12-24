@@ -1,0 +1,153 @@
+/*
+ * Nimble particle orb.
+ *
+ * Adapted from "Particle Orb CSS" by Nate Wiley
+ * (https://codepen.io/natewiley/pen/GgONKy), MIT License,
+ * Copyright (c) 2026 Nate Wiley.
+ *
+ * The Pen generates 300 per-particle keyframes with a Sass loop. Here one
+ * keyframe drives every particle through four CSS variables set inline:
+ *   --n-orb-z  rotateZ angle (deg)   --n-orb-y  rotateY angle (deg)
+ *   --n-orb-h  hue offset (deg)      --n-orb-i  start delay (ms)
+ * A particle fades in, forms the sphere at 30%, holds to 80%, then flies out.
+ * Colour comes from the active theme accent (hue + small spread per dot).
+ */
+
+.n-orb {
+	--n-orb-size: 84px;
+	--n-orb-dot: 1.7px;
+	--n-orb-loop: 20s;
+	position: relative;
+	display: inline-grid;
+	place-items: center;
+	width: var(--n-orb-size);
+	height: var(--n-orb-size);
+	flex: none;
+	perspective: 700px;
+	pointer-events: none;
+	isolation: isolate;
+}
+
+/* Soft glow behind the sphere so the dots read as one volume. */
+.n-orb::before {
+	content: "";
+	position: absolute;
+	inset: 6%;
+	border-radius: 50%;
+	background: radial-gradient(
+		circle at 38% 34%,
+		color-mix(in oklab, var(--n-accent) 34%, transparent),
+		transparent 70%
+	);
+	filter: blur(10px);
+	opacity: 0.9;
+	z-index: -1;
+}
+
+.n-orb__scene {
+	position: absolute;
+	inset: 0;
+	transform-style: preserve-3d;
+	animation: n-orb-spin var(--n-orb-loop) linear infinite;
+	will-change: transform;
+}
+
+.n-orb__dot {
+	position: absolute;
+	left: calc(50% - var(--n-orb-dot) / 2);
+	top: calc(50% - var(--n-orb-dot) / 2);
+	transform-style: preserve-3d;
+	width: var(--n-orb-dot);
+	height: var(--n-orb-dot);
+	border-radius: 50%;
+	opacity: 0;
+	background: hsl(
+		from var(--n-accent) calc(h + var(--n-orb-h, 0)) s calc(l + 16%)
+	);
+	box-shadow: 0 0 4px color-mix(in oklab, var(--n-accent) 60%, transparent);
+	animation: n-orb-orbit var(--n-orb-loop) linear infinite;
+	animation-delay: var(--n-orb-i, 0ms);
+	backface-visibility: visible;
+}
+
+@keyframes n-orb-spin {
+	to {
+		transform: rotateY(360deg) rotateX(360deg);
+	}
+}
+
+@keyframes n-orb-orbit {
+	0% {
+		opacity: 0;
+		transform: rotateZ(calc(var(--n-orb-z) * -1)) rotateY(var(--n-orb-y))
+			translateX(calc(var(--n-orb-size) * 0.5));
+	}
+	20% {
+		opacity: 1;
+	}
+	30% {
+		opacity: 1;
+		transform: rotateZ(calc(var(--n-orb-z) * -1)) rotateY(var(--n-orb-y))
+			translateX(calc(var(--n-orb-size) * 0.5))
+			rotateZ(var(--n-orb-z));
+	}
+	80% {
+		opacity: 1;
+		transform: rotateZ(calc(var(--n-orb-z) * -1)) rotateY(var(--n-orb-y))
+			translateX(calc(var(--n-orb-size) * 0.5))
+			rotateZ(var(--n-orb-z));
+	}
+	100% {
+		opacity: 0;
+		transform: rotateZ(calc(var(--n-orb-z) * -1)) rotateY(var(--n-orb-y))
+			translateX(calc(var(--n-orb-size) * 1.45))
+			rotateZ(var(--n-orb-z));
+	}
+}
+
+/* Working: a touch faster and brighter; the text status still carries meaning. */
+.n-orb[data-nimble-orb-state="working"] {
+	--n-orb-loop: 14s;
+}
+.n-orb[data-nimble-orb-state="working"]::before {
+	opacity: 1;
+	filter: blur(8px);
+}
+.n-orb[data-nimble-orb-state="working"] .n-orb__dot {
+	box-shadow: 0 0 6px color-mix(in oklab, var(--n-accent) 75%, transparent);
+}
+
+/* Static: rest as a still dot field; no animation. */
+.n-orb[data-nimble-orb-state="static"] .n-orb__scene {
+	animation: none;
+}
+.n-orb[data-nimble-orb-state="static"] .n-orb__dot {
+	animation: none;
+	opacity: 0.72;
+	transform: rotateZ(calc(var(--n-orb-z) * -1)) rotateY(var(--n-orb-y))
+		translateX(calc(var(--n-orb-size) * 0.5)) rotateZ(var(--n-orb-z));
+}
+
+/* Hidden window (tray or minimised): rest the compositor. */
+html[data-nimble-hidden="true"] .n-orb__scene,
+html[data-nimble-hidden="true"] .n-orb__dot {
+	animation-play-state: paused !important;
+}
+
+/* Reduced motion: static dot field, no spin, no glow pulse. */
+@media (prefers-reduced-motion: reduce) {
+	.n-orb__scene,
+	.n-orb__dot {
+		animation: none !important;
+	}
+	.n-orb__dot {
+		opacity: 0.72;
+		transform: rotateZ(calc(var(--n-orb-z) * -1)) rotateY(var(--n-orb-y))
+			translateX(calc(var(--n-orb-size) * 0.5)) rotateZ(var(--n-orb-z));
+	}
+}
+
+/* Small size used inside the onboarding welcome card. */
+.n-orb--sm {
+	--n-orb-size: 72px;
+}

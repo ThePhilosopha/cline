@@ -870,13 +870,27 @@ async function resolveSystemPrompt(config: JsonRecord): Promise<string> {
 	});
 }
 
+// Tools that only read or ask the user something, so they run without a prompt.
+// Everything else (editing, commands, web, sub-agents, MCP and plugin tools)
+// waits for the user's approval unless auto-approve was explicitly turned on.
+const NO_APPROVAL_TOOLS = [
+	"read_files",
+	"search_codebase",
+	"skills",
+	"ask_question",
+];
+
 function resolveToolPolicies(
 	config: JsonRecord,
-): { "*": { autoApprove: boolean } } | undefined {
+): Record<string, { autoApprove: boolean }> {
+	if (config.autoApproveTools === true) {
+		return { "*": { autoApprove: true } };
+	}
 	return {
-		"*": {
-			autoApprove: config.autoApproveTools !== false,
-		},
+		"*": { autoApprove: false },
+		...Object.fromEntries(
+			NO_APPROVAL_TOOLS.map((name) => [name, { autoApprove: true }]),
+		),
 	};
 }
 

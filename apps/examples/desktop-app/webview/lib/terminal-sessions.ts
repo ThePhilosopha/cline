@@ -244,7 +244,7 @@ export async function killTerminalTab(tab: TerminalTab): Promise<void> {
 	tab.pty = null;
 	removeTab(tab);
 	if (wasLive && isTauriAvailable()) {
-		const { invoke } = await import("@tauri-apps/api/core");
+		const { invoke } = await import("@/lib/native-bridge");
 		await invoke("terminal_kill", { id: tab.id }).catch(() => {
 			// Already gone.
 		});
@@ -277,7 +277,7 @@ export async function spawnTerminalTab(tab: TerminalTab): Promise<void> {
 		);
 		return;
 	}
-	const { Channel, invoke } = await import("@tauri-apps/api/core");
+	const { invoke, listen } = await import("@/lib/native-bridge");
 	// On Windows, xterm must match ConPTY's wrapping and reflow, which depend
 	// on the OS build; set before spawning so the first output wraps right.
 	windowsBuild ??= invoke<number | null>("terminal_windows_build").catch(
@@ -290,18 +290,26 @@ export async function spawnTerminalTab(tab: TerminalTab): Promise<void> {
 	if (buildNumber) {
 		tab.term.options.windowsPty = { backend: "conpty", buildNumber };
 	}
-	const channel = new Channel<PtyEvent>();
-	channel.onmessage = (event) => {
-		if (event.type === "data") {
-			tab.term.write(event.data);
-			return;
-		}
-		if (tab.status === "exited") return;
-		tab.status = "exited";
-		tab.pty = null;
-		// Let the shell's final output land before the tab goes away.
-		window.setTimeout(() => void removeTab(tab), 150);
-	};
+	// Terminal output arrives as shell events tagged with the tab id; the
+	// listener ignores events for other tabs and unsubscribes when this tab
+	// exits.
+	const stopListening = listen<{ id: string; event: PtyEvent }>(
+		"terminal_event",
+		(payload) => {
+			if (!payload || payload.id !== tab.id) return;
+			const event = payload.event;
+			if (event.type === "data") {
+				tab.term.write(event.data);
+				return;
+			}
+			stopListening();
+			if (tab.status === "exited") return;
+			tab.status = "exited";
+			tab.pty = null;
+			// Let the shell's final output land before the tab goes away.
+			window.setTimeout(() => void removeTab(tab), 150);
+		},
+	);
 	tab.pty = {
 		write: (data) => {
 			void invoke("terminal_write", { id: tab.id, data }).catch(() => {
@@ -322,7 +330,6 @@ export async function spawnTerminalTab(tab: TerminalTab): Promise<void> {
 				cols: tab.term.cols,
 				rows: tab.term.rows,
 			},
-			onEvent: channel,
 		});
 		if (tab.status === "starting") {
 			tab.status = "running";
@@ -332,6 +339,7 @@ export async function spawnTerminalTab(tab: TerminalTab): Promise<void> {
 			void invoke("terminal_kill", { id: tab.id }).catch(() => {});
 		}
 	} catch (error) {
+		stopListening();
 		if (tab.status !== "starting") return;
 		// Back to "new" so showing the tab again retries the spawn.
 		tab.status = "new";

@@ -705,7 +705,7 @@ function WorkspacePicker({
 							setSearch(value);
 							setError(null);
 						}}
-						placeholder="Search workspaces, or type a folder path"
+						placeholder="Search projects, or type a folder path"
 						value={search}
 					/>
 					<div className="p-1.5">
@@ -730,7 +730,7 @@ function WorkspacePicker({
 								<div className="px-2 py-2 text-xs text-muted-foreground">
 									{looksLikeFolderPath(search)
 										? "Press the option above to open this folder"
-										: "No workspaces found — type a full folder path to add one"}
+										: "No projects found — type a full folder path to open one"}
 								</div>
 							) : (
 								filteredWorkspaces.map((path) => {

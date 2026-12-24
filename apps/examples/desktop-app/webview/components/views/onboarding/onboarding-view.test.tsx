@@ -230,9 +230,9 @@ describe("OnboardingView", () => {
 		const clineOption = container.querySelector(
 			'[data-onboarding-option="cline"]',
 		);
-		expect(clineOption?.textContent).toContain("Sign in to Cline");
+		expect(clineOption?.textContent).toContain("Sign in to Nimble");
 		expect(clineOption?.textContent).toContain(
-			"Use your existing Cline account",
+			"Use your existing Nimble account",
 		);
 		expect(clineOption?.getAttribute("data-selected")).toBe("false");
 		// Sign-in for existing accounts goes last.
@@ -240,7 +240,7 @@ describe("OnboardingView", () => {
 			[...container.querySelectorAll("[data-onboarding-option]")].map(
 				(option) => option.getAttribute("data-onboarding-option"),
 			),
-		).toEqual(["local", "api-key", "cline"]);
+		).toEqual(["api-key", "local", "cline"]);
 		expect(
 			container
 				.querySelector('[data-onboarding-option="api-key"]')
@@ -248,25 +248,46 @@ describe("OnboardingView", () => {
 		).toBe("true");
 		expect(container.textContent).not.toMatch(/sign up|create account/i);
 		expect(container.textContent).not.toContain("ClinePass");
-		// The local model is recommended instead of Cline.
+		// The paid online key is recommended instead of Cline.
 		expect(
-			container.querySelector('[data-onboarding-option="local"]')?.textContent,
+			container.querySelector('[data-onboarding-option="api-key"]')
+				?.textContent,
 		).toContain("Recommended");
 		expect(clineOption?.textContent).not.toContain("Recommended");
 
 		await act(async () =>
 			container
 				.querySelector<HTMLButtonElement>(
-					'button[aria-label="Sign in to Cline"]',
+					'button[aria-label="Sign in to Nimble"]',
 				)
 				?.click(),
 		);
 		expect(buttonByText("Sign in")).toBeDefined();
 	});
 
+	it("offers no Cline option in the removed stage", async () => {
+		const original = invoke.getMockImplementation();
+		invoke.mockImplementation(async (command: string, ...args: unknown[]) =>
+			command === "get_feature_flags"
+				? { flags: {}, clineProviderStage: { stage: "removed" } }
+				: original?.(command, ...args),
+		);
+		await render();
+		await act(async () => buttonByText("Get started").click());
+		expect(
+			[...container.querySelectorAll("[data-onboarding-option]")].map(
+				(option) => option.getAttribute("data-onboarding-option"),
+			),
+		).toEqual(["api-key", "local"]);
+		expect(
+			container
+				.querySelector('[data-onboarding-option="api-key"]')
+				?.getAttribute("data-selected"),
+		).toBe("true");
+	});
+
 	it.each([
 		"warning",
-		"removed",
 	])("offers Cline sign-in in the %s stage", async (stage) => {
 		const original = invoke.getMockImplementation();
 		invoke.mockImplementation(async (command: string, ...args: unknown[]) =>
@@ -290,16 +311,16 @@ describe("OnboardingView", () => {
 	it("walks from welcome to the connect step", async () => {
 		await render();
 
-		// The welcome step layers the standalone bot over a separate interactive
-		// full-bleed grid. These data attributes protect that visual composition
-		// without coupling the test to generated SVG markup.
-		expect(container.textContent).toContain("Build software your way");
-		const welcomeBot = container.querySelector(
-			'[data-welcome-hero-variant="bot-only"]',
+		// The welcome step shows the Nimble particle orb over a separate
+		// interactive full-bleed grid (the grid is all that remains of the old
+		// Cline hero; the bot itself is gone).
+		expect(container.textContent).toContain(
+			"Your assistant for writing, research and work",
 		);
-		expect(welcomeBot).not.toBeNull();
+		const welcomeOrb = container.querySelector("[data-nimble-orb]");
+		expect(welcomeOrb).not.toBeNull();
 		expect(
-			welcomeBot?.querySelector('[data-welcome-hero-layer="grid"]'),
+			container.querySelector('[data-welcome-hero-variant="bot-only"]'),
 		).toBeNull();
 		const welcomeGrid = container.querySelector(
 			'[data-onboarding-grid="welcome"] [data-welcome-hero-variant="grid-only"]',
@@ -318,7 +339,7 @@ describe("OnboardingView", () => {
 
 		// Cline is selected by default. The inactive API-key card is inert so its
 		// controls cannot receive pointer or keyboard input through the overlay.
-		expect(container.textContent).toContain("Set up Cline");
+		expect(container.textContent).toContain("Set up Nimble");
 		const clineOption = container.querySelector(
 			'[data-onboarding-option="cline"]',
 		);
@@ -419,7 +440,7 @@ describe("OnboardingView", () => {
 		).toBeNull();
 
 		const clineCardAction = container.querySelector<HTMLButtonElement>(
-			'button[aria-label="Sign in with Cline"]',
+			'button[aria-label="Sign in with Nimble"]',
 		);
 		expect(clineCardAction).not.toBeNull();
 		await act(async () => {
@@ -444,7 +465,7 @@ describe("OnboardingView", () => {
 
 		// The design uses the chevron as a disclosure affordance without rotating
 		// it; aria-expanded and panel visibility carry the actual state.
-		const trigger = buttonByText("Use a Cline API key");
+		const trigger = buttonByText("Use a Nimble API key");
 		const chevron = trigger.querySelector("svg");
 		const chevronClassName = chevron?.getAttribute("class");
 		const panel = container.querySelector("#onboarding-cline-key-form");
@@ -555,39 +576,6 @@ describe("OnboardingView", () => {
 				window.localStorage.getItem(MODEL_SELECTION_STORAGE_KEY),
 			).lastProvider,
 		).toBe("cline");
-	});
-
-	it("lets a signed-in user stay signed in but requires another provider in the removed stage", async () => {
-		window.localStorage.setItem(
-			MODEL_SELECTION_STORAGE_KEY,
-			JSON.stringify({ lastProvider: "anthropic", lastModelByProvider: {} }),
-		);
-		invoke.mockImplementation(async (command: string) => {
-			if (command === "cline_account") {
-				return { email: "dev@example.com", displayName: "Dev" };
-			}
-			if (command === "list_provider_catalog") {
-				return { providers: [makeProvider()], settingsPath: "/tmp/p.json" };
-			}
-			if (command === "get_feature_flags") {
-				return { flags: {}, clineProviderStage: { stage: "removed" } };
-			}
-			return {};
-		});
-		const onComplete = await render();
-		await act(async () => buttonByText("Get started").click());
-
-		expect(container.textContent).toContain("Signed in as");
-		expect(container.textContent).toContain(
-			"Choose another provider to continue.",
-		);
-		expect(() => buttonByText("Continue")).toThrow();
-		expect(onComplete).not.toHaveBeenCalled();
-		expect(
-			parseModelSelectionStorage(
-				window.localStorage.getItem(MODEL_SELECTION_STORAGE_KEY),
-			).lastProvider,
-		).toBe("anthropic");
 	});
 
 	it("skips the GitHub step silently when the integration is already connected", async () => {
@@ -746,10 +734,10 @@ describe("OnboardingView", () => {
 		});
 
 		await act(async () => {
-			buttonByText("Use a Cline API key").click();
+			buttonByText("Use a Nimble API key").click();
 		});
 		const keyInput = container.querySelector<HTMLInputElement>(
-			'input[aria-label="Cline API key"]',
+			'input[aria-label="Nimble API key"]',
 		);
 		expect(keyInput).not.toBeNull();
 
@@ -786,7 +774,7 @@ describe("OnboardingView", () => {
 			buttonByText("Skip for now").click();
 		});
 		expect(container.textContent).toContain("You're all set");
-		expect(container.textContent).toContain("Your Cline account is connected");
+		expect(container.textContent).toContain("Your Nimble account is connected");
 		expect(
 			parseModelSelectionStorage(
 				window.localStorage.getItem(MODEL_SELECTION_STORAGE_KEY),
@@ -799,76 +787,16 @@ describe("OnboardingView", () => {
 		expect(onComplete).toHaveBeenCalledTimes(1);
 	});
 
-	it("saves a Cline API key in the removed stage without completing onboarding", async () => {
-		const original = invoke.getMockImplementation();
-		invoke.mockImplementation(async (command: string, ...args: unknown[]) =>
-			command === "get_feature_flags"
-				? { flags: {}, clineProviderStage: { stage: "removed" } }
-				: original?.(command, ...args),
-		);
-		const onComplete = await render();
-		await act(async () => buttonByText("Get started").click());
-		await act(async () => buttonByText("Use a Cline API key").click());
-		const keyInput = container.querySelector<HTMLInputElement>(
-			'input[aria-label="Cline API key"]',
-		);
-
-		invoke.mockImplementation(async (command: string) => {
-			if (command === "get_feature_flags") {
-				return { flags: {}, clineProviderStage: { stage: "removed" } };
-			}
-			if (command === "save_provider_settings") {
-				return { providerId: "cline", enabled: true };
-			}
-			if (command === "cline_account") {
-				return { email: "dev@example.com", displayName: "Dev" };
-			}
-			return {};
-		});
-		await act(async () => {
-			const setter = Object.getOwnPropertyDescriptor(
-				window.HTMLInputElement.prototype,
-				"value",
-			)?.set;
-			setter?.call(keyInput, "cline_key_123");
-			keyInput?.dispatchEvent(new Event("input", { bubbles: true }));
-		});
-		// The Cline card is last here, after the API key card's own Connect.
-		await act(async () =>
-			[
-				...container.querySelectorAll<HTMLButtonElement>(
-					'[data-onboarding-option="cline"] button',
-				),
-			]
-				.find((button) => button.textContent?.trim() === "Connect")
-				?.click(),
-		);
-
-		expect(container.textContent).toContain("Set up Cline");
-		expect(container.textContent).not.toContain("Connect GitHub");
-		expect(
-			container
-				.querySelector('[data-onboarding-option="api-key"]')
-				?.getAttribute("data-selected"),
-		).toBe("true");
-		expect(onComplete).not.toHaveBeenCalled();
-		expect(
-			parseModelSelectionStorage(
-				window.localStorage.getItem(MODEL_SELECTION_STORAGE_KEY),
-			).lastProvider,
-		).not.toBe("cline");
-	});
-
 	it("rejects an invalid Cline API key and rolls back the saved key", async () => {
 		await render();
 		await act(async () => {
 			buttonByText("Get started").click();
 		});
 		await act(async () => {
-			buttonByText("Use a Cline API key").click();
+			buttonByText("Use a Nimble API key").click();
 		});
 		const keyInput = container.querySelector<HTMLInputElement>(
-			'input[aria-label="Cline API key"]',
+			'input[aria-label="Nimble API key"]',
 		);
 
 		const savedKeys: Array<string | undefined> = [];
@@ -927,7 +855,7 @@ describe("OnboardingView", () => {
 		await act(async () => {
 			container
 				.querySelector<HTMLButtonElement>(
-					'button[aria-label="Sign in with Cline"]',
+					'button[aria-label="Sign in with Nimble"]',
 				)
 				?.click();
 		});

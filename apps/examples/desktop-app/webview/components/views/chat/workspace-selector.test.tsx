@@ -193,7 +193,7 @@ describe("WorkspaceSelector", () => {
 		expect(container.textContent).not.toContain("No branches found");
 		expect(container.textContent).toContain("Open folder...");
 		expect(
-			container.querySelector('input[placeholder="Search workspaces"]'),
+			container.querySelector('input[placeholder="Search projects"]'),
 		).not.toBeNull();
 	});
 

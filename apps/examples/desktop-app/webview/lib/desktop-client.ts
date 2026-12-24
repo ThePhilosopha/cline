@@ -16,20 +16,21 @@ import type {
 	DesktopTransportResponse,
 	DesktopTransportState,
 } from "@/lib/desktop-transport";
+import { isNativeShellAvailable } from "@/lib/native-bridge";
 
-// Lazily import the Tauri invoke API only when available. When running in
-// sidecar/web mode (without Tauri), this module may not exist or the bridge
-// may not be initialised, so we fall back to a hardcoded local WS endpoint.
-async function tryTauriInvoke<T>(
+// Native shell bridge (Wails). Runs only inside the desktop shell; in
+// sidecar/web mode there is no bridge and this module falls back to a
+// hardcoded local WS endpoint.
+async function tryNativeInvoke<T>(
 	command: string,
 	args?: Record<string, unknown>,
 ): Promise<T> {
 	try {
-		const { invoke } = await import("@tauri-apps/api/core");
+		const { invoke } = await import("@/lib/native-bridge");
 		return await invoke<T>(command, args);
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
-		throw new Error(`Tauri invoke failed for ${command}: ${message}`);
+		throw new Error(`Native invoke failed for ${command}: ${message}`);
 	}
 }
 
@@ -45,8 +46,9 @@ let resolvedEndpointCache: string | null = null;
  * 2. Tauri `get_desktop_backend_endpoint` command — used when running inside
  *    the full Tauri app shell.
  * 3. `NEXT_PUBLIC_SIDECAR_WS_ENDPOINT` (inlined at build time), then fallback
- *    to `ws://127.0.0.1:3126/transport` — the sidecar's default port when
- *    running in plain web/dev mode (`bun run dev:sidecar` + `bun run dev:web`).
+ *    to `ws://127.0.0.1:3126/transport`. The sidecar refuses a connection
+ *    without its approval token, so use `bun run dev:headless` (which puts the
+ *    token in the env var) for plain web/dev mode.
  */
 export async function resolveDesktopBackendWsEndpoint(): Promise<string> {
 	if (resolvedEndpointCache) return resolvedEndpointCache;
@@ -61,9 +63,9 @@ export async function resolveDesktopBackendWsEndpoint(): Promise<string> {
 		return resolvedEndpointCache;
 	}
 
-	// 2. Tauri command (full desktop app).
+	// 2. Native shell command (full desktop app).
 	if (isTauriAvailable()) {
-		const endpoint = await tryTauriInvoke<string>(
+		const endpoint = await tryNativeInvoke<string>(
 			"get_desktop_backend_endpoint",
 		);
 		const trimmed = endpoint.trim();
@@ -71,7 +73,7 @@ export async function resolveDesktopBackendWsEndpoint(): Promise<string> {
 			resolvedEndpointCache = trimmed;
 			return resolvedEndpointCache;
 		}
-		throw new Error("Tauri returned an empty desktop backend endpoint");
+		throw new Error("Native shell returned an empty desktop backend endpoint");
 	}
 
 	// 3. Env override, then default sidecar port for local dev mode without
@@ -204,8 +206,10 @@ const DESKTOP_DEBUG_LOG_EVENT = "desktop_debug_log";
 // Commands that should be routed to Tauri's native invoke bridge instead of
 // the WebSocket transport — only applicable in the full Tauri app shell.
 // In sidecar/web mode these commands are handled by the sidecar over WebSocket.
+// Kept under its original name: ~40 call sites and tests treat this as "the
+// native desktop shell is present". It now detects Wails.
 export function isTauriAvailable(): boolean {
-	return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+	return isNativeShellAvailable();
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -637,7 +641,7 @@ class DesktopClient {
 		// these are handled by the sidecar over WebSocket.
 		if (NATIVE_COMMANDS.has(command) && isTauriAvailable()) {
 			try {
-				return await tryTauriInvoke<T>(command, args);
+				return await tryNativeInvoke<T>(command, args);
 			} catch (error) {
 				this.reportError({
 					operation: "webview.native_command",

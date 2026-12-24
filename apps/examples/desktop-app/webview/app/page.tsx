@@ -19,6 +19,12 @@ import { AgentSidebar } from "@/components/agent-sidebar";
 import { ClineProviderStageNotice } from "@/components/cline-provider-stage-notice";
 import { HubStartupScreen } from "@/components/hub-startup-screen";
 import { HubUpdateRequiredDialog } from "@/components/hub-update-required-dialog";
+import { NimbleBackdrop } from "@/components/nimble/nimble-backdrop";
+import { NimbleScreen } from "@/components/nimble/nimble-screen";
+import {
+	HistoryDrawer,
+	NimbleTopBar,
+} from "@/components/nimble/nimble-top-bar";
 import { QuitHoldHandler } from "@/components/quit-hold-handler";
 import { SessionCommandBar } from "@/components/session-command-bar";
 import {
@@ -37,7 +43,6 @@ import {
 	SidebarInset,
 	SidebarProvider,
 	SidebarRail,
-	SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { ToastAction } from "@/components/ui/toast";
 import { normalizeTitle } from "@/components/utils";
@@ -65,6 +70,11 @@ import {
 	WindowTitleBarProvider,
 } from "@/components/window-title-bar";
 import { AccountProvider, useAccount } from "@/contexts/account-context";
+import {
+	NimbleScreenProvider,
+	useReportNimbleScreen,
+} from "@/contexts/nimble-screen-context";
+import { NimbleThemeProvider } from "@/contexts/nimble-theme-context";
 import { WorkspaceProvider } from "@/contexts/workspace-context";
 import { serializeAttachments } from "@/hooks/chat-session/attachments";
 import {
@@ -396,7 +406,7 @@ function toThreadTitle(options: { title?: string; prompt?: string }): string {
 // shell cannot be caught by the reap.
 let terminalReap: Promise<void> | null = null;
 function reapOrphanedTerminals(): Promise<void> {
-	terminalReap ??= import("@tauri-apps/api/core")
+	terminalReap ??= import("@/lib/native-bridge")
 		.then(({ invoke }) => invoke("terminal_kill_all"))
 		.then(
 			() => undefined,
@@ -418,16 +428,21 @@ export default function Home() {
 		if (hubReady) setLoaded(true);
 	}, [hubReady]);
 	return (
-		<>
-			{loaded ? (
-				<Activity mode={hubReady ? "visible" : "hidden"}>
-					<App />
-				</Activity>
-			) : null}
-			{hubReady ? null : <HubStartupScreen {...startup} />}
-			{/* Outside the gate: the startup mismatch check can fire before App mounts. */}
-			<HubUpdateRequiredDialog />
-		</>
+		<NimbleThemeProvider>
+			<NimbleScreenProvider>
+				<NimbleBackdrop />
+				<div className="relative z-[1] flex h-full min-h-0 flex-col">
+					{loaded ? (
+						<Activity mode={hubReady ? "visible" : "hidden"}>
+							<App />
+						</Activity>
+					) : null}
+					{hubReady ? null : <HubStartupScreen {...startup} />}
+					{/* Outside the gate: the startup mismatch check can fire before App mounts. */}
+					<HubUpdateRequiredDialog />
+				</div>
+			</NimbleScreenProvider>
+		</NimbleThemeProvider>
 	);
 }
 
@@ -474,6 +489,7 @@ function App() {
 	// Skip the connectors spotlight once connectors are turned off.
 	const connectorsRemoved = !useFeatureFlags().capabilities.canUseConnectors;
 	const [commandBarOpen, setCommandBarOpen] = useState(false);
+	const [historyOpen, setHistoryOpen] = useState(false);
 	const [exportDiagnosticsOpen, setExportDiagnosticsOpen] = useState(false);
 	// The terminal panel is app-level so it stays open across session
 	// switches; the PTY needs the native shell, so browser mode never offers it.
@@ -943,6 +959,19 @@ function App() {
 
 	const activeThread =
 		threads.find((thread) => thread.id === activeThreadId) ?? threads[0];
+	// Screen identity for the backdrop drift and screen transition: moving
+	// between chat / welcome / sessions / settings (or between sessions)
+	// replays the motion; in-screen state changes do not.
+	const nimbleScreenKey = showOnboarding
+		? "onboarding"
+		: view === "settings"
+			? "settings"
+			: view === "sessions"
+				? "sessions"
+				: activeThread?.historySession || activeThread?.hasStarted
+					? `chat:${activeThread.id}`
+					: "chat:welcome";
+	useReportNimbleScreen(nimbleScreenKey);
 	// A thread opened from history carries its session record; one started
 	// fresh in the app only has the runtime session id bound by thread-started.
 	// Both must resolve so the sidebar highlights a session begun in the app.
@@ -1258,13 +1287,17 @@ function App() {
 
 	return (
 		<AccountProvider>
-			<SidebarProvider>
+			<SidebarProvider
+				// Settings keeps its section list in the drawer.
+				onOpenChange={setHistoryOpen}
+				open={historyOpen || view === "settings"}
+			>
 				<WindowTitleBarProvider
 					contentEnabled={!showOnboarding && view === "chat"}
 				>
 					<div
 						aria-hidden={showOnboarding ? true : undefined}
-						className="flex h-screen w-full overflow-hidden bg-background text-foreground"
+						className="flex h-screen w-full overflow-hidden text-foreground"
 						// The onboarding overlay is opaque and sits on top of the whole
 						// shell; hiding the shell keeps its aurora + animations from
 						// being composited every frame underneath while it still mounts
@@ -1274,146 +1307,159 @@ function App() {
 						inert={showOnboarding ? true : undefined}
 						style={showOnboarding ? { visibility: "hidden" } : undefined}
 					>
-						<Sidebar
-							className="border-r border-sidebar-border"
-							collapsible="icon"
-						>
-							<AgentSidebar
-								activeSessionId={activeHistorySessionId}
-								newTaskActive={newTaskActive}
-								onHome={handleHome}
-								onNavigateBack={handleNavigateBack}
-								onNavigateForward={handleNavigateForward}
-								onOpenSearch={handleOpenCommandBar}
-								onSettingsSectionChange={handleSettingsSectionChange}
-								sessionHistory={sessionHistory}
-								setView={handleViewChange}
-								settingsSection={settingsSection}
-								view={view}
-								canNavigateBack={navigation.back.length > 0}
-								canNavigateForward={navigation.forward.length > 0}
-							/>
+						<Sidebar className="border-r-0" collapsible="offcanvas">
+							<HistoryDrawer>
+								<AgentSidebar
+									activeSessionId={activeHistorySessionId}
+									newTaskActive={newTaskActive}
+									onHome={handleHome}
+									onNavigateBack={handleNavigateBack}
+									onNavigateForward={handleNavigateForward}
+									onOpenSearch={handleOpenCommandBar}
+									onSettingsSectionChange={handleSettingsSectionChange}
+									sessionHistory={sessionHistory}
+									setView={handleViewChange}
+									settingsSection={settingsSection}
+									view={view}
+									canNavigateBack={navigation.back.length > 0}
+									canNavigateForward={navigation.forward.length > 0}
+								/>
+							</HistoryDrawer>
 							<SidebarRail />
 						</Sidebar>
-						<SidebarInset className="min-h-0 min-w-0 overflow-hidden">
-							<SidebarTrigger className="absolute left-20 top-0 z-40 md:hidden" />
-							<WindowTitleBar />
+						<SidebarInset className="min-h-0 min-w-0 overflow-hidden bg-transparent">
+							<NimbleTopBar
+								onHome={handleHome}
+								onViewChange={handleViewChange}
+								view={view}
+							/>
 							<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-								{view === "sessions" ? (
-									<SessionsView
-										activeSessionId={activeHistorySessionId}
-										history={sessionHistory}
-									/>
-								) : activeThread ? (
-									<div
-										aria-hidden={view === "settings" ? true : undefined}
-										className="flex min-h-0 flex-1 flex-col"
-										inert={view === "settings" ? true : undefined}
-									>
-										<ChatThreadPane
-											key={`${activeThread.id}:${activeThread.environmentId}`}
-											stageNoticeVisible={
-												view !== "settings" && !showOnboarding
-											}
-											handoffUiState={handoffUiState}
-											onHandoffUiAction={dispatchHandoffUi}
-											environmentId={activeThread.environmentId}
-											environmentProfiles={remoteEnvironmentProfiles}
-											environmentProfilesLoading={
-												remoteEnvironmentProfilesLoading
-											}
-											onAddSshHost={() => handleSettingsSectionChange("Remote")}
-											onPickRemoteWorkspaceDirectory={
-												pickRemoteWorkspaceDirectory
-											}
-											onSelectEnvironment={handleSelectEnvironment}
-											remoteEnvironment={
-												activeRemoteEnvironment?.id ===
-												activeThread.environmentId
-													? activeRemoteEnvironment
-													: null
-											}
-											historySession={activeThread.historySession}
-											liveHistorySession={
-												activeHistorySessionId
-													? sessionHistory.sessionById.get(
-															activeHistorySessionId,
-														)
-													: undefined
-											}
-											initialAttachments={activeThread.initialAttachments}
-											initialPromptDraft={activeThread.initialPromptDraft}
-											handoffLifecycle={handoffLifecycle}
-											confirmHandoffGit={confirmHandoffGit}
-											promptDrafts={promptDrafts}
-											knownWorkspacePaths={historyWorkspacePaths}
-											onInitialPromptDraftConsumed={
-												handleInitialPromptDraftConsumed
-											}
-											onUpdateSessionMetadata={(sessionId, metadata) =>
-												handleUpdateSessionMetadata(
-													sessionId,
-													metadata,
-													activeThread.environmentId,
-												)
-											}
-											threadId={activeThread.id}
-											onDeleteSession={(sessionId, threadId) =>
-												handleDeleteSession(
-													sessionId,
-													threadId,
-													activeThread.environmentId,
-												)
-											}
-											onNewThread={handleNewThread}
-											onOpenSession={handleOpenSession}
-											onOpenSessionById={handleOpenSessionById}
-											onOpenSetup={handleOpenSetup}
-											onOpenModelSettings={() =>
-												handleSettingsSectionChange("Providers")
-											}
-											onOpenLocalModels={() =>
-												handleSettingsSectionChange("Local Models")
-											}
-											onOpenAccountSettings={() =>
-												handleSettingsSectionChange("Account")
-											}
-											parentSession={activeParentSession}
-											onThreadStarted={handleThreadStarted}
-											terminal={
-												terminalAvailable
-													? {
-															open: terminalPanel.open,
-															height: terminalPanel.height,
-															shortcut: keybindings["toggle-terminal"].key
-																? formatAccelerator(
-																		keybindings["toggle-terminal"].key,
-																	)
-																: undefined,
-															onToggle: handleToggleTerminal,
-															onClose: handleCloseTerminal,
-															onHeightChange: handleTerminalHeightChange,
-														}
-													: undefined
-											}
+								<NimbleScreen className="flex-1" screenKey={nimbleScreenKey}>
+									{view === "sessions" ? (
+										<SessionsView
+											activeSessionId={activeHistorySessionId}
+											history={sessionHistory}
 										/>
-									</div>
-								) : null}
-								{view === "settings" ? (
-									<div className="absolute inset-0 z-30 bg-background text-foreground">
-										<SettingsView
-											onExportDiagnostics={() => setExportDiagnosticsOpen(true)}
-											onNavigateSection={handleSettingsSectionChange}
-											onOpenSession={openSessionFromNavigation}
-											section={settingsSection}
-										/>
-									</div>
-								) : null}
+									) : activeThread ? (
+										<div
+											aria-hidden={view === "settings" ? true : undefined}
+											className="flex min-h-0 flex-1 flex-col"
+											inert={view === "settings" ? true : undefined}
+										>
+											<ChatThreadPane
+												key={`${activeThread.id}:${activeThread.environmentId}`}
+												recent={sessionHistory.threads.slice(0, 3)}
+												onOpenRecent={sessionHistory.openThread}
+												stageNoticeVisible={
+													view !== "settings" && !showOnboarding
+												}
+												handoffUiState={handoffUiState}
+												onHandoffUiAction={dispatchHandoffUi}
+												environmentId={activeThread.environmentId}
+												environmentProfiles={remoteEnvironmentProfiles}
+												environmentProfilesLoading={
+													remoteEnvironmentProfilesLoading
+												}
+												onAddSshHost={() =>
+													handleSettingsSectionChange("Remote")
+												}
+												onPickRemoteWorkspaceDirectory={
+													pickRemoteWorkspaceDirectory
+												}
+												onSelectEnvironment={handleSelectEnvironment}
+												remoteEnvironment={
+													activeRemoteEnvironment?.id ===
+													activeThread.environmentId
+														? activeRemoteEnvironment
+														: null
+												}
+												historySession={activeThread.historySession}
+												liveHistorySession={
+													activeHistorySessionId
+														? sessionHistory.sessionById.get(
+																activeHistorySessionId,
+															)
+														: undefined
+												}
+												initialAttachments={activeThread.initialAttachments}
+												initialPromptDraft={activeThread.initialPromptDraft}
+												handoffLifecycle={handoffLifecycle}
+												confirmHandoffGit={confirmHandoffGit}
+												promptDrafts={promptDrafts}
+												knownWorkspacePaths={historyWorkspacePaths}
+												onInitialPromptDraftConsumed={
+													handleInitialPromptDraftConsumed
+												}
+												onUpdateSessionMetadata={(sessionId, metadata) =>
+													handleUpdateSessionMetadata(
+														sessionId,
+														metadata,
+														activeThread.environmentId,
+													)
+												}
+												threadId={activeThread.id}
+												onDeleteSession={(sessionId, threadId) =>
+													handleDeleteSession(
+														sessionId,
+														threadId,
+														activeThread.environmentId,
+													)
+												}
+												onNewThread={handleNewThread}
+												onOpenSession={handleOpenSession}
+												onOpenSessionById={handleOpenSessionById}
+												onOpenSetup={handleOpenSetup}
+												onOpenModelSettings={() =>
+													handleSettingsSectionChange("Providers")
+												}
+												onOpenLocalModels={() =>
+													handleSettingsSectionChange("Local Models")
+												}
+												onOpenAccountSettings={() =>
+													handleSettingsSectionChange("Account")
+												}
+												parentSession={activeParentSession}
+												onThreadStarted={handleThreadStarted}
+												terminal={
+													terminalAvailable
+														? {
+																open: terminalPanel.open,
+																height: terminalPanel.height,
+																shortcut: keybindings["toggle-terminal"].key
+																	? formatAccelerator(
+																			keybindings["toggle-terminal"].key,
+																		)
+																	: undefined,
+																onToggle: handleToggleTerminal,
+																onClose: handleCloseTerminal,
+																onHeightChange: handleTerminalHeightChange,
+															}
+														: undefined
+												}
+											/>
+										</div>
+									) : null}
+									{view === "settings" ? (
+										<div className="absolute inset-0 z-30 bg-background text-foreground">
+											<SettingsView
+												onExportDiagnostics={() =>
+													setExportDiagnosticsOpen(true)
+												}
+												onNavigateSection={handleSettingsSectionChange}
+												onOpenSession={openSessionFromNavigation}
+												section={settingsSection}
+											/>
+										</div>
+									) : null}
+									{view !== "settings" ? (
+										<div aria-hidden="true" className="n-edge" />
+									) : null}
+								</NimbleScreen>
 							</div>
 						</SidebarInset>
 					</div>
 					{showOnboarding ? (
-						<div className="fixed inset-0 z-50 bg-background">
+						<div className="fixed inset-0 z-50">
 							<WindowTitleBar
 								className="absolute inset-x-0 top-0 z-10"
 								hostContent={false}
@@ -1523,7 +1569,11 @@ function ChatThreadPane({
 	handoffUiState,
 	onHandoffUiAction,
 	terminal,
+	recent,
+	onOpenRecent,
 }: {
+	recent: ReadonlyArray<{ id: string; title: string }>;
+	onOpenRecent: (id: string) => void;
 	threadId: string;
 	promptDrafts: PromptDraftCache;
 	environmentId: string;
@@ -2445,7 +2495,7 @@ function ChatThreadPane({
 			if (isCloudSession) {
 				setPromptInput(commandDraft);
 				toast({
-					title: "Already in Cline Cloud",
+					title: "Already in Nimble Cloud",
 					description: "Handoff is available from local sessions.",
 				});
 				return;
@@ -3410,7 +3460,7 @@ function ChatThreadPane({
 			>
 				{!isWelcomeState ? (
 					<WindowTitleBarContent>
-						<div className="cline-view-enter z-20 border-b border-border/70 bg-background/85 backdrop-blur-sm">
+						<div className="cline-view-enter z-20">
 							<AgentHeader
 								agentActivity={isCloudSession ? undefined : agentActivity}
 								agents={isCloudSession ? undefined : agents}
@@ -3544,6 +3594,12 @@ function ChatThreadPane({
 							: undefined
 					}
 					onSwitchGitBranch={switchGitBranch}
+					onPickJob={(prompt) => {
+						setPromptInput(prompt);
+						requestPromptInputFocus();
+					}}
+					onOpenRecent={onOpenRecent}
+					recent={recent}
 					executionTarget={isCloudSession ? "cloud" : "local"}
 					repoUrl={config.repoUrl ?? ""}
 					cloudBranch={config.branch ?? ""}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
 	type ClineProviderStage,
 	clineProviderCapabilities,
+	NIMBLE_CLINE_PROVIDER_STAGE,
 } from "@/lib/cline-provider-stage";
 import { desktopClient } from "@/lib/desktop-client";
 
@@ -32,8 +33,9 @@ export type FeatureFlagsState = {
 export function useFeatureFlags(): FeatureFlagsState {
 	const [flags, setFlags] = useState<Record<string, FeatureFlagValue>>({});
 	const [loaded, setLoaded] = useState(false);
-	const [clineProviderStage, setClineProviderStage] =
-		useState<ClineProviderStage>();
+	const [clineProviderStage, setClineProviderStage] = useState<
+		ClineProviderStage | undefined
+	>(NIMBLE_CLINE_PROVIDER_STAGE);
 
 	const load = useCallback(async () => {
 		try {

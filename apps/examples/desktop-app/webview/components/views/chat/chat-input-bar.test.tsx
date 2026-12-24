@@ -668,15 +668,15 @@ describe("ChatInputBar", () => {
 		expect(textarea?.placeholder).toBe("Choose a repository");
 		await renderVoiceComposer({ status: "starting" });
 		expect(textarea?.placeholder).toBe(
-			"Agent is working... submit to queue another message",
+			"Nimble is working… type to queue another request",
 		);
 		await renderVoiceComposer({ status: "running" });
 		expect(textarea?.placeholder).toBe(
-			"Agent is working... submit to queue another message",
+			"Nimble is working… type to queue another request",
 		);
 		await renderVoiceComposer();
 		expect(textarea?.placeholder).toBe(
-			"Enter your question or type / for commands or @ for context",
+			"Reply, or ask for a change…",
 		);
 	});
 
@@ -947,7 +947,7 @@ describe("ChatInputBar", () => {
 		expect(withCloudHandoffSlashCommand(commands, true)).toEqual([
 			{
 				name: "cloud",
-				description: "Continue this local session in Cline Cloud",
+				description: "Continue this local session in Nimble Cloud",
 			},
 			{ name: "fork", description: "Fork" },
 		]);
@@ -1714,7 +1714,7 @@ describe("ChatInputBar", () => {
 		],
 		[
 			new DOMException("Permission denied", "NotAllowedError"),
-			"Check the microphone permission for Cline and try again.",
+			"Check the microphone permission for Nimble and try again.",
 		],
 	])("shows speech failures in chat with a configured model: %s", async (error, description) => {
 		loadProviderModelCatalogMock.mockResolvedValue(

@@ -1,0 +1,13 @@
+<svg width="520" height="160" viewBox="0 0 520 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="nimble-wm-tile" x1="20" y1="20" x2="140" y2="140" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8f9bff"/>
+      <stop offset="0.45" stop-color="#5b63e8"/>
+      <stop offset="1" stop-color="#3d5ed6"/>
+    </linearGradient>
+  </defs>
+  <rect x="20" y="20" width="120" height="120" rx="30" fill="url(#nimble-wm-tile)"/>
+  <rect x="20.5" y="20.5" width="119" height="119" rx="29.5" stroke="white" stroke-opacity="0.22"/>
+  <path d="M57 108V52l46 56V52" stroke="white" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="164" y="104" fill="#F7F7FB" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', system-ui, sans-serif" font-size="86" font-weight="650" letter-spacing="-1.5">Nimble</text>
+</svg>

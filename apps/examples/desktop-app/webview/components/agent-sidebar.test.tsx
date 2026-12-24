@@ -305,7 +305,7 @@ describe("AgentSidebar session organization", () => {
 		// The clock marks scheduled rows inline; a pinned scheduled session
 		// shows both indicators at once.
 		expect(
-			sessionRow("alpha session 1").querySelector('[aria-label="Scheduled"]'),
+			sessionRow("alpha session 1").querySelector('[aria-label="Routine"]'),
 		).not.toBeNull();
 		// The clock leads the row: it renders before the title text.
 		// The innermost matching span is the title itself (the outer flex
@@ -319,7 +319,7 @@ describe("AgentSidebar session organization", () => {
 		expect(
 			(
 				sessionRow("alpha session 1").querySelector(
-					'[aria-label="Scheduled"]',
+					'[aria-label="Routine"]',
 				) as Element
 			).compareDocumentPosition(scheduledTitle as Element) &
 				Node.DOCUMENT_POSITION_FOLLOWING,
@@ -328,19 +328,19 @@ describe("AgentSidebar session organization", () => {
 			sessionRow("alpha session 1").querySelector('[aria-label="Pinned"]'),
 		).toBeNull();
 		expect(
-			sessionRow("alpha session 2").querySelector('[aria-label="Scheduled"]'),
+			sessionRow("alpha session 2").querySelector('[aria-label="Routine"]'),
 		).not.toBeNull();
 		expect(
 			sessionRow("alpha session 2").querySelector('[aria-label="Pinned"]'),
 		).not.toBeNull();
 		expect(
-			sessionRow("alpha session 3").querySelector('[aria-label="Scheduled"]'),
+			sessionRow("alpha session 3").querySelector('[aria-label="Routine"]'),
 		).toBeNull();
 
 		// The default time view groups these rows under category sections.
 		expect(buttonWithText("Pinned")).toBeDefined();
 		expect(buttonWithText("Scheduled")).toBeDefined();
-		expect(buttonWithText("Tasks")).toBeDefined();
+		expect(buttonWithText("Other work")).toBeDefined();
 	});
 
 	it("folds a schedule's runs into one collapsible row", async () => {
@@ -380,7 +380,7 @@ describe("AgentSidebar session organization", () => {
 		const header = sessionRow("Daily date report");
 		expect(header.textContent).toContain("2 runs");
 		expect(header.getAttribute("aria-expanded")).toBe("false");
-		expect(header.querySelector('[aria-label="Scheduled"]')).not.toBeNull();
+		expect(header.querySelector('[aria-label="Routine"]')).not.toBeNull();
 		expect(sessionIsVisible("Report today's date to the user.")).toBe(false);
 		expect(sessionIsVisible("Run 2")).toBe(false);
 		// The Scheduled section counts schedules, not runs.
@@ -393,7 +393,7 @@ describe("AgentSidebar session organization", () => {
 		expect(sessionIsVisible("Run 1")).toBe(true);
 		// Nested runs don't repeat the clock the header already shows.
 		expect(
-			sessionRow("Run 1").querySelector('[aria-label="Scheduled"]'),
+			sessionRow("Run 1").querySelector('[aria-label="Routine"]'),
 		).toBeNull();
 		expect(
 			sessionRow("Run 2").compareDocumentPosition(sessionRow("Run 1")) &
@@ -519,7 +519,7 @@ describe("AgentSidebar session organization", () => {
 		// Sections appear in Pinned, Scheduled, Tasks order.
 		const pinnedHeader = buttonWithText("Pinned");
 		const scheduledHeader = buttonWithText("Scheduled");
-		const tasksHeader = buttonWithText("Tasks");
+		const tasksHeader = buttonWithText("Other work");
 		expect(
 			pinnedHeader.compareDocumentPosition(scheduledHeader) &
 				Node.DOCUMENT_POSITION_FOLLOWING,
@@ -579,7 +579,7 @@ describe("AgentSidebar session organization", () => {
 			expect(button).toBeDefined();
 			return button as HTMLButtonElement;
 		});
-		expect(document.body.textContent).toContain("Delete session?");
+		expect(document.body.textContent).toContain("Delete this conversation?");
 		// A regular workspace: nothing but history goes away.
 		expect(document.body.textContent).not.toContain("git worktree");
 		await click(confirm);
@@ -618,7 +618,9 @@ describe("AgentSidebar session organization", () => {
 			);
 
 			await vi.waitFor(() => {
-				expect(document.body.textContent).toContain("Delete session?");
+				expect(document.body.textContent).toContain(
+					"Delete this conversation?",
+				);
 			});
 			expect(document.body.textContent).toContain(TASK_WORKTREE_DELETE_WARNING);
 		} finally {
@@ -726,7 +728,7 @@ describe("AgentSidebar session organization", () => {
 		expect(sessionIsVisible("plain session 1")).toBe(true);
 		expect(container.textContent).not.toContain("Pinned");
 		expect(container.textContent).not.toContain("Scheduled");
-		expect(container.textContent).not.toContain("Tasks");
+		expect(container.textContent).not.toContain("Other work");
 	});
 
 	it("defaults to all sources and filters by the selected client source", async () => {
@@ -789,8 +791,8 @@ describe("AgentSidebar session organization", () => {
 
 		// Before the backend has answered, an empty list means "still loading",
 		// never "no sessions": the definitive copy would read as lost history.
-		expect(container.textContent).toContain("Loading session history...");
-		expect(container.textContent).not.toContain("No sessions found in history");
+		expect(container.textContent).toContain("Loading conversation history...");
+		expect(container.textContent).not.toContain("No conversations found");
 	});
 
 	it("shows the empty state only after the backend answered with zero sessions", async () => {
@@ -812,8 +814,10 @@ describe("AgentSidebar session organization", () => {
 			);
 		});
 
-		expect(container.textContent).toContain("No sessions found in history");
-		expect(container.textContent).not.toContain("Loading session history...");
+		expect(container.textContent).toContain("No conversations found");
+		expect(container.textContent).not.toContain(
+			"Loading conversation history...",
+		);
 	});
 
 	it("builds the hover overview with branch and secondary metadata last", () => {
@@ -826,9 +830,9 @@ describe("AgentSidebar session organization", () => {
 		};
 
 		expect(getSessionOverviewItems(thread)).toEqual([
-			["Workspace", "cline", "/projects/cline"],
+			["Project", "cline", "/projects/cline"],
 			["Branch", "bee/session-overview"],
-			["Provider", "cline"],
+			["Which assistant", "cline"],
 			["Model", "test-model"],
 			["Tokens", "3009k"],
 			["Cost", "$3.06"],
@@ -850,7 +854,7 @@ describe("AgentSidebar session organization", () => {
 				scheduleRunNumber: 6,
 			}).slice(0, 2),
 		).toEqual([
-			["Schedule", "Daily date report"],
+			["Routine", "Daily date report"],
 			["Run", "6"],
 		]);
 	});
@@ -948,7 +952,7 @@ describe("AgentSidebar session organization", () => {
 		expect(loadOlderSessions).toHaveBeenCalledOnce();
 	});
 
-	it("shows the signed-in account and active organization in the footer", async () => {
+	it("shows no Cline account row, even with a signed-in Cline account", async () => {
 		invoke.mockResolvedValue(signedInUser);
 
 		await act(async () => {
@@ -969,104 +973,13 @@ describe("AgentSidebar session organization", () => {
 			);
 		});
 
-		await vi.waitFor(() => {
-			expect(container.textContent).toContain("Beatrix");
-			expect(container.textContent).toContain("Cline Bot Inc");
-		});
-		expect(container.textContent).not.toContain("Cline Desktop");
-		expect(container.textContent).not.toContain("Local");
-		const accountButton = container.querySelector(
-			'[aria-label="Account settings"]',
+		await vi.waitFor(() =>
+			expect(container.querySelector('[aria-label="Settings"]')).not.toBeNull(),
 		);
-		const settingsButton = container.querySelector('[aria-label="Settings"]');
-		expect(accountButton?.parentElement).toBe(settingsButton?.parentElement);
-		expect(settingsButton?.textContent).toBe("");
-		const accountName = [
-			...(accountButton?.querySelectorAll("span") ?? []),
-		].find((element) => element.textContent === "Beatrix");
-		const organizationName = [
-			...(accountButton?.querySelectorAll("span") ?? []),
-		].find((element) => element.textContent === "Cline Bot Inc");
-		expect(accountName?.nextElementSibling).toBe(organizationName);
-		expect(accountName?.parentElement?.className).toContain("flex-col");
-	});
-
-	it("opens the Account settings section when the footer account row is clicked", async () => {
-		const setView = vi.fn();
-		const onSettingsSectionChange = vi.fn();
-		invoke.mockResolvedValue(signedInUser);
-
-		await act(async () => {
-			root.render(
-				<AccountProvider>
-					<SidebarProvider>
-						<AgentSidebar
-							activeSessionId={null}
-							onHome={vi.fn()}
-							onSettingsSectionChange={onSettingsSectionChange}
-							sessionHistory={makeSessionHistory([], vi.fn())}
-							setView={setView}
-							settingsSection="General"
-							view="chat"
-						/>
-					</SidebarProvider>
-				</AccountProvider>,
-			);
-		});
-
-		const accountButton = await vi.waitFor(() => {
-			const button = container.querySelector('[aria-label="Account settings"]');
-			expect(button).not.toBeNull();
-			return button;
-		});
-		await click(accountButton as Element);
-
-		expect(onSettingsSectionChange).toHaveBeenCalledWith("Account");
-		expect(setView).not.toHaveBeenCalled();
-	});
-
-	it("opens the General settings section from the gear in any section", async () => {
-		invoke.mockResolvedValue(signedInUser);
-		const onSettingsSectionChange = vi.fn();
-
-		const renderSidebar = async (settingsSection: "Account" | "General") => {
-			await act(async () => {
-				root.render(
-					<AccountProvider>
-						<SidebarProvider>
-							<AgentSidebar
-								activeSessionId={null}
-								onHome={vi.fn()}
-								onSettingsSectionChange={onSettingsSectionChange}
-								sessionHistory={makeSessionHistory([], vi.fn())}
-								setView={vi.fn()}
-								settingsSection={settingsSection}
-								view="settings"
-							/>
-						</SidebarProvider>
-					</AccountProvider>,
-				);
-			});
-			return vi.waitFor(() => {
-				const button = container.querySelector('[aria-label="Settings"]');
-				expect(button).not.toBeNull();
-				return button as HTMLButtonElement;
-			});
-		};
-
-		// The Account screen leaves the gear un-highlighted, but clicking it
-		// still navigates to General rather than acting as a no-op.
-		// (split on spaces: the variant's hover:bg-surface-hover would match a
-		// plain substring check)
-		const gearOnAccount = await renderSidebar("Account");
-		expect(gearOnAccount.className.split(" ")).not.toContain(
-			"bg-surface-hover",
-		);
-		await click(gearOnAccount);
-		expect(onSettingsSectionChange).toHaveBeenCalledWith("General");
-
-		const gearOnGeneral = await renderSidebar("General");
-		expect(gearOnGeneral.className.split(" ")).toContain("bg-surface-hover");
+		expect(
+			container.querySelector('[aria-label="Account settings"]'),
+		).toBeNull();
+		expect(container.textContent).not.toContain("Beatrix");
 	});
 
 	it("shows the desktop app version and connected Hub when the logo is hovered", async () => {
@@ -1103,7 +1016,7 @@ describe("AgentSidebar session organization", () => {
 			);
 		});
 
-		const logoButton = container.querySelector('[aria-label="Cline home"]');
+		const logoButton = container.querySelector('[aria-label="Nimble home"]');
 		expect(logoButton).not.toBeNull();
 		expect(document.body.textContent).not.toContain("Version 1.2.3");
 
@@ -1111,7 +1024,7 @@ describe("AgentSidebar session organization", () => {
 
 		await vi.waitFor(() => {
 			expect(document.body.textContent).toContain("Version 1.2.3");
-			expect(document.body.textContent).toContain("Cline Hub @25463");
+			expect(document.body.textContent).toContain("Nimble Hub @25463");
 			expect(document.body.textContent).not.toContain(
 				"ws://127.0.0.1:25463/hub",
 			);
@@ -1151,12 +1064,12 @@ describe("AgentSidebar session organization", () => {
 			);
 		});
 
-		const logoButton = container.querySelector('[aria-label="Cline home"]');
+		const logoButton = container.querySelector('[aria-label="Nimble home"]');
 		expect(logoButton).not.toBeNull();
 		await hover(logoButton as Element);
 
 		await vi.waitFor(() => {
-			expect(document.body.textContent).toContain("Cline Hub @25463");
+			expect(document.body.textContent).toContain("Nimble Hub @25463");
 			expect(document.body.textContent).toContain(
 				"Hub connection closed (code=1006)",
 			);
@@ -1222,7 +1135,7 @@ describe("AgentSidebar session organization", () => {
 			);
 		});
 
-		const logo = container.querySelector('[aria-label="Cline home"]');
+		const logo = container.querySelector('[aria-label="Nimble home"]');
 		const actionsNav = container.querySelector(
 			'[aria-label="Sidebar actions"]',
 		);
@@ -1234,20 +1147,20 @@ describe("AgentSidebar session organization", () => {
 			...(actionsNav?.querySelectorAll<HTMLButtonElement>("button") ?? []),
 		];
 		expect(rows.map((row) => row.textContent)).toEqual([
-			"Session",
-			"Schedule",
-			"Customize",
+			"New conversation",
+			"Routines",
+			"Skills & tools",
 		]);
 		for (const row of rows) {
 			expect(row.className).toContain("w-full");
 		}
 		expect(actionsNav?.contains(logo as Element)).toBe(false);
 
-		await click(buttonWithText("Session", actionsNav as ParentNode));
+		await click(buttonWithText("New conversation", actionsNav as ParentNode));
 		expect(onHome).toHaveBeenCalledOnce();
-		await click(buttonWithText("Schedule", actionsNav as ParentNode));
+		await click(buttonWithText("Routines", actionsNav as ParentNode));
 		expect(onSettingsSectionChange).toHaveBeenCalledWith("Schedules");
-		await click(buttonWithText("Customize", actionsNav as ParentNode));
+		await click(buttonWithText("Skills & tools", actionsNav as ParentNode));
 		expect(onSettingsSectionChange).toHaveBeenCalledWith("Customize");
 	});
 
@@ -1279,7 +1192,7 @@ describe("AgentSidebar session organization", () => {
 		) as ParentNode;
 		const installedRow = buttonWithText("Installed", actionsNav);
 		const marketplaceRow = buttonWithText("Marketplace", actionsNav);
-		const customizeRow = buttonWithText("Customize", actionsNav);
+		const customizeRow = buttonWithText("Skills & tools", actionsNav);
 
 		// The active sub-tab carries the full selected background; the parent
 		// Customize row stays marked with a subtler highlight so the two
@@ -1304,7 +1217,7 @@ describe("AgentSidebar session organization", () => {
 		).toBeNull();
 	});
 
-	it("groups Cline Account, Local, and BYOK under a Provider row", async () => {
+	it("groups On this computer and Other services under a Which assistant row", async () => {
 		const onSettingsSectionChange = vi.fn();
 		const renderSidebar = async (
 			section: "General" | "Local Models",
@@ -1332,11 +1245,11 @@ describe("AgentSidebar session organization", () => {
 		};
 
 		const closedNav = await renderSidebar("General");
-		expect(closedNav.querySelector('[aria-label="BYOK"]')).toBeNull();
+		expect(closedNav.querySelector('[aria-label="Other services"]')).toBeNull();
 		// The Provider row opens the sub-page for the provider the chat uses.
 		for (const [lastProvider, expected] of [
-			["", "Account"],
-			["cline-pass", "Account"],
+			["", "Providers"],
+			["cline-pass", "Providers"],
 			["ollama", "Local Models"],
 			["anthropic", "Providers"],
 		] as const) {
@@ -1344,18 +1257,18 @@ describe("AgentSidebar session organization", () => {
 				MODEL_SELECTION_STORAGE_KEY,
 				JSON.stringify({ lastProvider, lastModelByProvider: {} }),
 			);
-			await click(buttonWithText("Provider", closedNav));
+			await click(buttonWithText("Which assistant", closedNav));
 			expect(onSettingsSectionChange).toHaveBeenLastCalledWith(expected);
 		}
 
 		const openNav = await renderSidebar("Local Models");
-		expect(buttonWithText("Local", openNav).getAttribute("aria-current")).toBe(
-			"page",
-		);
-		expect(buttonWithText("Provider", openNav).className.split(" ")).toContain(
-			"bg-surface-hover-lighter",
-		);
-		await click(buttonWithText("BYOK", openNav));
+		expect(
+			buttonWithText("On this computer", openNav).getAttribute("aria-current"),
+		).toBe("page");
+		expect(
+			buttonWithText("Which assistant", openNav).className.split(" "),
+		).toContain("bg-surface-hover-lighter");
+		await click(buttonWithText("Other services", openNav));
 		expect(onSettingsSectionChange).toHaveBeenCalledWith("Providers");
 	});
 
@@ -1380,7 +1293,7 @@ describe("AgentSidebar session organization", () => {
 				);
 			});
 			return buttonWithText(
-				"Session",
+				"New conversation",
 				container.querySelector('[aria-label="Sidebar actions"]') as ParentNode,
 			);
 		};
@@ -1422,7 +1335,7 @@ describe("AgentSidebar session organization", () => {
 		// Search lives behind the logo-row icon, not an inline sidebar input.
 		expect(container.querySelector("input")).toBeNull();
 		const searchButton = container.querySelector(
-			'button[aria-label="Search sessions"]',
+			'button[aria-label="Search conversations"]',
 		);
 		expect(searchButton).not.toBeNull();
 		await click(searchButton as Element);
@@ -1434,7 +1347,7 @@ describe("AgentSidebar session organization", () => {
 		expect(document.querySelector('[data-slot="command-input"]')).toBeNull();
 	});
 
-	it("uses only the Cline logo for home in the collapsed sidebar", async () => {
+	it("uses only the Nimble logo for home in the collapsed sidebar", async () => {
 		await act(async () => {
 			root.render(
 				<AccountProvider>
@@ -1453,7 +1366,9 @@ describe("AgentSidebar session organization", () => {
 			);
 		});
 
-		expect(container.querySelector('[aria-label="Cline home"]')).not.toBeNull();
+		expect(
+			container.querySelector('[aria-label="Nimble home"]'),
+		).not.toBeNull();
 		expect(
 			container.querySelector('[aria-label="Sidebar actions"]'),
 		).toBeNull();
@@ -1492,9 +1407,8 @@ describe("AgentSidebar session organization", () => {
 			container.querySelector('[aria-label="Settings sections"]'),
 		).not.toBeNull();
 		const leftAlignedButtons = [
-			"Cline home",
+			"Nimble home",
 			"General",
-			"Account",
 			"Expand sidebar",
 			"Settings",
 		];

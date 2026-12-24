@@ -91,9 +91,9 @@ export function subscribeToDesktopActions(
 		}
 	};
 
-	void import("@tauri-apps/api/event")
+	void import("@/lib/native-bridge")
 		.then(async ({ listen }) => {
-			const stopListening = await listen<void>(
+			const stopListening = listen<void>(
 				DESKTOP_ACTION_PENDING_EVENT,
 				() => void drainPendingActions(),
 			);

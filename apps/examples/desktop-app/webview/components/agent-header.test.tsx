@@ -509,7 +509,7 @@ describe("AgentHeader subagent session badge", () => {
 
 	const newSessionButton = () =>
 		container.querySelector<HTMLButtonElement>(
-			'button[aria-label="New session"]',
+			'button[aria-label="New conversation"]',
 		);
 
 	it("stays hidden for an ordinary session, which keeps its new-session button", async () => {
@@ -523,7 +523,7 @@ describe("AgentHeader subagent session badge", () => {
 			onOpenParentSession: vi.fn(),
 		});
 		expect(badge).not.toBeNull();
-		// "New session" is a top-level action; a nested run offers the way back.
+		// "New conversation" is a top-level action; a nested run offers the way back.
 		expect(newSessionButton()).toBeNull();
 	});
 

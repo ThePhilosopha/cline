@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// Tests inherited Cline behaviour, so Nimble's fixed "removed" stage is off.
+vi.mock("../webview/lib/cline-provider-stage", async (importOriginal) => ({
+	...(await importOriginal<
+		typeof import("../webview/lib/cline-provider-stage")
+	>()),
+	NIMBLE_CLINE_PROVIDER_STAGE: undefined,
+}));
+
 const mocks = vi.hoisted(() => ({
 	buildClinePostHogClient: vi.fn(() => ({ kind: "posthog-client" })),
 	getAllFlagsAndPayloads: vi.fn(

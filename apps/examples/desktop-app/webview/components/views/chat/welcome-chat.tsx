@@ -6,12 +6,12 @@ import {
 	AgentConversationLayout,
 	type AgentQuickAction,
 	AgentQuickActions,
-	AgentWelcomeHero,
 } from "@cline/ui";
 import { Cloud } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AgendaTaskReviewDialog } from "@/components/agenda-task-review-dialog";
+import { NimbleOrb } from "@/components/nimble/nimble-orb";
 import { useAccount } from "@/contexts/account-context";
 import { useWorkspace } from "@/contexts/workspace-context";
 import { isAgendaTaskExpired, useAgendaTasks } from "@/hooks/use-agenda-tasks";
@@ -35,6 +35,7 @@ import {
 	CloudOnboardingCard,
 	type CloudOnboardingVariant,
 } from "./cloud-onboarding";
+import { JobTiles } from "./job-tiles";
 import { WelcomeWorkspaceControls } from "./welcome-workspace-controls";
 
 // Used only until the API's connectUrl arrives (or when it is blank), so a
@@ -81,6 +82,9 @@ export function WelcomeScreen({
 	onOpenSession,
 	terminalToggle,
 	bottomInset = 0,
+	onPickJob,
+	recent = [],
+	onOpenRecent,
 }: {
 	active: boolean;
 	body: ReactNode;
@@ -105,6 +109,11 @@ export function WelcomeScreen({
 	terminalToggle?: ReactNode;
 	/** Height taken from the pane below (the terminal drawer). */
 	bottomInset?: number;
+	/** Writes a job tile's request into the composer. */
+	onPickJob?: (prompt: string) => void;
+	/** Latest conversations, newest first. */
+	recent?: ReadonlyArray<{ id: string; title: string }>;
+	onOpenRecent?: (id: string) => void;
 }) {
 	const { user, activeOrganization, refreshAccount } = useAccount();
 	// The welcome column pads the hero from the top of the window, so a drawer
@@ -481,11 +490,19 @@ export function WelcomeScreen({
 			notice={notice && !showCloudOnboarding ? notice : null}
 			hideWelcomeComposer={showCloudOnboarding}
 			welcomeHeader={
-				<div className="cline-view-enter">
-					<h1 className="sr-only">What would you like to build?</h1>
-					<AgentWelcomeHero />
+				<div
+					className="cline-view-enter flex flex-col items-center text-center"
+					data-nimble-welcome=""
+				>
+					<NimbleOrb size="sm" state={active ? "resting" : "static"} />
+					<h1 className="mt-3 text-balance text-3xl font-semibold tracking-[-0.03em] text-foreground">
+						What needs doing?
+					</h1>
+					{onPickJob && executionTarget === "local" ? (
+						<JobTiles onPick={onPickJob} />
+					) : null}
 
-					<div className="mt-11 flex min-w-0 items-center gap-2">
+					<div className="mt-6 flex min-w-0 items-center justify-center gap-2">
 						{environmentSelector}
 						<WelcomeWorkspaceControls
 							cloudBranch={cloudBranch}
@@ -546,6 +563,26 @@ export function WelcomeScreen({
 			}
 			welcomeFooter={
 				<>
+					{active && recent.length > 0 && onOpenRecent ? (
+						<nav
+							aria-label="Recent conversations"
+							className="mt-6 flex w-full flex-col items-stretch"
+						>
+							<h2 className="px-3 pb-1 text-xs font-medium text-muted-foreground">
+								Recent
+							</h2>
+							{recent.map((conversation) => (
+								<button
+									className="cursor-pointer truncate rounded-lg px-3 py-1.5 text-left text-sm text-foreground hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-[var(--n-accent)]"
+									key={conversation.id}
+									onClick={() => onOpenRecent(conversation.id)}
+									type="button"
+								>
+									{conversation.title}
+								</button>
+							))}
+						</nav>
+					) : null}
 					{active && AGENDA_UI_ENABLED ? (
 						<>
 							<AgentQuickActions

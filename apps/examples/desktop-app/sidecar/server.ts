@@ -38,6 +38,16 @@ const EXTRA_TRUSTED_ORIGINS = (process.env.CLINE_SIDECAR_TRUSTED_ORIGINS ?? "")
 	.filter(Boolean);
 
 const TRUSTED_BROWSER_ORIGINS = new Set([
+	// Nimble's Wails webview loads from this origin (macOS WKWebView; the
+	// http/https spellings cover Wails' Windows and Linux webviews). In
+	// `bun run dev` the Wails dev proxy adds the frontend port to the URL, so
+	// the origin carries :3125 and must be listed explicitly.
+	"wails://localhost",
+	"wails://localhost:3125",
+	"http://wails.localhost",
+	"https://wails.localhost",
+	// Upstream Cline Desktop (Tauri) origins, kept so this sidecar still
+	// works if the frontend runs under the original shell.
 	"tauri://localhost",
 	"http://tauri.localhost",
 	"https://tauri.localhost",
@@ -234,13 +244,14 @@ export function createFetchHandler(
 		if (
 			url.pathname === "/transport" &&
 			isTrustedRequestOrigin(req) &&
+			// Any local program can reach a loopback port, so the token is the
+			// only thing that tells the app apart from everything else.
+			hasValidApprovalToken(url, approvalToken) &&
 			server.upgrade(req, {
 				data: {
-					// Originless clients remain supported for local integrations, but only
+					// Originless clients that hold the token may run commands, but only
 					// the browser-hosted desktop UI may receive or resolve approvals.
-					canApproveTools:
-						Boolean(readOrigin(req)) &&
-						hasValidApprovalToken(url, approvalToken),
+					canApproveTools: Boolean(readOrigin(req)),
 				},
 			})
 		) {
@@ -331,7 +342,10 @@ export function createFetchHandler(
 		}
 
 		if (url.pathname === "/shutdown" && req.method === "POST") {
-			if (!isTrustedRequestOrigin(req)) {
+			if (
+				!isTrustedRequestOrigin(req) ||
+				!hasValidApprovalToken(url, approvalToken)
+			) {
 				return new Response(JSON.stringify({ ok: false }), {
 					status: 403,
 					headers: jsonHeaders(req),

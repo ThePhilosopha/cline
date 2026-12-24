@@ -46,6 +46,14 @@ import type { SidecarContext } from "./types";
 
 afterEach(cleanupCloudHandoffGates);
 
+// Tests inherited Cline behaviour, so Nimble's fixed "removed" stage is off.
+vi.mock("../webview/lib/cline-provider-stage", async (importOriginal) => ({
+	...(await importOriginal<
+		typeof import("../webview/lib/cline-provider-stage")
+	>()),
+	NIMBLE_CLINE_PROVIDER_STAGE: undefined,
+}));
+
 const stageFlags = vi.hoisted(() => ({
 	refresh: vi.fn(
 		async (): Promise<{

@@ -1,0 +1,12 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="nimble-tile" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8f9bff"/>
+      <stop offset="0.45" stop-color="#5b63e8"/>
+      <stop offset="1" stop-color="#3d5ed6"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="118" fill="url(#nimble-tile)"/>
+  <rect x="2" y="2" width="508" height="508" rx="116" stroke="white" stroke-opacity="0.22" stroke-width="4"/>
+  <path d="M156 372V140L356 372V140" stroke="white" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

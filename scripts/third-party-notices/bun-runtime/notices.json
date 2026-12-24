@@ -1,11 +1,11 @@
 {
-	"bunVersion": "1.4.2",
+	"bunVersion": "1.4.5",
 	"entries": [
 		{
 			"name": "Bun",
-			"version": "1.4.2",
+			"version": "1.4.5",
 			"license": "MIT",
-			"repository": "https://github.com/oven-sh/bun/tree/bun-v1.4.2",
+			"repository": "https://github.com/oven-sh/bun/tree/bun-v1.4.5",
 			"texts": [
 				{
 					"file": "MIT (standard text; Bun ships no license file)",
@@ -13,15 +13,15 @@
 				},
 				{
 					"file": "LICENSE.md",
-					"content": "Bun itself is MIT-licensed.\n\n## JavaScriptCore\n\nBun statically links JavaScriptCore (and WebKit) which is LGPL-2 licensed. WebCore files from WebKit are also licensed under LGPL2. Per LGPL2:\n\n> (1) If you statically link against an LGPL’d library, you must also provide your application in an object (not necessarily source) format, so that a user has the opportunity to modify the library and relink the application.\n\nYou can find the patched version of WebKit used by Bun here: <https://github.com/oven-sh/webkit>. If you would like to relink Bun with changes:\n\n- `git clone https://github.com/oven-sh/WebKit vendor/WebKit`\n- `bun sync-webkit-source` (checks out the version pinned in `WEBKIT_VERSION` in `scripts/build/deps/webkit.ts`)\n- `bun run build:local`\n\nThis compiles JavaScriptCore, compiles Bun’s `.cpp` bindings for JavaScriptCore (which are the object files using JavaScriptCore) and outputs a new `bun` binary with your changes.\n\n## Linked libraries\n\nBun statically links these libraries:\n\n| Library | License |\n|---------|---------|\n| [`boringssl`](https://boringssl.googlesource.com/boringssl/) | [several licenses](https://boringssl.googlesource.com/boringssl/+/refs/heads/master/LICENSE) |\n| [`brotli`](https://github.com/google/brotli) | MIT |\n| [`libarchive`](https://github.com/libarchive/libarchive) | [several licenses](https://github.com/libarchive/libarchive/blob/master/COPYING) |\n| [`lol-html`](https://github.com/cloudflare/lol-html/tree/master/c-api) | BSD 3-Clause |\n| [`ls-hpack`](https://github.com/litespeedtech/ls-hpack) | MIT |\n| [`ls-qpack`](https://github.com/litespeedtech/ls-qpack) | MIT |\n| [`lsquic`](https://github.com/litespeedtech/lsquic) | MIT (portions derived from [Chromium proto-quic](https://github.com/litespeedtech/lsquic/blob/master/LICENSE.chrome), BSD 3-Clause) |\n| [`mimalloc`](https://github.com/microsoft/mimalloc) | MIT |\n| [`picohttp`](https://github.com/h2o/picohttpparser) | dual-licensed under the Perl License or the MIT License |\n| [`zstd`](https://github.com/facebook/zstd) | dual-licensed under the BSD License or GPLv2 license |\n| [`simdutf`](https://github.com/simdutf/simdutf) | Apache 2.0 |\n| [`tinycc`](https://github.com/tinycc/tinycc) | LGPL v2.1 |\n| [`uSockets`](https://github.com/uNetworking/uSockets) | Apache 2.0 |\n| [`zlib-ng`](https://github.com/zlib-ng/zlib-ng) | zlib |\n| [`c-ares`](https://github.com/c-ares/c-ares) | MIT licensed |\n| [`libicu`](https://github.com/unicode-org/icu) 78 | [license here](https://github.com/unicode-org/icu/blob/main/icu4c/LICENSE) |\n| [`libbase64`](https://github.com/aklomp/base64/blob/master/LICENSE) | BSD 2-Clause |\n| [`libuv`](https://github.com/libuv/libuv) (on Windows) | MIT |\n| [`libdeflate`](https://github.com/ebiggers/libdeflate) | MIT |\n| [`libjpeg-turbo`](https://github.com/libjpeg-turbo/libjpeg-turbo) | [BSD 3-Clause / IJG / zlib](https://github.com/libjpeg-turbo/libjpeg-turbo/blob/main/LICENSE.md) |\n| [`libspng`](https://github.com/randy408/libspng) | BSD 2-Clause |\n| [`libwebp`](https://github.com/webmproject/libwebp) | BSD 3-Clause |\n| [`highway`](https://github.com/google/highway) | Apache 2.0 |\n| [`uucode`](https://github.com/jacobsandlund/uucode) | MIT |\n| A fork of [`uWebsockets`](https://github.com/jarred-sumner/uwebsockets) | Apache 2.0 licensed |\n| Parts of [Tigerbeetle's IO code](https://github.com/tigerbeetle/tigerbeetle/blob/532c8b70b9142c17e07737ab6d3da68d7500cbca/src/io/windows.zig#L1) | Apache 2.0 licensed |\n| `__cxa_thread_atexit` fallback from [LLVM libc++abi](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.0/libcxxabi/src/cxa_thread_atexit.cpp) | Apache 2.0 with LLVM exception |\n\n## Polyfills\n\nFor compatibility reasons, the following packages are embedded into Bun's binary and injected if imported.\n\n| Package | License |\n|---------|---------|\n| [`acorn`](https://github.com/acornjs/acorn) | MIT |\n| [`acorn-walk`](https://github.com/acornjs/acorn) | MIT |\n| [`assert`](https://npmjs.com/package/assert) | MIT |\n| [`browserify-zlib`](https://npmjs.com/package/browserify-zlib) | MIT |\n| [`buffer`](https://npmjs.com/package/buffer) | MIT |\n| [`constants-browserify`](https://npmjs.com/package/constants-browserify) | MIT |\n| [`crypto-browserify`](https://npmjs.com/package/crypto-browserify) | MIT |\n| [`domain-browser`](https://npmjs.com/package/domain-browser) | MIT |\n| [`events`](https://npmjs.com/package/events) | MIT |\n| [`https-browserify`](https://npmjs.com/package/https-browserify) | MIT |\n| [`os-browserify`](https://npmjs.com/package/os-browserify) | MIT |\n| [`path-browserify`](https://npmjs.com/package/path-browserify) | MIT |\n| [`process`](https://npmjs.com/package/process) | MIT |\n| [`punycode`](https://npmjs.com/package/punycode) | MIT |\n| [`querystring-es3`](https://npmjs.com/package/querystring-es3) | MIT |\n| [`stream-browserify`](https://npmjs.com/package/stream-browserify) | MIT |\n| [`stream-http`](https://npmjs.com/package/stream-http) | MIT |\n| [`string_decoder`](https://npmjs.com/package/string_decoder) | MIT |\n| [`timers-browserify`](https://npmjs.com/package/timers-browserify) | MIT |\n| [`tty-browserify`](https://npmjs.com/package/tty-browserify) | MIT |\n| [`url`](https://npmjs.com/package/url) | MIT |\n| [`util`](https://npmjs.com/package/util) | MIT |\n| [`vm-browserify`](https://npmjs.com/package/vm-browserify) | MIT |\n\n## Additional credits\n\n- Bun's JS transpiler, CSS lexer, and Node.js module resolver source code is a port of [@evanw](https://github.com/evanw)’s [esbuild](https://github.com/evanw/esbuild) project.\n- Credit to [@kipply](https://github.com/kipply) for the name \"Bun\"!"
+					"content": "Bun itself is MIT-licensed.\n\n## JavaScriptCore\n\nBun statically links JavaScriptCore (and WebKit) which is LGPL-2 licensed. WebCore files from WebKit are also licensed under LGPL2. Per LGPL2:\n\n> (1) If you statically link against an LGPL’d library, you must also provide your application in an object (not necessarily source) format, so that a user has the opportunity to modify the library and relink the application.\n\nYou can find the patched version of WebKit used by Bun here: <https://github.com/oven-sh/webkit>. If you would like to relink Bun with changes:\n\n- `git clone https://github.com/oven-sh/WebKit vendor/WebKit`\n- `bun sync-webkit-source` (checks out the version pinned in `WEBKIT_VERSION` in `scripts/build/deps/webkit.ts`)\n- `bun run build:local`\n\nThis compiles JavaScriptCore, compiles Bun’s `.cpp` bindings for JavaScriptCore (which are the object files using JavaScriptCore) and outputs a new `bun` binary with your changes.\n\n## Linked libraries\n\nBun statically links these libraries:\n\n| Library | License |\n|---------|---------|\n| [`boringssl`](https://boringssl.googlesource.com/boringssl/) | [several licenses](https://boringssl.googlesource.com/boringssl/+/refs/heads/master/LICENSE) |\n| [`brotli`](https://github.com/google/brotli) | MIT |\n| [`libarchive`](https://github.com/libarchive/libarchive) | [several licenses](https://github.com/libarchive/libarchive/blob/master/COPYING) |\n| [`lol-html`](https://github.com/cloudflare/lol-html/tree/master/c-api) | BSD 3-Clause |\n| [`ls-hpack`](https://github.com/litespeedtech/ls-hpack) | MIT |\n| [`ls-qpack`](https://github.com/litespeedtech/ls-qpack) | MIT |\n| [`lsquic`](https://github.com/litespeedtech/lsquic) | MIT (portions derived from [Chromium proto-quic](https://github.com/litespeedtech/lsquic/blob/master/LICENSE.chrome), BSD 3-Clause) |\n| [`mimalloc`](https://github.com/microsoft/mimalloc) | MIT |\n| [`picohttp`](https://github.com/h2o/picohttpparser) | dual-licensed under the Perl License or the MIT License |\n| [`zstd`](https://github.com/facebook/zstd) | dual-licensed under the BSD License or GPLv2 license |\n| [`simdutf`](https://github.com/simdutf/simdutf) | Apache 2.0 |\n| [`tinycc`](https://github.com/tinycc/tinycc) | LGPL v2.1 |\n| [`uSockets`](https://github.com/uNetworking/uSockets) | Apache 2.0 |\n| [`zlib-ng`](https://github.com/zlib-ng/zlib-ng) | zlib |\n| [`c-ares`](https://github.com/c-ares/c-ares) | MIT licensed |\n| [`libicu`](https://github.com/unicode-org/icu) 78 | [license here](https://github.com/unicode-org/icu/blob/main/icu4c/LICENSE) |\n| [`libbase64`](https://github.com/aklomp/base64/blob/master/LICENSE) | BSD 2-Clause |\n| [`libuv`](https://github.com/libuv/libuv) (on Windows) | MIT |\n| [`libdeflate`](https://github.com/ebiggers/libdeflate) | MIT |\n| [`libjpeg-turbo`](https://github.com/libjpeg-turbo/libjpeg-turbo) | [BSD 3-Clause / IJG / zlib](https://github.com/libjpeg-turbo/libjpeg-turbo/blob/main/LICENSE.md) |\n| [`libspng`](https://github.com/randy408/libspng) | BSD 2-Clause |\n| [`libwebp`](https://github.com/webmproject/libwebp) | BSD 3-Clause |\n| [`highway`](https://github.com/google/highway) | Apache 2.0 |\n| [`uucode`](https://github.com/jacobsandlund/uucode) | MIT |\n| A fork of [`uWebsockets`](https://github.com/jarred-sumner/uwebsockets) | Apache 2.0 licensed |\n| Parts of [Tigerbeetle's IO code](https://github.com/tigerbeetle/tigerbeetle/blob/532c8b70b9142c17e07737ab6d3da68d7500cbca/src/io/windows.zig#L1) | Apache 2.0 licensed |\n| `__cxa_thread_atexit` fallback from [LLVM libc++abi](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.0/libcxxabi/src/cxa_thread_atexit.cpp) | Apache 2.0 with LLVM exception |\n| The type checker behind `bun check` and the parser it shares with `bun lint` and `bun fmt` are ports of [`typescript-go`](https://github.com/microsoft/typescript-go). They use TypeScript's diagnostic messages and `lib.*.d.ts` files | Apache 2.0 |\n| `bun lint` ports large parts of [ESLint](https://github.com/eslint/eslint): code path analysis, rule helpers such as `ast-utils.js`, config and comment handling, and many rules. The ESLint rules in `bun lint` use ESLint's rule names, options, option schemas, messages and descriptions. The `eslint:recommended` and `eslint:all` presets are ESLint's. Parts of `main.js` in `src/lint/js_plugin/worker` are copied from ESLint, and parts of `LintReport.cpp`, `LintSourceCode.cpp` and `LintTokens.cpp` in `src/jsc/bindings` are ported from it | MIT |\n| `bun lint` does the same with the rules of [`typescript-eslint`](https://github.com/typescript-eslint/typescript-eslint). It also ports `type-utils` and the plugin's `util` helpers, and uses its presets, the error messages of `typescript-estree` and the `lib` globals of `scope-manager` | MIT |\n| Selectors in `bun lint` are a port of [`esquery`](https://github.com/estools/esquery) | BSD 3-Clause |\n| `bun lint` has ports of [`@eslint-community/regexpp`](https://github.com/eslint-community/regexpp), [`@eslint-community/eslint-utils`](https://github.com/eslint-community/eslint-utils), [`levn`](https://github.com/gkz/levn) and [`natural-compare`](https://github.com/litejs/natural-compare-lite), and of parts of [`ts-api-utils`](https://github.com/JoshuaKGoldberg/ts-api-utils) and [`@eslint/eslintrc`](https://github.com/eslint/eslintrc) | MIT |\n| `bun lint` uses the error messages of [`ajv`](https://github.com/ajv-validator/ajv), [`acorn`](https://github.com/acornjs/acorn) and [`optionator`](https://github.com/gkz/optionator), and the lists in [`globals`](https://github.com/sindresorhus/globals) and [`is-core-module`](https://github.com/inspect-js/is-core-module) | MIT |\n| `bun lint` uses the error messages of [`espree`](https://github.com/eslint/js/tree/main/packages/espree) | BSD 2-Clause |\n| `bun lint` uses the `JSON.parse` error messages of [V8](https://github.com/v8/v8) | BSD 3-Clause |\n| `bun lint` has ports of parts of [`@eslint/plugin-kit`, `@eslint/config-array`, `@eslint/config-helpers` and `@eslint/compat`](https://github.com/eslint/rewrite) | Apache 2.0 |\n| `bun lint` and `bun fmt` have a port of the pattern-to-regular-expression table of [`ignore`](https://github.com/kaelzhang/node-ignore) | MIT |\n| `bun lint` and `bun fmt` have ports of [`is-glob`](https://github.com/micromatch/is-glob) and [`is-extglob`](https://github.com/jonschlinkert/is-extglob) | MIT |\n| `bun lint` and `bun fmt` have a port of [`glob-parent`](https://github.com/gulpjs/glob-parent) | ISC |\n| The `react-hooks`, `import`, `n`, `react` and `prettier` rules in `bun lint` are ports of the rules in [`eslint-plugin-react-hooks`](https://github.com/facebook/react/tree/main/packages/eslint-plugin-react-hooks), [`eslint-plugin-import`](https://github.com/import-js/eslint-plugin-import), [`eslint-plugin-n`](https://github.com/eslint-community/eslint-plugin-n), [`eslint-plugin-es-x`](https://github.com/eslint-community/eslint-plugin-es-x), [`eslint-plugin-react`](https://github.com/jsx-eslint/eslint-plugin-react) and [`eslint-plugin-prettier`](https://github.com/prettier/eslint-plugin-prettier), with the same rule names, options and messages. They include the Node.js version tables of `eslint-plugin-n` and a few functions from [`jsx-ast-utils`](https://github.com/jsx-eslint/jsx-ast-utils) and [`prettier-linter-helpers`](https://github.com/prettier/prettier-linter-helpers) | MIT |\n| The text diff used by `bun test` and the `prettier/prettier` rule has parts of [`diff-match-patch`](https://github.com/google/diff-match-patch) and of [`fast-diff`](https://github.com/jhchen/fast-diff), which is derived from it | Apache 2.0 |\n| The `unicorn`, `oxc`, `react-perf`, `jsx-a11y`, `nextjs`, `promise`, `node`, `jest` and `vitest` rules in `bun lint` are ports of the rules in [`oxlint`](https://github.com/oxc-project/oxc), with its messages and help text. With an oxlint config, the other rules use the messages of oxlint and [`tsgolint`](https://github.com/oxc-project/tsgolint) too. `bun lint` also ports parts of `oxc_jsdoc` and `oxc_react_compiler` | MIT |\n| oxlint ported those rules from [`eslint-plugin-unicorn`](https://github.com/sindresorhus/eslint-plugin-unicorn), [`eslint-plugin-react-perf`](https://github.com/cvazac/eslint-plugin-react-perf), [`eslint-plugin-jsx-a11y`](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y), [`@next/eslint-plugin-next`](https://github.com/vercel/next.js/tree/canary/packages/eslint-plugin-next), [`eslint-plugin-n`](https://github.com/eslint-community/eslint-plugin-n), [`eslint-plugin-jest`](https://github.com/jest-community/eslint-plugin-jest) and [`@vitest/eslint-plugin`](https://github.com/vitest-dev/eslint-plugin-vitest). Their rule names, options and some of their messages are in `bun lint` | MIT |\n| oxlint ported its `promise` rules from [`eslint-plugin-promise`](https://github.com/eslint-community/eslint-plugin-promise) | ISC |\n| The ARIA tables of the `jsx-a11y` rules come from [`aria-query`](https://github.com/A11yance/aria-query) by way of oxlint | Apache 2.0 |\n| `bun fmt` is a port of [Prettier](https://github.com/prettier/prettier): its printers for CSS, SCSS, Less, HTML, Vue, Angular, Markdown, YAML, GraphQL and Handlebars, its document printer, its handling of options, pragmas, ranges, cursor offsets and embedded code, and the HTML tables it is built with | MIT |\n| The JavaScript and TypeScript printer of `bun fmt`, its JSDoc formatting and its oxfmt-style import sorting are a port of [`oxc_formatter`](https://github.com/oxc-project/oxc/tree/main/crates/oxc_formatter), which is a port of the [Biome](https://github.com/biomejs/biome) formatter. The intermediate representation and its printer come from Biome by way of `oxc_formatter_core` | MIT |\n| `bun fmt` has ports of the parsers in [`postcss`](https://github.com/postcss/postcss), [`postcss-scss`](https://npmjs.com/package/postcss-scss), [`postcss-less`](https://npmjs.com/package/postcss-less), [`postcss-selector-parser`](https://github.com/postcss/postcss-selector-parser), [`postcss-media-query-parser`](https://github.com/dryoma/postcss-media-query-parser), [`postcss-values-parser`](https://npmjs.com/package/postcss-values-parser), [`angular-html-parser`](https://npmjs.com/package/angular-html-parser), [`graphql-js`](https://github.com/graphql/graphql-js), [`@glimmer/syntax`](https://github.com/glimmerjs/glimmer-vm), [`simple-html-tokenizer`](https://github.com/tildeio/simple-html-tokenizer) and [`@angular/compiler`](https://github.com/angular/angular), and of parts of [`yaml-unist-parser`](https://npmjs.com/package/yaml-unist-parser) and [`angular-estree-parser`](https://npmjs.com/package/angular-estree-parser) | MIT |\n| `bun fmt` also has a port of [`@handlebars/parser`](https://github.com/handlebars-lang/handlebars-parser) and of one file of [`yaml`](https://npmjs.com/package/yaml) | ISC |\n| Import sorting in `bun fmt` has ports of [`@trivago/prettier-plugin-sort-imports`](https://github.com/trivago/prettier-plugin-sort-imports) and [`@ianvs/prettier-plugin-sort-imports`](https://github.com/ianvs/prettier-plugin-sort-imports), and of `organizeImports.ts` in [TypeScript](https://github.com/microsoft/TypeScript) | Apache 2.0 |\n| `bun fmt` has ports of [`jest-docblock`](https://github.com/jestjs/jest/tree/main/packages/jest-docblock) and the crates [`sort-package-json`](https://crates.io/crates/sort-package-json) and [`oxc-toml`](https://crates.io/crates/oxc-toml) (a fork of taplo), and of parts of [`@babel/generator`](https://github.com/babel/babel), [`micromark`](https://github.com/micromark/micromark) and [`editorconfig-without-wasm`](https://github.com/fisker/editorconfig-core-js-without-wasm). Its character width tables are generated from [`emoji-regex`](https://github.com/mathiasbynens/emoji-regex), [`get-east-asian-width`](https://github.com/sindresorhus/get-east-asian-width) and [`narrow-emojis`](https://npmjs.com/package/narrow-emojis) | MIT |\n| Tailwind class sorting in `bun fmt` is a port of parts of [`prettier-plugin-tailwindcss`](https://github.com/tailwindlabs/prettier-plugin-tailwindcss) | MIT |\n| Svelte formatting in `bun fmt` is a port of [`prettier-plugin-svelte`](https://github.com/sveltejs/prettier-plugin-svelte) and of the template parser of [Svelte](https://github.com/sveltejs/svelte) | MIT |\n| With `prettier-plugin-packagejson` in a Prettier config, `bun fmt` sorts `package.json` with a port of the npm package [`sort-package-json`](https://github.com/keithamus/sort-package-json) and the list in [`git-hooks-list`](https://github.com/fisker/git-hooks-list) | MIT |\n\nThe tests in `test/cli/lint/conformance` and `test/cli/format` include test cases from ESLint, typescript-eslint, the ESLint plugins above, oxc, tsgolint, Prettier and the two import sorting plugins. They are not part of the `bun` binary. Their licenses are next to them.\n\n## Polyfills\n\nFor compatibility reasons, the following packages are embedded into Bun's binary and injected if imported.\n\n| Package | License |\n|---------|---------|\n| [`acorn`](https://github.com/acornjs/acorn) | MIT |\n| [`acorn-walk`](https://github.com/acornjs/acorn) | MIT |\n| [`assert`](https://npmjs.com/package/assert) | MIT |\n| [`browserify-zlib`](https://npmjs.com/package/browserify-zlib) | MIT |\n| [`buffer`](https://npmjs.com/package/buffer) | MIT |\n| [`constants-browserify`](https://npmjs.com/package/constants-browserify) | MIT |\n| [`crypto-browserify`](https://npmjs.com/package/crypto-browserify) | MIT |\n| [`domain-browser`](https://npmjs.com/package/domain-browser) | MIT |\n| [`events`](https://npmjs.com/package/events) | MIT |\n| [`https-browserify`](https://npmjs.com/package/https-browserify) | MIT |\n| [`os-browserify`](https://npmjs.com/package/os-browserify) | MIT |\n| [`path-browserify`](https://npmjs.com/package/path-browserify) | MIT |\n| [`process`](https://npmjs.com/package/process) | MIT |\n| [`punycode`](https://npmjs.com/package/punycode) | MIT |\n| [`querystring-es3`](https://npmjs.com/package/querystring-es3) | MIT |\n| [`stream-browserify`](https://npmjs.com/package/stream-browserify) | MIT |\n| [`stream-http`](https://npmjs.com/package/stream-http) | MIT |\n| [`string_decoder`](https://npmjs.com/package/string_decoder) | MIT |\n| [`timers-browserify`](https://npmjs.com/package/timers-browserify) | MIT |\n| [`tty-browserify`](https://npmjs.com/package/tty-browserify) | MIT |\n| [`url`](https://npmjs.com/package/url) | MIT |\n| [`util`](https://npmjs.com/package/util) | MIT |\n| [`vm-browserify`](https://npmjs.com/package/vm-browserify) | MIT |\n\n## Additional credits\n\n- Bun's JS transpiler, CSS lexer, and Node.js module resolver source code is a port of [@evanw](https://github.com/evanw)’s [esbuild](https://github.com/evanw/esbuild) project.\n- Credit to [@kipply](https://github.com/kipply) for the name \"Bun\"!"
 				}
 			]
 		},
 		{
 			"name": "boringssl (linked into the Bun runtime)",
-			"version": "41bf9b59c2ebf277a7aa427e1ecad5cc80dd4d4f",
+			"version": "fe703e9faa3bfd22b04eb192066856557b7e015c",
 			"license": "Apache-2.0",
-			"repository": "https://github.com/oven-sh/boringssl/tree/41bf9b59c2ebf277a7aa427e1ecad5cc80dd4d4f",
+			"repository": "https://github.com/oven-sh/boringssl/tree/fe703e9faa3bfd22b04eb192066856557b7e015c",
 			"texts": [
 				{
 					"file": "LICENSE",
@@ -31,9 +31,9 @@
 		},
 		{
 			"name": "brotli (linked into the Bun runtime)",
-			"version": "v1.1.0",
+			"version": "db24a98aed38a16de78cc05ca15cdd8dc2a0d92d",
 			"license": "MIT",
-			"repository": "https://github.com/google/brotli/tree/v1.1.0",
+			"repository": "https://github.com/google/brotli/tree/db24a98aed38a16de78cc05ca15cdd8dc2a0d92d",
 			"texts": [
 				{
 					"file": "LICENSE",
@@ -43,9 +43,9 @@
 		},
 		{
 			"name": "cares (linked into the Bun runtime)",
-			"version": "c7a3138dcfe3bb0eaaf10c0c24c36dc66dc790ab",
+			"version": "0b88066f79ac9745d6819899f1794df91b73c873",
 			"license": "MIT",
-			"repository": "https://github.com/c-ares/c-ares/tree/c7a3138dcfe3bb0eaaf10c0c24c36dc66dc790ab",
+			"repository": "https://github.com/c-ares/c-ares/tree/0b88066f79ac9745d6819899f1794df91b73c873",
 			"texts": [
 				{
 					"file": "LICENSE.md",
@@ -55,9 +55,9 @@
 		},
 		{
 			"name": "hdrhistogram (linked into the Bun runtime)",
-			"version": "be60a9987ee48d0abf0d7b6a175bad8d6c1585d1",
+			"version": "18c7a324383dded1451d15621cd018b0048057d0",
 			"license": "see license text below",
-			"repository": "https://github.com/HdrHistogram/HdrHistogram_c/tree/be60a9987ee48d0abf0d7b6a175bad8d6c1585d1",
+			"repository": "https://github.com/HdrHistogram/HdrHistogram_c/tree/18c7a324383dded1451d15621cd018b0048057d0",
 			"texts": [
 				{
 					"file": "COPYING.txt",
@@ -95,9 +95,9 @@
 		},
 		{
 			"name": "libarchive (linked into the Bun runtime)",
-			"version": "ded82291ab41d5e355831b96b0e1ff49e24d8939",
+			"version": "27cbc7827172698143e440801fc0ba39ccb4f1f5",
 			"license": "see license text below",
-			"repository": "https://github.com/libarchive/libarchive/tree/ded82291ab41d5e355831b96b0e1ff49e24d8939",
+			"repository": "https://github.com/libarchive/libarchive/tree/27cbc7827172698143e440801fc0ba39ccb4f1f5",
 			"texts": [
 				{
 					"file": "COPYING",
@@ -107,9 +107,9 @@
 		},
 		{
 			"name": "libbase64 (linked into the Bun runtime)",
-			"version": "5d5074cb856b9a53fe64f04ddf47812a85f4fb5a",
+			"version": "096abd8427f802643a700abd0c578b682d8c64b2",
 			"license": "BSD-2-Clause",
-			"repository": "https://github.com/aklomp/base64/tree/5d5074cb856b9a53fe64f04ddf47812a85f4fb5a",
+			"repository": "https://github.com/aklomp/base64/tree/096abd8427f802643a700abd0c578b682d8c64b2",
 			"texts": [
 				{
 					"file": "LICENSE",
@@ -119,9 +119,9 @@
 		},
 		{
 			"name": "libdeflate (linked into the Bun runtime)",
-			"version": "c8c56a20f8f621e6a966b716b31f1dedab6a41e3",
+			"version": "92e6a0db9fa848d742f9eb286c92afc60f2c3dda",
 			"license": "MIT",
-			"repository": "https://github.com/ebiggers/libdeflate/tree/c8c56a20f8f621e6a966b716b31f1dedab6a41e3",
+			"repository": "https://github.com/ebiggers/libdeflate/tree/92e6a0db9fa848d742f9eb286c92afc60f2c3dda",
 			"texts": [
 				{
 					"file": "COPYING",
@@ -131,13 +131,13 @@
 		},
 		{
 			"name": "libjpeg-turbo (linked into the Bun runtime)",
-			"version": "e352b02f794f701407b39af08576035ba3360d60",
+			"version": "c85e6b905bf237038faa936dab160ebfc5da0344",
 			"license": "see license text below",
-			"repository": "https://github.com/libjpeg-turbo/libjpeg-turbo/tree/e352b02f794f701407b39af08576035ba3360d60",
+			"repository": "https://github.com/libjpeg-turbo/libjpeg-turbo/tree/c85e6b905bf237038faa936dab160ebfc5da0344",
 			"texts": [
 				{
 					"file": "LICENSE.md",
-					"content": "libjpeg-turbo Licenses\n======================\n\nlibjpeg-turbo is covered by two compatible BSD-style open source licenses:\n\n- The IJG (Independent JPEG Group) License, which is listed in\n  [README.ijg](README.ijg)\n\n  This license applies to the libjpeg API library and associated programs,\n  including any code inherited from libjpeg and any modifications to that\n  code.  Note that the libjpeg-turbo SIMD source code bears the\n  [zlib License](https://opensource.org/licenses/Zlib), but in the context of\n  the overall libjpeg API library, the terms of the zlib License are subsumed\n  by the terms of the IJG License.\n\n- The Modified (3-clause) BSD License, which is listed below\n\n  This license applies to the TurboJPEG API library and associated programs, as\n  well as the build system.  Note that the TurboJPEG API library wraps the\n  libjpeg API library, so in the context of the overall TurboJPEG API library,\n  both the terms of the IJG License and the terms of the Modified (3-clause)\n  BSD License apply.\n\n\nComplying with the libjpeg-turbo Licenses\n=========================================\n\nThis section provides a roll-up of the libjpeg-turbo licensing terms, to the\nbest of our understanding.  This is not a license in and of itself.  It is\nintended solely for clarification.\n\n1.  If you are distributing a modified version of the libjpeg-turbo source,\n    then:\n\n    1.  You cannot alter or remove any existing copyright or license notices\n        from the source.\n\n        **Origin**\n        - Clause 1 of the IJG License\n        - Clause 1 of the Modified BSD License\n        - Clauses 1 and 3 of the zlib License\n\n    2.  You must add your own copyright notice to the header of each source\n        file you modified, so others can tell that you modified that file.  (If\n        there is not an existing copyright header in that file, then you can\n        simply add a notice stating that you modified the file.)\n\n        **Origin**\n        - Clause 1 of the IJG License\n        - Clause 2 of the zlib License\n\n    3.  You must include the IJG README file, and you must not alter any of the\n        copyright or license text in that file.\n\n        **Origin**\n        - Clause 1 of the IJG License\n\n2.  If you are distributing only libjpeg-turbo binaries without the source, or\n    if you are distributing an application that statically links with\n    libjpeg-turbo, then:\n\n    1.  Your product documentation must include a message stating:\n\n        This software is based in part on the work of the Independent JPEG\n        Group.\n\n        **Origin**\n        - Clause 2 of the IJG license\n\n    2.  If your binary distribution includes or uses the TurboJPEG API, then\n        your product documentation must include the text of the Modified BSD\n        License (see below.)\n\n        **Origin**\n        - Clause 2 of the Modified BSD License\n\n3.  You cannot use the name of the IJG or The libjpeg-turbo Project or the\n    contributors thereof in advertising, publicity, etc.\n\n    **Origin**\n    - IJG License\n    - Clause 3 of the Modified BSD License\n\n4.  The IJG and The libjpeg-turbo Project do not warrant libjpeg-turbo to be\n    free of defects, nor do we accept any liability for undesirable\n    consequences resulting from your use of the software.\n\n    **Origin**\n    - IJG License\n    - Modified BSD License\n    - zlib License\n\n\nThe Modified (3-clause) BSD License\n===================================\n\nCopyright (C) 2009-2026 D. R. Commander.  All Rights Reserved.<br>\nCopyright (C) 2015 Viktor Szathmáry.  All Rights Reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n- Redistributions of source code must retain the above copyright notice,\n  this list of conditions and the following disclaimer.\n- Redistributions in binary form must reproduce the above copyright notice,\n  this list of conditions and the following disclaimer in the documentation\n  and/or other materials provided with the distribution.\n- Neither the name of the libjpeg-turbo Project nor the names of its\n  contributors may be used to endorse or promote products derived from this\n  software without specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\",\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE\nARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR CONTRIBUTORS BE\nLIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR\nCONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF\nSUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS\nINTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN\nCONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)\nARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE\nPOSSIBILITY OF SUCH DAMAGE.\n\n\nWhy Two Licenses?\n=================\n\nThe zlib License could have been used instead of the Modified (3-clause) BSD\nLicense, and since the IJG License effectively subsumes the distribution\nconditions of the zlib License, this would have effectively placed\nlibjpeg-turbo binary distributions under the IJG License.  However, the IJG\nLicense specifically refers to the Independent JPEG Group and does not extend\nattribution and endorsement protections to other entities.  Thus, it was\ndesirable to choose a license that granted us the same protections for new code\nthat were granted to the IJG for code derived from their software."
+					"content": "libjpeg-turbo Licenses\n======================\n\nlibjpeg-turbo is covered by two compatible BSD-style open source licenses:\n\n- The IJG (Independent JPEG Group) License, which is listed in\n  [README.ijg](README.ijg)\n\n  This license applies to the libjpeg API library and associated programs,\n  including any code inherited from libjpeg and any modifications to that\n  code.\n\n- The Modified (3-clause) BSD License, which is listed below\n\n  This license applies to the TurboJPEG API library and associated programs,\n  [libspng](https://libspng.org) (which is used by cjpeg and djpeg), and the\n  build/test system.\n\n  * The TurboJPEG API library wraps the libjpeg API library, so in the context\n    of the overall TurboJPEG API library, both the terms of the IJG License and\n    the terms of the Modified (3-clause) BSD License apply.\n  * cjpeg and djpeg use libspng, so in the context of those programs, both the\n    terms of the IJG License and the terms of the Modified (3-clause) BSD\n    License apply.\n\n\nComponent Licenses\n==================\n\nSome of libjpeg-turbo's modules and internal dependencies are covered by less\nrestrictive licenses, but in the context of libjpeg-turbo as a whole, the terms\nof the less restrictive licenses are subsumed by either the IJG License or the\nModified BSD License.  (In other words, the terms of the less restrictive\nlicenses are satisfied if the terms of the IJG and Modified BSD Licenses are\nsatisfied.)\n\n- The libjpeg-turbo SIMD source code and zlib are covered by the\n  [zlib License](https://spdx.org/licenses/Zlib.html), which is subsumed by the\n  IJG License in the context of the cjpeg and djpeg programs and the libjpeg\n  API library.\n\n- Some of the libspng source code is covered by the\n  [PNG Reference Library License v2](https://spdx.org/licenses/libpng-2.0.html),\n  which is subsumed by the IJG License in the context of the cjpeg and djpeg\n  programs and the TurboJPEG API library.\n\n- Most of the libspng source code is covered by the\n  [Simplified (2-clause) BSD License](https://spdx.org/licenses/BSD-2-Clause.html),\n  which is subsumed by the Modified BSD License in the context of the cjpeg and\n  djpeg programs and the TurboJPEG API library.\n\n\nComplying with the libjpeg-turbo Licenses\n=========================================\n\nThis section provides a roll-up of the libjpeg-turbo licensing terms, to the\nbest of our understanding.  This is not a license in and of itself.  It is\nintended solely for clarification.\n\n1.  If you are distributing a modified version of the libjpeg-turbo source,\n    then:\n\n    1.  You cannot alter or remove any existing copyright or license notices\n        from the source.\n\n        **Origin**\n        - Clause 1 of the IJG License\n        - Clause 1 of the Modified BSD License\n\n    2.  You must add your own copyright notice to the header of each source\n        file you modified, so others can tell that you modified that file.  (If\n        there is not an existing copyright header in that file, then you can\n        simply add a notice stating that you modified the file.)\n\n        **Origin**\n        - Clause 1 of the IJG License\n\n    3.  You must include the IJG README file, and you must not alter any of the\n        copyright or license text in that file.\n\n        **Origin**\n        - Clause 1 of the IJG License\n\n2.  If you are distributing only libjpeg-turbo binaries without the source, or\n    if you are distributing an application that statically links with\n    libjpeg-turbo, then:\n\n    1.  Your product documentation must include a message stating:\n\n        This software is based in part on the work of the Independent JPEG\n        Group.\n\n        **Origin**\n        - Clause 2 of the IJG license\n\n    2.  If your binary distribution includes or uses the TurboJPEG API or\n        associated programs, cjpeg, or djpeg, then your product documentation\n        must include the text of the Modified BSD License (see below.)\n\n        **Origin**\n        - Clause 2 of the Modified BSD License\n\n3.  You cannot use the name of the IJG or The libjpeg-turbo Project or the\n    contributors thereof in advertising, publicity, etc.\n\n    **Origin**\n    - IJG License\n    - Clause 3 of the Modified BSD License\n\n4.  The authors and distributors do not warrant libjpeg-turbo to be free of\n    defects, nor do we accept any liability for undesirable consequences\n    resulting from your use of the software.\n\n    **Origin**\n    - IJG License\n    - Modified BSD License\n\n\nThe Modified (3-clause) BSD License\n===================================\n\nCopyright (C) 2009-2026 D. R. Commander<br>\nCopyright (C) 2018-2023 Randy <randy408@protonmail.com>\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n- Redistributions of source code must retain the above copyright notice,\n  this list of conditions and the following disclaimer.\n- Redistributions in binary form must reproduce the above copyright notice,\n  this list of conditions and the following disclaimer in the documentation\n  and/or other materials provided with the distribution.\n- Neither the name of the libjpeg-turbo Project nor the names of its\n  contributors may be used to endorse or promote products derived from this\n  software without specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\",\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE\nARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR CONTRIBUTORS BE\nLIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR\nCONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF\nSUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS\nINTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN\nCONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)\nARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE\nPOSSIBILITY OF SUCH DAMAGE."
 				}
 			]
 		},
@@ -211,9 +211,9 @@
 		},
 		{
 			"name": "lshpack (linked into the Bun runtime)",
-			"version": "8905c024b6d052f083a3d11d0a169b3c2735c8a1",
+			"version": "cf0f70dd10b352194c97448eb5d00b4aa484f531",
 			"license": "MIT",
-			"repository": "https://github.com/litespeedtech/ls-hpack/tree/8905c024b6d052f083a3d11d0a169b3c2735c8a1",
+			"repository": "https://github.com/litespeedtech/ls-hpack/tree/cf0f70dd10b352194c97448eb5d00b4aa484f531",
 			"texts": [
 				{
 					"file": "LICENSE",
@@ -223,21 +223,21 @@
 		},
 		{
 			"name": "lsqpack (linked into the Bun runtime)",
-			"version": "1e9c5b8e59f8161c54f168a570c8bfdc59ded0c3",
+			"version": "91567706c41c0d97ab8dc576873ecd472d7869fa",
 			"license": "MIT",
-			"repository": "https://github.com/litespeedtech/ls-qpack/tree/1e9c5b8e59f8161c54f168a570c8bfdc59ded0c3",
+			"repository": "https://github.com/litespeedtech/ls-qpack/tree/91567706c41c0d97ab8dc576873ecd472d7869fa",
 			"texts": [
 				{
 					"file": "LICENSE",
-					"content": "MIT License\n\nCopyright (c) 2018 - 2022 LiteSpeed Technologies Inc\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
+					"content": "MIT License\n\nCopyright (c) 2018 - 2026 LiteSpeed Technologies Inc\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
 				}
 			]
 		},
 		{
 			"name": "lsquic (linked into the Bun runtime)",
-			"version": "3181911301b1aa4f54c1ed690901abc674ee08fb",
+			"version": "f52c00172e04f9b889ab9e28d21e5d1805133cfb",
 			"license": "MIT",
-			"repository": "https://github.com/litespeedtech/lsquic/tree/3181911301b1aa4f54c1ed690901abc674ee08fb",
+			"repository": "https://github.com/litespeedtech/lsquic/tree/f52c00172e04f9b889ab9e28d21e5d1805133cfb",
 			"texts": [
 				{
 					"file": "LICENSE",
@@ -251,9 +251,9 @@
 		},
 		{
 			"name": "mimalloc (linked into the Bun runtime)",
-			"version": "6a64e1ba7f5b2130d4efccb67ec87fd0003f0f6a",
+			"version": "92ef6587c57b262f6e6abf513f7776a2f8d12aeb",
 			"license": "MIT",
-			"repository": "https://github.com/oven-sh/mimalloc/tree/6a64e1ba7f5b2130d4efccb67ec87fd0003f0f6a",
+			"repository": "https://github.com/oven-sh/mimalloc/tree/92ef6587c57b262f6e6abf513f7776a2f8d12aeb",
 			"texts": [
 				{
 					"file": "LICENSE",
@@ -275,9 +275,9 @@
 		},
 		{
 			"name": "picohttpparser (linked into the Bun runtime)",
-			"version": "066d2b1e9ab820703db0837a7255d92d30f0c9f5",
+			"version": "f4d94b48b31e0abae029ebeafcfd9ca0680ede58",
 			"license": "see license text below",
-			"repository": "https://github.com/h2o/picohttpparser/tree/066d2b1e9ab820703db0837a7255d92d30f0c9f5",
+			"repository": "https://github.com/h2o/picohttpparser/tree/f4d94b48b31e0abae029ebeafcfd9ca0680ede58",
 			"texts": [
 				{
 					"file": "picohttpparser.c (license header)",
@@ -303,9 +303,9 @@
 		},
 		{
 			"name": "simdutf (linked into the Bun runtime)",
-			"version": "177945073a2e44f6ef252aa2b9cf1ecb8e4d2ab0",
+			"version": "14250ed2be74a28e4fc5fbfe033631acc20fbdd9",
 			"license": "Apache-2.0 OR MIT",
-			"repository": "https://github.com/simdutf/simdutf/tree/177945073a2e44f6ef252aa2b9cf1ecb8e4d2ab0",
+			"repository": "https://github.com/simdutf/simdutf/tree/14250ed2be74a28e4fc5fbfe033631acc20fbdd9",
 			"texts": [
 				{
 					"file": "LICENSE-APACHE",
@@ -355,9 +355,9 @@
 		},
 		{
 			"name": "uSockets (Bun fork) (linked into the Bun runtime)",
-			"version": "bun-v1.4.2",
+			"version": "bun-v1.4.5",
 			"license": "Apache-2.0",
-			"repository": "https://github.com/oven-sh/bun/tree/bun-v1.4.2",
+			"repository": "https://github.com/oven-sh/bun/tree/bun-v1.4.5",
 			"texts": [
 				{
 					"file": "LICENSE",
@@ -367,9 +367,9 @@
 		},
 		{
 			"name": "uucode (linked into the Bun runtime)",
-			"version": "1fb73433bba5d93366c57f23ff2e9d7939746500",
+			"version": "d35f9d03a37a6f8085bd70c2b1e714aa00322aee",
 			"license": "MIT",
-			"repository": "https://github.com/jacobsandlund/uucode/tree/1fb73433bba5d93366c57f23ff2e9d7939746500",
+			"repository": "https://github.com/jacobsandlund/uucode/tree/d35f9d03a37a6f8085bd70c2b1e714aa00322aee",
 			"texts": [
 				{
 					"file": "LICENSE.md",
@@ -379,9 +379,9 @@
 		},
 		{
 			"name": "uWebSockets (Bun fork) (linked into the Bun runtime)",
-			"version": "bun-v1.4.2",
+			"version": "bun-v1.4.5",
 			"license": "Apache-2.0",
-			"repository": "https://github.com/oven-sh/bun/tree/bun-v1.4.2",
+			"repository": "https://github.com/oven-sh/bun/tree/bun-v1.4.5",
 			"texts": [
 				{
 					"file": "LICENSE",
@@ -391,9 +391,9 @@
 		},
 		{
 			"name": "zig-clap (linked into the Bun runtime)",
-			"version": "bun-v1.4.2",
+			"version": "bun-v1.4.5",
 			"license": "Unlicense",
-			"repository": "https://github.com/oven-sh/bun/tree/bun-v1.4.2",
+			"repository": "https://github.com/oven-sh/bun/tree/bun-v1.4.5",
 			"texts": [
 				{
 					"file": "LICENSE",
@@ -448,7 +448,7 @@
 			"repository": "git@github.com:indutny/asn1.js",
 			"texts": [
 				{
-					"file": "MIT (standard text; the package ships no license file)",
+					"file": "MIT (standard text; the component ships no license file)",
 					"content": "MIT License\n\nCopyright (c) Fedor Indutny\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
 				}
 			]
@@ -592,7 +592,7 @@
 			"repository": "git@github.com:indutny/brorand",
 			"texts": [
 				{
-					"file": "MIT (standard text; the package ships no license file)",
+					"file": "MIT (standard text; the component ships no license file)",
 					"content": "MIT License\n\nCopyright (c) Fedor Indutny\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
 				}
 			]
@@ -772,7 +772,7 @@
 			"repository": "git://github.com/juliangruber/constants-browserify",
 			"texts": [
 				{
-					"file": "MIT (standard text; the package ships no license file)",
+					"file": "MIT (standard text; the component ships no license file)",
 					"content": "MIT License\n\nCopyright (c) Julian Gruber\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
 				}
 			]
@@ -868,7 +868,7 @@
 			"repository": "ssh://git@github.com/indutny/des.js",
 			"texts": [
 				{
-					"file": "MIT (standard text; the package ships no license file)",
+					"file": "MIT (standard text; the component ships no license file)",
 					"content": "MIT License\n\nCopyright (c) Fedor Indutny\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
 				}
 			]
@@ -916,7 +916,7 @@
 			"repository": "git@github.com:indutny/elliptic",
 			"texts": [
 				{
-					"file": "MIT (standard text; the package ships no license file)",
+					"file": "MIT (standard text; the component ships no license file)",
 					"content": "MIT License\n\nCopyright (c) Fedor Indutny\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
 				}
 			]
@@ -1132,7 +1132,7 @@
 			"repository": "git@github.com:indutny/hash.js",
 			"texts": [
 				{
-					"file": "MIT (standard text; the package ships no license file)",
+					"file": "MIT (standard text; the component ships no license file)",
 					"content": "MIT License\n\nCopyright (c) Fedor Indutny\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
 				}
 			]
@@ -1156,7 +1156,7 @@
 			"repository": "ssh://git@github.com/indutny/hmac-drbg",
 			"texts": [
 				{
-					"file": "MIT (standard text; the package ships no license file)",
+					"file": "MIT (standard text; the component ships no license file)",
 					"content": "MIT License\n\nCopyright (c) Fedor Indutny\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
 				}
 			]
@@ -1288,7 +1288,7 @@
 			"repository": "git://github.com/juliangruber/isarray",
 			"texts": [
 				{
-					"file": "MIT (standard text; the package ships no license file)",
+					"file": "MIT (standard text; the component ships no license file)",
 					"content": "MIT License\n\nCopyright (c) Julian Gruber\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
 				}
 			]
@@ -1336,7 +1336,7 @@
 			"repository": "git@github.com:indutny/miller-rabin",
 			"texts": [
 				{
-					"file": "MIT (standard text; the package ships no license file)",
+					"file": "MIT (standard text; the component ships no license file)",
 					"content": "MIT License\n\nCopyright (c) Fedor Indutny\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
 				}
 			]
@@ -1360,7 +1360,7 @@
 			"repository": "ssh://git@github.com/indutny/minimalistic-crypto-utils",
 			"texts": [
 				{
-					"file": "MIT (standard text; the package ships no license file)",
+					"file": "MIT (standard text; the component ships no license file)",
 					"content": "MIT License\n\nCopyright (c) Fedor Indutny\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
 				}
 			]

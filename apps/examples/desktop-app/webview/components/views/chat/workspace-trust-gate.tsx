@@ -84,7 +84,7 @@ export function WorkspaceTrustGate({
 					<>
 						<span className="break-all font-mono text-xs">{path}</span>
 						<br />
-						Cline automatically loads rules, skills, hooks, and plugins from
+						Nimble automatically loads rules, skills, hooks, and plugins from
 						this folder, and can read, edit, and run its files. Only continue if
 						you trust where it came from.
 					</>

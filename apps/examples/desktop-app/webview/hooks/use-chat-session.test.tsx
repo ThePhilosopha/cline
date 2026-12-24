@@ -5620,6 +5620,10 @@ describe("useChatSession", () => {
 		);
 
 		await act(async () => {
+			current.setConfig((previous) => ({ ...previous, provider: "cline" }));
+		});
+
+		await act(async () => {
 			await current.sendPrompt("First prompt");
 		});
 		const chatEventHandler = subscribeMock.mock.calls.find(
@@ -6027,6 +6031,10 @@ describe("useChatSession", () => {
 			},
 		);
 
+		await act(async () => {
+			current.setConfig((previous) => ({ ...previous, provider: "cline" }));
+		});
+
 		let sendPromise: Promise<boolean> | undefined;
 		await act(async () => {
 			sendPromise = current.sendPrompt("First prompt");
@@ -6305,6 +6313,10 @@ describe("useChatSession", () => {
 				return [];
 			},
 		);
+
+		await act(async () => {
+			current.setConfig((previous) => ({ ...previous, provider: "cline" }));
+		});
 
 		let taken: boolean | undefined;
 		await act(async () => {

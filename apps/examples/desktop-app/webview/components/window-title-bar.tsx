@@ -1,9 +1,9 @@
 "use client";
 
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Minus, Square, X } from "lucide-react";
 import {
 	createContext,
+	type CSSProperties,
 	type ReactNode,
 	useContext,
 	useEffect,
@@ -11,7 +11,18 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { isTauriAvailable } from "@/lib/desktop-client";
+import { listen, nativeWindow } from "@/lib/native-bridge";
 import { cn } from "@/lib/utils";
+
+/**
+ * The Wails runtime starts a native window drag from any element whose
+ * computed --wails-draggable is "drag" (the Tauri shell used the
+ * data-tauri-drag-region attribute instead). The attribute is kept for the
+ * existing tests; the custom property is what moves the window.
+ */
+const DRAG_REGION_STYLE = {
+	"--wails-draggable": "drag",
+} as CSSProperties;
 
 type WindowTitleBarContextValue = {
 	contentEnabled: boolean;
@@ -64,14 +75,15 @@ export function WindowControls() {
 		}
 		setIsWindows(true);
 		document.documentElement.dataset.windowsCustomTitlebar = "";
-		const appWindow = getCurrentWindow();
-		void appWindow.isMaximized().then(setIsMaximized);
-		const unlisten = appWindow.onResized(() => {
-			void appWindow.isMaximized().then(setIsMaximized);
+		void nativeWindow.isMaximized().then(setIsMaximized);
+		// Wails reports maximise/restore as window events; re-read the state
+		// on any change rather than trusting the event payload.
+		const stop = listen("window:resize", () => {
+			void nativeWindow.isMaximized().then(setIsMaximized);
 		});
 		return () => {
 			delete document.documentElement.dataset.windowsCustomTitlebar;
-			void unlisten.then((stopListening) => stopListening());
+			stop();
 		};
 	}, []);
 
@@ -79,7 +91,6 @@ export function WindowControls() {
 		return null;
 	}
 
-	const appWindow = getCurrentWindow();
 	return (
 		<div
 			className="pointer-events-auto fixed top-0 right-0 z-[110] flex h-(--window-title-bar-height) bg-background"
@@ -94,7 +105,7 @@ export function WindowControls() {
 			<button
 				aria-label="Minimize"
 				className="flex w-12 items-center justify-center text-foreground hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-				onClick={() => void appWindow.minimize()}
+				onClick={() => void nativeWindow.minimize()}
 				type="button"
 			>
 				<Minus aria-hidden="true" className="size-4" strokeWidth={1.5} />
@@ -102,7 +113,7 @@ export function WindowControls() {
 			<button
 				aria-label={isMaximized ? "Restore" : "Maximize"}
 				className="flex w-12 items-center justify-center text-foreground hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-				onClick={() => void appWindow.toggleMaximize()}
+				onClick={() => void nativeWindow.toggleMaximize()}
 				type="button"
 			>
 				{isMaximized ? (
@@ -117,7 +128,7 @@ export function WindowControls() {
 			<button
 				aria-label="Close"
 				className="flex w-12 items-center justify-center text-foreground hover:bg-red-600 hover:text-white focus-visible:bg-red-600 focus-visible:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
-				onClick={() => void appWindow.close()}
+				onClick={() => void nativeWindow.close()}
 				type="button"
 			>
 				<X aria-hidden="true" className="size-4" strokeWidth={1.5} />
@@ -153,6 +164,7 @@ export function WindowTitleBar({
 			)}
 			data-slot="window-title-bar"
 			data-tauri-drag-region="deep"
+			style={DRAG_REGION_STYLE}
 		>
 			{hostContent ? (
 				<div

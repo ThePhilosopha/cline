@@ -12,6 +12,18 @@ export {
 
 export const CLINE_PROVIDER_STAGE_FLAG = "code-cline-provider-stage";
 
+/**
+ * Nimble does not use Cline's hosted services (accounts, credits, Cloud and
+ * connectors), which end on January 15, 2027. It always runs in the "removed"
+ * stage instead of waiting for Cline's feature flag to say so.
+ *
+ * Tests of the inherited Cline behaviour mock this to undefined, which hands
+ * the decision back to the feature flag.
+ */
+export const NIMBLE_CLINE_PROVIDER_STAGE: ClineProviderStage | undefined = {
+	stage: "removed",
+};
+
 export function isClineManagedProvider(provider: string | undefined): boolean {
 	return provider === "cline" || provider === "cline-pass";
 }

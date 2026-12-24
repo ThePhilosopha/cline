@@ -1,0 +1,282 @@
+# Nimble design system
+
+The source of truth for Nimble's desktop interface: tokens, materials, type,
+motion, components, wording and screens. Built on the approved glass look
+(Indigo, Teal, Violet, Amber) and the "Nimble, always simple" voice. If a new
+screen or component is not covered here, extend this file first, then build it.
+
+Everything is scoped to `html[data-nimble-theme]` in `styles/nimble.css` so the
+shared `@cline/ui` theme (used by the cloud dashboard and CLI webview) stays
+untouched. Never add a fourth palette or a light/dark switch.
+
+---
+
+## 1. Voice and wording
+
+Aimed at business users, writers and researchers. Coding still works, but the
+interface never assumes it.
+
+- Plain professional English. No developer vocabulary in the default flow:
+  no provider, session, workspace, agent, MCP, hub, token, JSON, repo, branch.
+- Button labels are verbs: Save, Allow, Try again, Stop, Choose another folder.
+- Status lines are past tense and one line: "Read the lease summary · 4 seconds".
+- Errors say what happened and what to do next, never codes or stack traces.
+- "Nimble" is the only product name the user sees. Internal identifiers, env vars,
+  `cline-cli`, the hub protocol, data dirs and API/provider ids stay "cline".
+
+### Glossary (UI label ← current technical term)
+
+| User-facing             | Replaces                         |
+|-------------------------|----------------------------------|
+| Project                 | Workspace                        |
+| This computer / Cloud / Another computer | Environment (Local / Cloud / Remote) |
+| Which assistant         | Provider                         |
+| Conversation            | Session                          |
+| Assistant               | Agent                            |
+| Plan / Do               | Plan / Act                       |
+| Actions                 | Tools                            |
+| Skills & tools          | Customize                        |
+| Extensions              | Marketplace                      |
+| Routines                | Schedules                        |
+| Advanced → Diagnostics  | Debug, Remote, Hub, BYOK         |
+| Allow Nimble to work in this folder | Workspace trust          |
+
+---
+
+## 2. Colour and themes
+
+Four complete themes, no light/dark switch. Stored in `localStorage` key
+`nimble.theme.v1`, applied pre-paint by `NIMBLE_THEME_BOOTSTRAP_SCRIPT`
+(`app/layout.tsx`), accessed via `useNimbleTheme` (`contexts/nimble-theme-context.tsx`).
+
+| Token | Indigo (default) | Teal | Violet | Amber |
+|---|---|---|---|---|
+| `--n-bg` | `#171a2c` | `#10262a` | `#1d1633` | `#2b1a17` |
+| `--n-b1` blob 1 | `#4f5bd5` | `#2fa58a` | `#8a4fd6` | `#d97a3a` |
+| `--n-b2` blob 2 | `#2c8fd0` | `#3d7fd6` | `#d24f9f` | `#c24d80` |
+| `--n-b3` blob 3 | `#7a4fc9` | `#7dc04a` | `#4f6fe0` | `#e0b14a` |
+| `--n-accent` | `oklch(72% 0.17 275)` | `oklch(76% 0.12 168)` | `oklch(74% 0.17 305)` | `oklch(80% 0.14 65)` |
+
+Shared text and lines: `--n-text-1 oklch(99% 0.003 285)`, `--n-text-2 oklch(84% 0.012 285)`,
+`--n-text-3 oklch(70% 0.014 285)`. Semantic: `--n-ok`, `--n-err`, `--n-ok-soft`, `--n-err-soft`.
+
+Derived accent values are computed per theme: `--n-accent-fg` (text on accent),
+`--n-accent-soft` (26–30% accent), `--n-accent-line` (50–52% accent).
+
+**Contrast:** body text ≥ 4.5:1 and large text ≥ 3:1 against the brightest
+point of the backdrop in every theme. Check over the blob edges, not the flat tint.
+
+---
+
+## 3. Glass materials
+
+Glass is decoration over a live backdrop: frost + translucency + lit edge +
+depth. Use the tiers below; never nest glass over glass.
+
+| Tier | Token / utility | Where | Fill | Blur | Notes |
+|---|---|---|---|---|---|
+| Chrome | `--n-glass`, `.n-glass` / `.n-glass-strong` | History drawer, top bar, floating composer | 40% / 56% | 26–50px, saturate 175–185% | Hairline border `--n-line`, inset top highlight `--n-hi` |
+| Deep | `--n-glass-deep`, `.n-glass-deep` | Popovers, menus, overlays | 58% | 22px, saturate 170% | Reads as the darkest layer |
+| Card | `.n-card` | Settings blocks, history rows, starter cards, approvals | 40% | 24px, saturate 170% | `border: 1px solid --n-line`, radius 15px, ambient float shadow |
+| Pill | `.n-pill` | Context chips, location, status | 40% | inherits | radius 999px, height 25px, 11px text |
+
+Tokens: `--n-line rgba(255,255,255,.13)`, `--n-line-strong rgba(255,255,255,.22)`,
+`--n-hi rgba(255,255,255,.18)`, `--n-blur 36px`, `--n-ease cubic-bezier(.22,1,.36,1)`.
+
+Required fallbacks (in `styles/nimble.css`):
+- `@media (prefers-reduced-transparency: reduce)` — every glass surface becomes
+  solid (`--n-bg` mixed toward `--n-glass-deep`), blur removed, grain dropped.
+- `@supports not (backdrop-filter: blur(1px))` — same opaque fallback.
+- `@media (prefers-reduced-motion: reduce)` — no drift, no ambient motion,
+  screen changes become a 200ms fade, no scale or blur.
+
+Performance: at most five glass surfaces on screen at once; never animate the
+blur radius on scroll; the particle orb and the backdrop are the only always-on
+decorative motion.
+
+---
+
+## 4. Typography
+
+Two faces, already bundled: Inter (`@fontsource-variable/inter`) and Geist Mono
+(`@fontsource-variable/geist-mono`). No new font dependencies.
+
+| Role | Face | Size / line | Weight / tracking | Use |
+|---|---|---|---|---|
+| Display | Inter | 30–40px / 1.1 | 600, -0.03em | Welcome greeting, onboarding title |
+| Heading | Inter | 22–26px / 1.2 | 600, -0.02em | Settings sections, empty states |
+| Body / answer | Inter | 14–15px / 1.6 | 400, 0 | Chat answers, descriptions; measure ≤ 66ch |
+| UI | Inter | 12.5–13px / 1.4 | 520–600 | Buttons, rows, labels |
+| Eyebrow / meta | Geist Mono | 9.5–11px / 1.4 | 500, 0.08–0.14em, uppercase | Time, status, group labels, counts |
+| Composer | Inter | 13.5–15px / 22px line | 400 | Input and placeholder |
+| Code | Geist Mono | 13px / 20px | 400 | Only when the answer is code |
+
+Rules: hierarchy comes from weight, size and space, not colour. No all-caps
+headings. Numbers in tables and counts are tabular. Never centre body copy.
+
+---
+
+## 5. Space, shape, elevation
+
+- Spacing scale (px): 2, 4, 6, 8, 10, 12, 14, 16, 20, 22, 24, 28, 32.
+- Radii: 9px controls, 10–11px rows, 13–15px cards, 16px bubbles, 19px composer, 999px pills, 8px mark tile.
+- Elevation: cards sit on an ambient shadow (`0 10px 24px -16px rgba(0,0,0,.5)`)
+  plus the inset top highlight; the composer and dialogs float higher
+  (`0 24px 54px -34px rgba(0,0,0,.75)`). No heavy drop shadows, no borders thicker than 1px.
+- Layout: sidebar 212px, reading column ≤ 620px centred, top bar 46px, title bar 34px.
+
+---
+
+## 6. Motion
+
+- Easing: `--n-ease cubic-bezier(.22,1,.36,1)`;
+  out-easing `cubic-bezier(.4,0,1,1)`.
+- Screen change (`NimbleScreen`): out 160ms (fade, lift -4px, blur 3px),
+  80ms beat, in 420ms (fade, rise 10px, blur 4px), 80ms delay. Under reduced
+  motion a 200ms fade only.
+- Backdrop: the three blobs rest static. On a screen change they drift once
+  (3.2s) via the `driftNonce` nonce, then rest. Optional ambient mode (below)
+  drifts them very slowly forever.
+- Ambient backdrop: setting "Move the background gently" (default on unless the
+  OS asks for reduced motion; stored in `localStorage` key
+  `nimble.backdrop.motion.v1`). When on, each blob slowly alternates (≈72–90s,
+  40–60px, scale 1.05–1.07) continuously, and pauses while the window is hidden
+  (`html[data-nimble-hidden="true"]`).
+- Hover: transform/background/shadow only (≤ 250ms), never blur.
+- Every animation has a `prefers-reduced-motion` fallback, and every state
+  change has a text label so motion never carries meaning alone.
+
+---
+
+## 7. Components
+
+### Particle orb (`NimbleOrb`)
+- Replaces the Cline bot (`AgentWelcomeHero`) on the welcome screen and onboarding.
+- A sphere of ~220 small dots orbiting in 3D (CSS 3D transforms, one shared
+  keyframe, per-particle `--z`, `--y`, `--r`, `--i` variables), adapted from the
+  MIT-licensed "Particle Orb CSS" Pen by Nate Wiley
+  (`https://codepen.io/natewiley/pen/GgONKy`). No canvas, no JS animation loop.
+- Size 84px on welcome (scale for onboarding); dots ~1.6px; loop ≈20s.
+- Colour comes from the active theme's accent (`--n-accent`), with a small hue
+  spread; never hard-code the Pen's red.
+- `state`: `resting` (slow, gentle), `working` (slightly faster, brighter),
+  `static` (no animation). `data-nimble-orb-state` on the root. Text status
+  always sits beside it ("Ready", "Working…"); never rely on the orb alone.
+- `aria-hidden="true"`, no pointer events. Hidden-window pause via
+  `html[data-nimble-hidden="true"]`. Reduced motion → static dot field.
+- Licence: keep the MIT notice in the CSS comment and this file.
+
+### Composer
+- Floating glass card (`.n-glass-strong`, radius 19px, `data-nimble-composer`),
+  placeholder "Or just ask…" on welcome, "Reply, or ask for a change…" in a
+  thread. Attach + send on the right; send is the accent tile. Enter sends,
+  Shift+Enter breaks line.
+
+### Job tiles
+- Six on welcome, two columns (one below 480px), plain verbs: Write a letter or
+  email, Summarise a document, Tidy a folder, Research a topic, Make a plan or
+  list, Check my writing. Card glass, one small accent icon and the name only.
+- A tile writes a ready request into the composer and focuses it. Nothing is
+  sent until the user presses send.
+
+### Conversation thread
+- Single centred column ≤ 620px; user turns are quiet bubbles on the right;
+  assistant answers are plain full-width text in the column (not a bubble).
+- Action/progress lines are one-line past-tense pills: green dot, text, time.
+  Never show raw tool JSON. Expand for details on click.
+- Approvals: raised glass card (`.n-card`) with an icon tile, a plain sentence
+  of what will happen and where, and Allow / Not now. Nothing changes without
+  Allow.
+- Streaming indicator: shimmering title text; stop button replaces send.
+
+### Pills and chips
+- `.n-pill`: project name, location ("This computer"), mode. Radius 999px, 26px
+  tall, 11px text, 12px icon. One row max above the thread.
+
+### Top bar and History drawer
+- No permanent sidebar. One row in the title bar: "Nimble" (new conversation) at
+  the left; History, Settings and the theme dots at the right. The conversation
+  header sits between them.
+- History opens the drawer (also Cmd/Ctrl+B): search, past conversations,
+  Projects, Routines, Skills & tools. Closed on every launch.
+- In Settings the drawer stays open, because it holds the section list.
+
+### Dialogs, menus, toasts
+- Deep glass, 15px radius, 1px `--n-line`. Buttons are verbs. Destructive
+  actions ask a plain question.
+
+### Theme controls
+- Four gradient-dot swatches in the top bar; wide cards in Settings → General,
+  in the Theme block, alongside the "Move the background gently" switch.
+
+---
+
+## 8. Screen layouts
+
+- **Welcome**: small orb above "What needs doing?", six job tiles, the composer
+  ("Or just ask…"), then the three latest conversations. The project/location
+  controls sit as a small pill row, not a toolbar.
+- **Conversation**: thread column; composer docked at the bottom with the soft
+  edge (`.n-edge`); approvals and questions inline as raised glass.
+- **Conversation history**: grouped Today / Yesterday / Earlier, search at the
+  top, rows as card glass, rename/delete in the context menu.
+- **Settings**: General (appearance, theme, ambient backdrop, font size), Account,
+  Which assistant, Voice, Keys, Routines, Extensions, Advanced (Diagnostics,
+  Remote), About. General is the default and holds appearance.
+- **Onboarding**: Welcome (orb, plain description) → choose assistant → send a
+  first request. Skippable, three short steps.
+- **Startup / errors**: plain status sentence and a Try again button; never a
+  code or stack trace.
+
+---
+
+## 9. Accessibility
+
+- Focus: 2px `--n-accent` outline, 2px offset, visible on every glass surface.
+- Keyboard: every control reachable; dialogs trap focus and return it; Escape
+  closes menus and dialogs.
+- Text on glass: verify contrast over the brightest blob in every theme; the
+  reduced-transparency fallback is solid.
+- Motion: reduced-motion stops drift, ambient backdrop and orb; all meaning has
+  a text equivalent.
+- Selection: content surfaces (messages, code, inputs, settings) selectable;
+  chrome is not.
+
+---
+
+## 10. Do and don't
+
+| Do | Don't |
+|---|---|
+| Reuse `var(--n-*)` tokens and `.n-glass*` utilities | Hard-code hex values or a new palette in a component |
+| Keep copy plain and specific | Use provider, session, agent, MCP, token, repo |
+| One accent per screen for the primary action | Colour-code by hue to convey meaning |
+| Use the orb and backdrop as the only ambient motion | Add loops, parallax or autoplay animation elsewhere |
+| Keep new glass on chrome and raised cards | Nest glass inside glass, blur on scroll |
+| Run `bun run typecheck` and the desktop tests after changes | Change `sdk/packages/ui` for a desktop-only decision |
+
+---
+
+## 11. Verification checklist
+
+- [ ] `bun run typecheck` from `apps/examples/desktop-app`.
+- [ ] `test:chat-ui`, `test:settings-ui`, `test:desktop-client` pass; welcome and
+      onboarding tests updated for `NimbleOrb`.
+- [ ] Browser preview (`dev:web`) in all four themes: orb renders and stays
+      within its box; composer, pills and starter cards read clearly; no
+      horizontal overflow at 360px.
+- [ ] Ambient switch persists across reload; off under reduced motion; blobs
+      stop when the window is hidden.
+- [ ] Reduced transparency fallback is solid and legible; reduced motion stops
+      orb and backdrop.
+- [ ] `bun run package:nimble` builds and launches; orb and backdrop present in
+      the packaged window.
+
+---
+
+## Credits
+
+- Particle orb adapted from "Particle Orb CSS" by Nate Wiley
+  (https://codepen.io/natewiley/pen/GgONKy), MIT License.
+- Glass tokens and themes from the approved Nimble glass interface
+  (see `STATUS.md`).

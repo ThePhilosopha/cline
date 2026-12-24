@@ -38,6 +38,7 @@ import {
 	Trash2,
 } from "lucide-react";
 import {
+	type CSSProperties,
 	Fragment,
 	type ReactNode,
 	useCallback,
@@ -47,7 +48,7 @@ import {
 	useState,
 } from "react";
 import { AppUpdateIndicator } from "@/components/app-update-indicator";
-import { ClineLogo } from "@/components/cline-logo";
+import { NimbleMark } from "@/components/nimble/nimble-logo";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -89,10 +90,10 @@ import {
 	CUSTOMIZATION_SECTIONS,
 	isProviderSection,
 	PROVIDER_SECTION_LABELS,
-	PROVIDER_SECTIONS,
 	readProviderSectionInUse,
 	SETTINGS_SECTIONS,
 	type SettingsSection,
+	VISIBLE_PROVIDER_SECTIONS,
 } from "@/components/views/settings/sections";
 import { useAccount } from "@/contexts/account-context";
 import { useHasConnectedProvider } from "@/hooks/use-has-connected-provider";
@@ -179,14 +180,26 @@ const SETTINGS_SECTION_ICONS = {
 	Marketplace: Store,
 } satisfies Record<SettingsSection, typeof Settings>;
 
+// User-facing labels for the settings nav (see DESIGN.md §1 glossary). The
+// section ids stay as they are; only the text changes.
+const SETTINGS_SECTION_TEXT: Partial<Record<SettingsSection, string>> = {
+	"Local Models": "Local",
+	Keybindings: "Keys",
+	Schedules: "Routines",
+	Debug: "Diagnostics",
+	Remote: "Another computer",
+};
+
 // The Customize section is the installed inventory, so its nav row reads
 // "Installed" (it sits under a "Customize" group header / next to the
 // Marketplace row, which supplies the context).
 function settingsSectionLabel(section: SettingsSection): string {
 	return (
+		SETTINGS_SECTION_TEXT[section] ??
 		CUSTOMIZATION_SECTION_LABELS[
 			section as keyof typeof CUSTOMIZATION_SECTION_LABELS
-		] ?? section
+		] ??
+		section
 	);
 }
 
@@ -260,10 +273,10 @@ function SettingsSectionNavigation({
 					variant="sidebarItem"
 				>
 					<Plug className="size-4 shrink-0" />
-					<span className="truncate">Provider</span>
+					<span className="truncate">Which assistant</span>
 				</Button>
 				{open
-					? PROVIDER_SECTIONS.map((section) => (
+					? VISIBLE_PROVIDER_SECTIONS.map((section) => (
 							<Button
 								aria-current={activeSection === section ? "page" : undefined}
 								aria-label={PROVIDER_SECTION_LABELS[section]}
@@ -312,7 +325,9 @@ function SettingsSectionNavigation({
 				if (collapsed || !isProviderSection(section)) {
 					return renderSectionButton(section);
 				}
-				return section === "Account" ? renderProvidersGroup() : null;
+				return section === VISIBLE_PROVIDER_SECTIONS[0]
+					? renderProvidersGroup()
+					: null;
 			})}
 			{collapsed ? (
 				<>
@@ -363,7 +378,7 @@ export function AgentSidebar({
 	const { user, activeOrganization } = useAccount();
 	const { displayName, email } = user || {};
 	const username = displayName?.split(" ")?.[0] || email?.split("@")?.[0];
-	const accountName = username?.trim() || "Cline Desktop";
+	const accountName = username?.trim() || "Nimble Desktop";
 	const accountScope = user
 		? (activeOrganization?.name ?? "Personal")
 		: undefined;
@@ -456,7 +471,7 @@ export function AgentSidebar({
 				error:
 					error instanceof Error
 						? error.message
-						: "Unable to read Cline Hub status.",
+						: "Unable to read Nimble Hub status.",
 				url: null,
 			});
 		}
@@ -855,13 +870,17 @@ export function AgentSidebar({
 	);
 	return (
 		<>
-			<div className="flex h-full min-h-0 w-full min-w-0 shrink-0 flex-col overflow-hidden bg-sidebar text-sidebar-foreground">
+			<div
+				className="flex h-full min-h-0 w-full min-w-0 shrink-0 flex-col overflow-hidden text-sidebar-foreground"
+				style={{ backgroundColor: "transparent" }}
+			>
 				<div
 					className={cn(
 						"flex h-12 shrink-0 items-center justify-end gap-0.5 pr-2 pl-19",
 						isCollapsed && "px-0",
 					)}
 					data-tauri-drag-region
+					style={{ "--wails-draggable": "drag" } as CSSProperties}
 				>
 					{!isCollapsed ? (
 						<>
@@ -911,7 +930,7 @@ export function AgentSidebar({
 						>
 							<HoverCardTrigger asChild>
 								<button
-									aria-label="Cline home"
+									aria-label="Nimble home"
 									className={cn(
 										"flex size-8 shrink-0 items-center justify-center rounded-md text-sidebar-foreground hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
 										isCollapsed && "size-9",
@@ -920,7 +939,7 @@ export function AgentSidebar({
 									title="Home"
 									type="button"
 								>
-									<ClineLogo className="size-5" />
+									<NimbleMark className="size-7 rounded-[9px]" />
 								</button>
 							</HoverCardTrigger>
 							<HoverCardContent
@@ -952,12 +971,12 @@ export function AgentSidebar({
 											)}
 										/>
 										<span className="font-medium">
-											Cline Hub @{hubPort(hubStatus?.url ?? null) ?? "unknown"}
+											Nimble Hub @{hubPort(hubStatus?.url ?? null) ?? "unknown"}
 										</span>
 									</div>
 									{hubStatus && !hubStatus.connected && (
 										<p className="mt-1 text-[11px] text-destructive">
-											{hubStatus.error ?? "Cline Hub is not connected."}
+											{hubStatus.error ?? "Nimble Hub is not connected."}
 										</p>
 									)}
 								</div>
@@ -977,13 +996,13 @@ export function AgentSidebar({
 					{!isCollapsed ? (
 						<div className="flex items-center gap-1">
 							<Button
-								aria-label="Search sessions"
+								aria-label="Search conversations"
 								className="size-8 shrink-0 justify-center px-0"
 								onClick={onOpenSearch}
 								title={
 									searchHint
-										? `Search sessions (${searchHint})`
-										: "Search sessions"
+										? `Search conversations (${searchHint})`
+										: "Search conversations"
 								}
 								type="button"
 								variant="sidebarItem"
@@ -1001,46 +1020,46 @@ export function AgentSidebar({
 					>
 						<Button
 							aria-current={newTaskActive ? "page" : undefined}
-							aria-label="New"
+							aria-label="New conversation"
 							className={cn(
 								newTaskActive && "bg-surface-hover text-sidebar-foreground",
 							)}
 							onClick={openHome}
-							title="Start a new session"
+							title="Start a new conversation"
 							type="button"
 							variant="sidebarItem"
 						>
 							<Plus className="size-4 shrink-0" />
-							<span className="truncate">Session</span>
+							<span className="truncate">New conversation</span>
 						</Button>
 						<Button
-							aria-label="Schedule"
+							aria-label="Scheduled"
 							className={cn(
 								view === "settings" &&
 									settingsSection === "Schedules" &&
 									"bg-surface-hover text-sidebar-foreground",
 							)}
 							onClick={() => openSettingsSection("Schedules")}
-							title="Schedules"
+							title="Routines"
 							type="button"
 							variant="sidebarItem"
 						>
 							<Clock3 className="size-4 shrink-0" />
-							<span className="truncate">Schedule</span>
+							<span className="truncate">Routines</span>
 						</Button>
 						<Button
-							aria-label="Customize"
+							aria-label="Skills and tools"
 							className={cn(
 								customizeSectionOpen &&
 									"bg-surface-hover-lighter text-sidebar-foreground",
 							)}
 							onClick={() => openSettingsSection("Customize")}
-							title="Customize Cline with plugins, rules, and more"
+							title="Skills and tools"
 							type="button"
 							variant="sidebarItem"
 						>
 							<Blocks className="size-4 shrink-0" />
-							<span className="truncate">Customize</span>
+							<span className="truncate">Skills &amp; tools</span>
 						</Button>
 						{customizeSectionOpen
 							? CUSTOMIZATION_SECTIONS.map((section) => (
@@ -1110,7 +1129,7 @@ export function AgentSidebar({
 									onClick={openSessions}
 									type="button"
 								>
-									{sortMode === "time" ? "Sessions" : "Projects"}
+									{sortMode === "time" ? "Recent" : "Projects"}
 								</button>
 								<div className="flex shrink-0 items-center gap-0.5">
 									{sortToggle}
@@ -1144,7 +1163,7 @@ export function AgentSidebar({
 									    "No sessions found" would read as lost history. */}
 									{!hasLoadedHistory && threads.length === 0 ? (
 										<div className="p-4 text-sm text-muted-foreground">
-											Loading session history...
+											Loading conversation history...
 										</div>
 									) : (
 										<>
@@ -1197,7 +1216,7 @@ export function AgentSidebar({
 															<CategorySection
 																collapsed={collapsedSections.has("tasks")}
 																count={taskThreads.length}
-																label="Tasks"
+																label="Other work"
 																onToggle={() => toggleSection("tasks")}
 															>
 																{taskThreads
@@ -1250,7 +1269,7 @@ export function AgentSidebar({
 												? filteredThreads.length === 0
 												: projectGroups.length === 0) && (
 												<div className="px-2 py-4 text-sm text-muted-foreground">
-													No sessions found in history.
+													No conversations found.
 												</div>
 											)}
 										</>
@@ -1294,7 +1313,7 @@ export function AgentSidebar({
 						isCollapsed ? "px-1.5" : "px-2",
 					)}
 				>
-					{user && !isCollapsed ? (
+					{user && !isCollapsed && SETTINGS_SECTIONS.includes("Account") ? (
 						<div className="flex min-w-0 items-center gap-2">
 							<button
 								aria-label="Account settings"
@@ -1368,11 +1387,11 @@ export function AgentSidebar({
 			>
 				<AlertDialogContent>
 					<AlertDialogHeader>
-						<AlertDialogTitle>Delete session?</AlertDialogTitle>
+						<AlertDialogTitle>Delete this conversation?</AlertDialogTitle>
 						<AlertDialogDescription>
 							{deleteConfirmThread?.origin === "cloud"
-								? `This deletes "${normalizeTitle(deleteConfirmThread?.title ?? "this session")}" and its cloud workspace.`
-								: `This removes "${normalizeTitle(deleteConfirmThread?.title ?? "this session")}" from local history.`}
+								? `This deletes "${normalizeTitle(deleteConfirmThread?.title ?? "this conversation")}" and its cloud files.`
+								: `This removes "${normalizeTitle(deleteConfirmThread?.title ?? "this conversation")}" from this computer.`}
 							{deleteConfirmThread?.origin !== "cloud" &&
 							isTaskWorktreePath(deleteConfirmThread?.workspacePath ?? "")
 								? ` ${TASK_WORKTREE_DELETE_WARNING}`
@@ -1525,7 +1544,7 @@ function ScheduleGroupRow({
 						)}
 					/>
 					<Clock3
-						aria-label="Scheduled"
+						aria-label="Routine"
 						className="size-3 shrink-0 text-muted-foreground"
 					/>
 					<span className="block min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-sm font-normal leading-tight">
@@ -1653,7 +1672,7 @@ function ThreadItem({
 									) : null}
 									{thread.isScheduled && !nested ? (
 										<Clock3
-											aria-label="Scheduled"
+											aria-label="Routine"
 											className="size-3 shrink-0 text-muted-foreground"
 										/>
 									) : null}
@@ -1674,7 +1693,7 @@ function ThreadItem({
 										onDelete();
 									}}
 									size="icon"
-									title="Delete session"
+									title="Delete conversation"
 									type="button"
 									variant="ghost"
 								>
@@ -1723,17 +1742,17 @@ export function getSessionOverviewItems(
 	// Updated time is already visible in the sidebar item.
 	const workspacePath = thread.workspacePath || thread.codebase;
 	const items: Array<[string, string | null | undefined, string?]> = [
-		["Schedule", thread.scheduleName],
+		["Routine", thread.scheduleName],
 		["Run", thread.scheduleRunNumber ? String(thread.scheduleRunNumber) : null],
 		[
-			thread.origin === "cloud" ? "Repository" : "Workspace",
+			thread.origin === "cloud" ? "Repository" : "Project",
 			thread.origin === "cloud"
 				? thread.repoUrl
 				: workspaceDisplayName(workspacePath),
 			workspacePath || undefined,
 		],
 		["Branch", thread.gitBranch],
-		["Provider", thread.provider],
+		["Which assistant", thread.provider],
 		["Model", thread.model],
 		["Tokens", formatTokenCount(thread.inputTokens, thread.outputTokens)],
 		["Cost", formatCostUsd(thread.totalCostUsd)],

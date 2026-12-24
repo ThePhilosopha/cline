@@ -898,7 +898,7 @@ export function LocalModelsContent() {
 							{action === "using" ? <Loader2 className="animate-spin" /> : null}
 							{isActive && action !== "using"
 								? "Apply context length"
-								: "Use with Cline"}
+								: "Use with Nimble"}
 						</Button>
 					) : null}
 					{installedModel && !runningModel ? (
@@ -956,7 +956,7 @@ export function LocalModelsContent() {
 							title={
 								installedModel.deletable
 									? undefined
-									: `Cline can only delete LM Studio Hub models with one variant, on this computer. Remove this one in ${runtimeName}.`
+									: `Nimble can only delete LM Studio Hub models with one variant, on this computer. Remove this one in ${runtimeName}.`
 							}
 							type="button"
 							variant="ghost"
@@ -998,8 +998,8 @@ export function LocalModelsContent() {
 					<>
 						Run models on your own machine with Ollama or LM Studio. Download
 						one, then click{" "}
-						<span className="font-medium text-foreground">Use with Cline</span>{" "}
-						to switch Cline to it with the right settings.
+						<span className="font-medium text-foreground">Use with Nimble</span>{" "}
+						to switch Nimble to it with the right settings.
 					</>
 				}
 				meta={<InUseBadge section="Local Models" />}
@@ -1283,7 +1283,7 @@ export function LocalModelsContent() {
 							This frees {formatGb(pendingDelete?.sizeBytes ?? 0)} on your disk.
 							You can download it again anytime.
 							{deleteName === activeModel
-								? " Cline is set to use this model, so pick another one before your next message."
+								? " Nimble is set to use this model, so pick another one before your next message."
 								: ""}
 						</AlertDialogDescription>
 					</AlertDialogHeader>

@@ -12,8 +12,8 @@ export function buildDesktopWindowTitle(version: string | undefined): string {
 }
 
 /**
- * Tauri's window title is static in tauri.conf.json; append the running app
- * version once the sidecar reports it. No-op outside the Tauri shell (e.g.
+ * The native window starts with a static title; append the running app
+ * version once the sidecar reports it. No-op outside the desktop shell (e.g.
  * sidecar/web dev mode), where there is no native window to retitle.
  */
 export async function syncDesktopWindowTitle(): Promise<void> {
@@ -27,8 +27,8 @@ export async function syncDesktopWindowTitle(): Promise<void> {
 		if (!ctx.appVersion?.trim()) {
 			return;
 		}
-		const { getCurrentWindow } = await import("@tauri-apps/api/window");
-		await getCurrentWindow().setTitle(buildDesktopWindowTitle(ctx.appVersion));
+		const { nativeWindow } = await import("@/lib/native-bridge");
+		await nativeWindow.setTitle(buildDesktopWindowTitle(ctx.appVersion));
 	} catch {
 		// Keep the default static title if the sidecar or window API is unavailable.
 	}

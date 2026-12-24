@@ -6,6 +6,14 @@ import { handleChatSessionCommand } from "./chat-session";
 import { createSidecarContext, getEnvironmentContext } from "./context";
 import type { SessionRuntimeBinding } from "./types";
 
+// Tests inherited Cline behaviour, so Nimble's fixed "removed" stage is off.
+vi.mock("../webview/lib/cline-provider-stage", async (importOriginal) => ({
+	...(await importOriginal<
+		typeof import("../webview/lib/cline-provider-stage")
+	>()),
+	NIMBLE_CLINE_PROVIDER_STAGE: undefined,
+}));
+
 const mocks = vi.hoisted(() => ({
 	settings: new Map<string, Record<string, unknown>>(),
 	refresh: vi.fn(),

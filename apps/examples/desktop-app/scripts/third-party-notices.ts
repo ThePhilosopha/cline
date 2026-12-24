@@ -2,7 +2,6 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bunRuntimeEntries } from "../../../../scripts/third-party-notices/bun-runtime";
-import { cargoCrateEntries } from "../../../../scripts/third-party-notices/cargo";
 import { generateNotices } from "../../../../scripts/third-party-notices/index";
 import { CLI_EMBEDDED_INPUT_LISTS } from "../../../cli/script/third-party-notices";
 
@@ -79,14 +78,11 @@ export function recordWebviewInputs(): void {
 	writeInputList("webview", inputs);
 }
 
-const cargoTargets = (targetTriple: string): string[] =>
-	targetTriple === "universal-apple-darwin"
-		? ["aarch64-apple-darwin", "x86_64-apple-darwin"]
-		: [targetTriple];
-
-/** Writes the notices for everything the installer ships: shell, webview, backend, and the CLIs. */
+/** Writes the notices for everything the installer ships: webview, backend, and the CLIs. */
 export async function writeDesktopThirdPartyNotices(options: {
-	targetTriple: string;
+	// Kept for call-site compatibility; the Wails shell has no target-specific
+	// crate list to resolve.
+	targetTriple?: string;
 	// Dev builds start before the webview is exported.
 	allowMissingInputLists: boolean;
 }): Promise<void> {
@@ -103,10 +99,6 @@ export async function writeDesktopThirdPartyNotices(options: {
 		},
 		allowMissingInputLists: options.allowMissingInputLists,
 		extraEntries: bunRuntimeEntries(PRODUCT),
-		packageEntries: await cargoCrateEntries(
-			join(APP_ROOT, "src-tauri/Cargo.toml"),
-			cargoTargets(options.targetTriple),
-		),
 		outFile: NOTICES_FILE,
 	});
 }

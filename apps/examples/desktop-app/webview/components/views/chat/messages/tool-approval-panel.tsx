@@ -51,13 +51,14 @@ export function ToolApprovalPanel({
 	onReject: (requestId: string) => void;
 }) {
 	return (
-		<section className="rounded-xl border border-amber-400/40 bg-amber-500/5 p-3">
+		<section className="rounded-[15px] border border-[var(--n-line-strong)] bg-[var(--n-glass-strong)] p-3 shadow-[inset_0_1px_0_var(--n-hi),0_10px_24px_-14px_rgba(0,0,0,0.45)] backdrop-blur-[24px] backdrop-saturate-[1.7]">
 			<div className="flex items-center gap-2 text-sm font-medium text-foreground">
-				<ShieldAlert className="h-4 w-4 text-amber-500" />
-				Tool approval required
+				<ShieldAlert className="h-4 w-4 text-[var(--n-accent)]" />
+				Nimble needs your permission
 			</div>
 			<p className="mt-1 text-xs text-muted-foreground">
-				Review each tool call and approve or reject it before execution.
+				Check what Nimble wants to do, then allow or decline it. Nothing
+				changes until you allow it.
 			</p>
 			<div className="mt-3 flex flex-col gap-2">
 				{items.map((item) => {
@@ -67,9 +68,9 @@ export function ToolApprovalPanel({
 						<AgentApprovalCard
 							description={
 								<>
-									Request {item.requestId}
-									{item.iteration != null
-										? ` · Iteration ${item.iteration}`
+									Waiting for your decision
+									{item.iteration != null && item.iteration > 1
+										? " · tried again"
 										: ""}
 								</>
 							}

@@ -88,7 +88,7 @@ describe("Agenda UI hidden by default", () => {
 		expect(container.querySelector('[aria-label="Show Agenda"]')).toBeNull();
 		expect(container.querySelector('[aria-label="Agenda"]')).toBeNull();
 		expect(
-			container.querySelector('[aria-label="Search sessions"]'),
+			container.querySelector('[aria-label="Search conversations"]'),
 		).not.toBeNull();
 		expect(desktopMocks.listAgendaTasks).not.toHaveBeenCalled();
 		expect(desktopMocks.getAgendaAutomationPolicy).not.toHaveBeenCalled();
@@ -124,7 +124,7 @@ describe("Agenda UI hidden by default", () => {
 			await Promise.resolve();
 		});
 
-		expect(container.querySelector("[data-welcome-hero]")).not.toBeNull();
+		expect(container.querySelector("[data-nimble-orb]")).not.toBeNull();
 		expect(desktopMocks.listAgendaTasks).not.toHaveBeenCalled();
 	});
 });

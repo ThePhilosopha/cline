@@ -34,9 +34,9 @@ export const PROVIDER_SECTIONS = [
 export type ProviderSection = (typeof PROVIDER_SECTIONS)[number];
 
 export const PROVIDER_SECTION_LABELS: Record<ProviderSection, string> = {
-	Account: "Cline Account",
-	"Local Models": "Local",
-	Providers: "BYOK",
+	Account: "Nimble Account",
+	"Local Models": "On this computer",
+	Providers: "Other services",
 };
 
 export function isProviderSection(
@@ -50,9 +50,9 @@ export function readProviderSectionInUse(): ProviderSection {
 	const provider = normalizeProviderId(
 		readModelSelectionStorageFromWindow().lastProvider,
 	);
-	// Without a saved choice the chat uses the default Cline provider.
+	// Without a saved choice the chat uses an online model service.
 	if (!provider || provider === "cline" || provider === "cline-pass") {
-		return "Account";
+		return "Providers";
 	}
 	return isLocalRuntime(provider) ? "Local Models" : "Providers";
 }
@@ -77,11 +77,18 @@ export type SettingsSection =
 	| (typeof ALL_SETTINGS_SECTIONS)[number]
 	| (typeof ALL_CUSTOMIZATION_SECTIONS)[number];
 
-// Temporarily hidden from the sidebar. The views and routes still exist —
-// remove a section from this set to surface it again.
-const HIDDEN_SECTIONS: ReadonlySet<SettingsSection> = new Set(["Channels"]);
+// Hidden from the sidebar; the views and routes still exist. "Account" is the
+// Cline account page, which Nimble does not use. "Channels" is temporary.
+const HIDDEN_SECTIONS: ReadonlySet<SettingsSection> = new Set([
+	"Account",
+	"Channels",
+]);
 
 export const SETTINGS_SECTIONS = ALL_SETTINGS_SECTIONS.filter(
+	(section) => !HIDDEN_SECTIONS.has(section),
+);
+
+export const VISIBLE_PROVIDER_SECTIONS = PROVIDER_SECTIONS.filter(
 	(section) => !HIDDEN_SECTIONS.has(section),
 );
 

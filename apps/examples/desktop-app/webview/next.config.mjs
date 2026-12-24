@@ -19,6 +19,13 @@ const nextConfig = {
 	// don't match the dev server's own hostname. Both loopback spellings are
 	// legitimate ways to reach a local or port-forwarded dev server.
 	allowedDevOrigins: ["localhost", "127.0.0.1"],
+	// Wails' wails:// origin makes Next pick wss: for the HMR socket, which
+	// cannot connect to the plain-HTTP dev server. The React debug channel
+	// rides that socket, so hydration would wait on it forever. Turn it off
+	// in dev; production never uses it.
+	experimental: {
+		reactDebugChannel: false,
+	},
 	reactStrictMode: true,
 	env: {
 		// Read by app/api/changelog at build time; the CLI's cwd differs

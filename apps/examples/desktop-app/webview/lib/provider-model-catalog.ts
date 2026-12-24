@@ -339,7 +339,7 @@ export async function loadProviderModelCatalog(options?: {
 		// the account-scoped cloud response determines which models are offered.
 		return buildProviderModelCatalog(
 			Object.entries({
-				cline: "Cline Usage-Billing",
+				cline: "Nimble Usage-Billing",
 				"cline-pass": "ClinePass",
 				"cline-cloud": "ClineFree",
 			}).map(([id, name]) => ({

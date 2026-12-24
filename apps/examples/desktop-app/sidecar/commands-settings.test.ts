@@ -20,6 +20,14 @@ import {
 	type SidecarContext,
 } from "./types";
 
+// Tests inherited Cline behaviour, so Nimble's fixed "removed" stage is off.
+vi.mock("../webview/lib/cline-provider-stage", async (importOriginal) => ({
+	...(await importOriginal<
+		typeof import("../webview/lib/cline-provider-stage")
+	>()),
+	NIMBLE_CLINE_PROVIDER_STAGE: undefined,
+}));
+
 function createContext(): {
 	ctx: SidecarContext;
 	events: Array<{ name: string; payload: Record<string, unknown> }>;

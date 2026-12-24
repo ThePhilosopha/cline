@@ -141,18 +141,45 @@ describe("sidecar HTTP origin checks", () => {
 		);
 	});
 
-	it("does not grant approval authority to a spoofed trusted origin", async () => {
+	it("grants approval authority to Nimble's Wails webview origin", async () => {
 		const server = createTestServer();
-		await createHandler()(
-			new Request("http://127.0.0.1:3126/transport", {
-				headers: { origin: "tauri://localhost" },
-			}),
+		const response = await createHandler()(
+			new Request(
+				`http://127.0.0.1:3126/transport?approval_token=${TEST_APPROVAL_TOKEN}`,
+				{ headers: { origin: "wails://localhost" } },
+			),
+			server,
+		);
+		expect(server.upgrade).toHaveBeenCalledWith(expect.any(Request), {
+			data: { canApproveTools: true },
+		});
+		expect(response).toBeUndefined();
+	});
+
+	it.each([
+		["no token", "", {}],
+		["a wrong token", "?approval_token=guess", {}],
+		["a trusted origin but no token", "", { origin: "tauri://localhost" }],
+	])("refuses a websocket with %s", async (_name, query, headers) => {
+		const server = createTestServer();
+		const response = await createHandler()(
+			new Request(`http://127.0.0.1:3126/transport${query}`, { headers }),
 			server,
 		);
 
-		expect(server.upgrade).toHaveBeenCalledWith(expect.any(Request), {
-			data: { canApproveTools: false },
-		});
+		expect(response?.status).toBe(404);
+		expect(server.upgrade).not.toHaveBeenCalled();
+	});
+
+	it("refuses a shutdown request without the token", async () => {
+		const onShutdown = vi.fn();
+		const response = await createHandler(onShutdown)(
+			new Request("http://127.0.0.1:3126/shutdown", { method: "POST" }),
+			createTestServer(),
+		);
+
+		expect(response?.status).toBe(403);
+		expect(onShutdown).not.toHaveBeenCalled();
 	});
 });
 

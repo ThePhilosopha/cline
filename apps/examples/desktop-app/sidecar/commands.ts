@@ -70,6 +70,7 @@ import {
 import { CloudSessionApi } from "@cline/core/cloud";
 import { resolveAudioTranscriptionRoute } from "@cline/llms";
 import {
+	ANTHROPIC_DEFAULT_MODEL_ID,
 	CLINE_DEFAULT_MODEL_ID,
 	formatSessionSearchPreview,
 	formatSessionSearchTitle,
@@ -204,6 +205,7 @@ import {
 	readSessionMessages,
 } from "./session-data/messages";
 import { searchWorkspaceFiles } from "./session-data/search";
+import { assertSafeSessionIds } from "./session-id-guard";
 import {
 	getCommitDetails,
 	getCommitFileDiff,
@@ -1985,6 +1987,7 @@ export async function handleCommand(
 	args?: Record<string, unknown>,
 	options?: { connection?: SidecarWebSocketClient },
 ): Promise<unknown> {
+	assertSafeSessionIds(args);
 	if (command === "retry_hub") {
 		ctx.hubStartup?.start();
 		return ctx.hubStartup?.status ?? null;
@@ -2752,8 +2755,8 @@ export async function handleCommand(
 		// Never let the source tool's provider become the resume target: when
 		// the caller sends no selection, use the app default like other
 		// server-started sessions do.
-		const provider = asTrimmedString(args?.provider) ?? "cline";
-		const model = asTrimmedString(args?.model) ?? CLINE_DEFAULT_MODEL_ID;
+		const provider = asTrimmedString(args?.provider) ?? "anthropic";
+		const model = asTrimmedString(args?.model) ?? ANTHROPIC_DEFAULT_MODEL_ID;
 		const results = await importer.importMany(
 			requests,
 			(result, index) => {

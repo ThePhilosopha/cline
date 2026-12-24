@@ -8,6 +8,10 @@
 /* Unlayered on purpose: its chat-polish rules must beat Streamdown's layered
  * Tailwind utilities (from the @source below) without !important. */
 @import "@cline/ui/components/markdown.css";
+/* Nimble glass appearance: four themes replacing light/dark. Unlayered so the
+ * token remap wins over the shared theme import above. */
+@import "../styles/nimble.css";
+@import "../styles/nimble-orb.css";
 
 @source "../../node_modules/streamdown/dist";
 

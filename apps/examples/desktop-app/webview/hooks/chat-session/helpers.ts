@@ -218,7 +218,7 @@ export function resolveCredentialError(
 ): string | null {
 	if (config.executionTarget === "cloud") {
 		if (config.provider.trim().toLowerCase() !== "cline") {
-			return "Cloud sessions require the Cline provider.";
+			return "Cloud sessions require the Nimble provider.";
 		}
 		// Sends into an existing cloud session need no repo URL — the sandbox
 		// was already provisioned with one.
@@ -282,12 +282,12 @@ export function resolveCredentialFailureHint(
 		return `Sign in again with the \`${cli.command}\` CLI in a terminal, then try again.`;
 	}
 	if (normalizeProviderId(providerId) === "cline") {
-		return "Sign in to Cline again in Settings → Account, then try again.";
+		return "Sign in to Nimble again in Settings → Account, then try again.";
 	}
 	if (!providerAuth) {
 		return "Sign in again using your provider's authentication method, then try again.";
 	}
-	return "Check your model connection in Settings → Providers (or sign in with Cline), then try again.";
+	return "Check your model connection in Settings → Providers (or sign in with Nimble), then try again.";
 }
 
 /**
@@ -314,7 +314,7 @@ export function resolveCredentialFailureAction(
 	auth?: ProviderAuthInfo,
 ): { label: string; target: "account" | "models" } | null {
 	if (normalizeProviderId(providerId) === "cline") {
-		return { label: "Sign in to Cline", target: "account" };
+		return { label: "Sign in to Nimble", target: "account" };
 	}
 	const providerAuth = matchingProviderAuth(providerId, auth);
 	if (!providerAuth || providerAuth.localCli) {

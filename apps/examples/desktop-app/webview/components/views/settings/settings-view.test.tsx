@@ -7,6 +7,7 @@ import {
 	APP_FONT_SIZE_STORAGE_KEY,
 	applyAppZoomAction,
 } from "@/lib/app-font-size";
+import { NimbleThemeProvider } from "@/contexts/nimble-theme-context";
 import { SettingsView } from "./settings-view";
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -62,11 +63,13 @@ describe("SettingsView font size", () => {
 
 		await act(async () => {
 			root.render(
-				<SettingsView
-					onExportDiagnostics={vi.fn()}
-					onNavigateSection={vi.fn()}
-					section="General"
-				/>,
+				<NimbleThemeProvider>
+					<SettingsView
+						onExportDiagnostics={vi.fn()}
+						onNavigateSection={vi.fn()}
+						section="General"
+					/>
+				</NimbleThemeProvider>,
 			);
 		});
 
@@ -141,11 +144,13 @@ describe("SettingsView providers in the removed stage", () => {
 		});
 		await act(async () => {
 			root.render(
-				<SettingsView
-					onExportDiagnostics={vi.fn()}
-					onNavigateSection={vi.fn()}
-					section="Providers"
-				/>,
+				<NimbleThemeProvider>
+					<SettingsView
+						onExportDiagnostics={vi.fn()}
+						onNavigateSection={vi.fn()}
+						section="Providers"
+					/>
+				</NimbleThemeProvider>,
 			);
 		});
 		await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));

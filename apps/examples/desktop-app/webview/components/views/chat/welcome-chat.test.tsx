@@ -180,7 +180,7 @@ describe("WelcomeScreen", () => {
 			executionTarget: "cloud",
 			cloudAgentsEnabled: true,
 		});
-		await clickButton("Sign in with Cline");
+		await clickButton("Sign in with Nimble");
 		expect(container.textContent).toContain("Waiting for browser");
 		await clickButton("Cancel");
 		const cancelling = Array.from(container.querySelectorAll("button")).find(
@@ -204,7 +204,7 @@ describe("WelcomeScreen", () => {
 			else rejectLogin(new Error("Sign-in cancelled"));
 		});
 		expect(container.textContent).not.toContain("Sign in failed");
-		await clickButton("Sign in with Cline");
+		await clickButton("Sign in with Nimble");
 		expect(
 			invokeMock.mock.calls.filter(
 				([command]) => command === "run_provider_oauth_login",
@@ -310,7 +310,7 @@ describe("WelcomeScreen", () => {
 					branch: "main",
 				});
 				expect(container.textContent).not.toContain(
-					"Could not reach Cline Cloud",
+					"Could not reach Nimble Cloud",
 				);
 				return;
 			}
@@ -572,9 +572,9 @@ describe("WelcomeScreen", () => {
 		});
 
 		const heading = container.querySelector("h1");
-		expect(heading?.textContent).toBe("What would you like to build?");
-		expect(heading?.classList.contains("sr-only")).toBe(true);
-		expect(container.querySelector("[data-welcome-hero]")).not.toBeNull();
+		expect(heading?.textContent).toBe("What needs doing?");
+		expect(container.querySelector("[data-nimble-orb]")).not.toBeNull();
+		expect(container.querySelector("[data-welcome-hero]")).toBeNull();
 		await clickButton("project-1");
 
 		for (let index = 1; index <= workspaces.length; index += 1) {

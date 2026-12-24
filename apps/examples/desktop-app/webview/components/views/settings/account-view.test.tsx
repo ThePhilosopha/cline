@@ -138,7 +138,7 @@ describe("AccountView signed-out state", () => {
 				: { signedIn: false, code: "ACCOUNT_NOT_AUTHENTICATED" },
 		);
 		await act(async () => root.render(<AccountView />));
-		expect(container.textContent).toContain("Sign in to Cline");
+		expect(container.textContent).toContain("Sign in to Nimble");
 		expect(container.textContent).not.toContain("Create account");
 		expect(container.textContent).not.toContain("ClinePass");
 	});
@@ -154,7 +154,7 @@ describe("AccountView signed-out state", () => {
 		});
 
 		await vi.waitFor(() => {
-			expect(container.textContent).toContain("Sign in to Cline");
+			expect(container.textContent).toContain("Sign in to Nimble");
 		});
 		expect(container.textContent).not.toContain(
 			"No Cline account auth token found",
@@ -209,7 +209,7 @@ describe("AccountView signed-out state", () => {
 		});
 
 		await vi.waitFor(() => {
-			expect(container.textContent).toContain("Sign in to Cline");
+			expect(container.textContent).toContain("Sign in to Nimble");
 		});
 		expect(container.textContent).not.toContain("Beatrix");
 	});
@@ -244,7 +244,7 @@ describe("AccountView signed-out state", () => {
 		await vi.waitFor(() => {
 			expect(container.textContent).toContain("Beatrix");
 		});
-		expect(container.textContent).not.toContain("Sign in to Cline");
+		expect(container.textContent).not.toContain("Sign in to Nimble");
 		expect(container.textContent).toContain("Credit");
 		expect(container.textContent).toContain("Create");
 		expect(container.textContent).not.toContain("Credit purchases have ended");

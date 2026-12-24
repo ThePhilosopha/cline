@@ -131,10 +131,10 @@ describe("buildEnvironmentSelectorModel", () => {
 		]);
 	});
 
-	it("does not mislabel an unloaded remote environment as Local", () => {
+	it("does not mislabel an unloaded remote environment as This computer", () => {
 		expect(buildEnvironmentSelectorModel("remote-loading", [])).toMatchObject({
 			activeKind: "remote",
-			activeLabel: "Remote",
+			activeLabel: "Another computer",
 			local: { selected: false },
 		});
 	});
@@ -157,14 +157,14 @@ describe("EnvironmentSelector", () => {
 
 		expect(trigger().textContent?.trim()).toBe("");
 		expect(trigger().getAttribute("aria-label")).toBe(
-			"Environment: Raspberry Pi",
+			"Working on: Raspberry Pi",
 		);
-		expect(trigger().title).toBe("Environment: Raspberry Pi");
+		expect(trigger().title).toBe("Working on: Raspberry Pi");
 		expect(document.body.textContent).not.toContain("Raspberry Pi");
 		await pointerDown(trigger());
 		expect(document.body.textContent).toContain("Raspberry Pi");
-		expect(document.body.textContent).toContain("Local");
-		expect(document.body.textContent).toContain("Remote");
+		expect(document.body.textContent).toContain("This computer");
+		expect(document.body.textContent).toContain("Another computer");
 		expect(document.body.textContent).toContain("Build box");
 		expect(document.body.textContent).not.toContain(
 			"ubuntu@builder.example.com:2200",
@@ -176,7 +176,7 @@ describe("EnvironmentSelector", () => {
 			"true",
 		);
 
-		await click(menuItemContaining("Local"));
+		await click(menuItemContaining("This computer"));
 		await vi.waitFor(() => {
 			expect(onSelectEnvironment).toHaveBeenCalledWith("local");
 		});
@@ -187,9 +187,9 @@ describe("EnvironmentSelector", () => {
 		);
 		expect(addHost).not.toBeNull();
 		expect(addHost?.textContent?.trim()).toBe("");
-		expect(addHost?.parentElement?.textContent).toContain("Remote");
+		expect(addHost?.parentElement?.textContent).toContain("Another computer");
 		expect(document.body.textContent?.indexOf("Cloud")).toBeLessThan(
-			document.body.textContent?.indexOf("Remote") ?? 0,
+			document.body.textContent?.indexOf("Another computer") ?? 0,
 		);
 		await click(addHost as HTMLElement);
 		expect(onAddSshHost).toHaveBeenCalledTimes(1);
@@ -215,7 +215,7 @@ describe("EnvironmentSelector", () => {
 			),
 		);
 		await pointerDown(trigger());
-		expect(document.body.textContent).toContain("Local");
+		expect(document.body.textContent).toContain("This computer");
 		expect(document.body.textContent).not.toContain("Cloud");
 		expect(document.body.textContent).not.toContain("Coming soon");
 		vi.mocked(useFeatureFlags).mockReturnValue({
@@ -245,7 +245,7 @@ describe("EnvironmentSelector", () => {
 		expect(onSelectEnvironment).not.toHaveBeenCalled();
 	});
 
-	it("remembers an explicit Local pick after Cloud falls back to Local", async () => {
+	it("remembers an explicit This computer pick after Cloud falls back", async () => {
 		writeExecutionTargetToWindow("cloud");
 		const onSelectExecutionTarget = vi.fn(writeExecutionTargetToWindow);
 		const onSelectEnvironment = vi.fn();
@@ -265,13 +265,13 @@ describe("EnvironmentSelector", () => {
 		// Displaying the automatic fallback alone preserves the saved preference.
 		expect(getInitialChatConfig("local").executionTarget).toBe("cloud");
 		await pointerDown(trigger());
-		await click(menuItemContaining("Local"));
+		await click(menuItemContaining("This computer"));
 		expect(onSelectExecutionTarget).toHaveBeenCalledExactlyOnceWith("local");
 		expect(onSelectEnvironment).not.toHaveBeenCalled();
 		expect(getInitialChatConfig("local").executionTarget).toBe("local");
 	});
 
-	it("picking Local from an SSH host also selects the local execution target", async () => {
+	it("picking This computer from an SSH host also selects the local target", async () => {
 		const onSelectExecutionTarget = vi.fn();
 		const onSelectEnvironment = vi.fn(async () => undefined);
 		await act(async () =>
@@ -289,18 +289,18 @@ describe("EnvironmentSelector", () => {
 		);
 		await pointerDown(trigger());
 		await click(menuItemContaining("Build box"));
-		// Another SSH host is not a Cloud/Local decision.
+		// Another SSH host is not a Cloud/This computer decision.
 		expect(onSelectExecutionTarget).not.toHaveBeenCalled();
 		expect(onSelectEnvironment).toHaveBeenCalledExactlyOnceWith("build-box");
 
 		await pointerDown(trigger());
-		await click(menuItemContaining("Local"));
+		await click(menuItemContaining("This computer"));
 		expect(onSelectExecutionTarget).toHaveBeenCalledExactlyOnceWith("local");
 		expect(onSelectEnvironment).toHaveBeenLastCalledWith("local");
 	});
 
 	it.each([
-		["Local", "local"],
+		["This computer", "local"],
 		["Build box", "build-box"],
 	])("switches from Cloud to %s without leaving Cloud selected", async (label, environmentId) => {
 		const onSelectExecutionTarget = vi.fn();
@@ -318,12 +318,12 @@ describe("EnvironmentSelector", () => {
 				/>,
 			),
 		);
-		expect(trigger().title).toBe("Environment: Cloud");
+		expect(trigger().title).toBe("Working on: Cloud");
 		await pointerDown(trigger());
 		expect(menuItemContaining("Cloud").getAttribute("aria-current")).toBe(
 			"true",
 		);
-		expect(menuItemContaining("Local").hasAttribute("aria-current")).toBe(
+		expect(menuItemContaining("This computer").hasAttribute("aria-current")).toBe(
 			false,
 		);
 		await click(menuItemContaining(label));
@@ -340,7 +340,7 @@ describe("EnvironmentSelector", () => {
 		{
 			activeEnvironmentId: "pi-server",
 			executionTarget: "local" as const,
-			choice: "Local",
+			choice: "This computer",
 		},
 		{
 			activeEnvironmentId: "local",
