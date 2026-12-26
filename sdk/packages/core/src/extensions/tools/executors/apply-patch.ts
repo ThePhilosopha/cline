@@ -9,6 +9,7 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { AgentToolContext } from "@cline/shared";
+import { refuseOfficeFile } from "../../../services/office-zip";
 import type { ApplyPatchInput } from "../schemas";
 import type { ApplyPatchExecutor } from "../types";
 import {
@@ -390,7 +391,13 @@ export async function computePatchChanges(
 		throw new DiffError(formatSkippedHunkFailure(patch.warnings));
 	}
 
-	return { changes: patchToChanges(patch, loaded), fuzz };
+	const changes = patchToChanges(patch, loaded);
+	for (const [filePath, change] of Object.entries(changes)) {
+		if (change.type === PatchActionType.DELETE) continue;
+		refuseOfficeFile(filePath);
+		if (change.movePath) refuseOfficeFile(change.movePath);
+	}
+	return { changes, fuzz };
 }
 
 /**

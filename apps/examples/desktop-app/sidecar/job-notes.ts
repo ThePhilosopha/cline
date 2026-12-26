@@ -1,6 +1,22 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { resolveClineDataDir } from "@cline/shared/storage";
+import type { DesignId } from "./documents/designs";
+import type { Role } from "./documents/word-document";
+
+export type PolishOffer = {
+	/** Paths are inside the conversation's folder, with forward slashes. */
+	path: string;
+	fingerprint: string;
+	roles: Record<number, Role>;
+	designs: DesignId[];
+	suggested: DesignId;
+	reason: string;
+	/** The PDF the file was rebuilt from. */
+	original?: string;
+	/** The last file made from this offer. */
+	chosen?: string;
+};
 
 /**
  * What Nimble must remember about a conversation after it closes. Kept apart
@@ -16,6 +32,8 @@ export type JobNote = {
 		createdAt: string;
 	};
 	undone?: { runCount: number; ref: string };
+	/** Three designs waiting for the person to choose one. */
+	polish?: PolishOffer;
 };
 
 const notesPath = () => join(resolveClineDataDir(), "job-notes.json");

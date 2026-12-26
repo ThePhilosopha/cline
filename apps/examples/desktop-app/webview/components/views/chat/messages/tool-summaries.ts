@@ -1,11 +1,8 @@
-import { plainAction } from "@/lib/plain-actions";
 import { UxVerificationReportSchema } from "@cline/shared/browser";
-import {
-	buildToolSummary,
-	type ToolSummary,
-} from "@cline/ui/components/agent-chat/tool-summary";
+import type { ToolSummary } from "@cline/ui/components/agent-chat/tool-summary";
 import { z } from "zod";
 import type { ChatMessage } from "@/lib/chat-schema";
+import { plainAction, toolSummary } from "@/lib/plain-actions";
 
 /**
  * Thin presentation layer between the desktop chat transcript and the shared
@@ -136,7 +133,7 @@ function parseToolMessage(message: ChatMessage) {
 
 export function buildToolPresentation(message: ChatMessage): ToolPresentation {
 	const { payload, toolName, inProgress } = parseToolMessage(message);
-	const summary = buildToolSummary({
+	const summary = toolSummary({
 		toolName,
 		input: payload?.input,
 		result: payload?.result,

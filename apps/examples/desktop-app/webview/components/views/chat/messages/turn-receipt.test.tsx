@@ -134,3 +134,32 @@ it("shows why an undo failed", async () => {
 		"Another job is still working in this folder.",
 	);
 });
+
+it("opens a Word file as a document, and other files as before", async () => {
+	const onOpenDocument = vi.fn();
+	const onReview = vi.fn();
+	const file = { status: "M" as const, additions: null, deletions: null };
+	await show({
+		onOpenDocument,
+		onReview,
+		changes: {
+			files: [
+				{ ...file, path: "Letters/Viewing letter.docx" },
+				{ ...file, path: "Photo.png" },
+				{ ...file, path: "Old.docx", status: "D" as const },
+			],
+			omitted: 0,
+		},
+	});
+	for (const title of [
+		"Letters/Viewing letter.docx",
+		"Photo.png",
+		"Old.docx",
+	]) {
+		await act(async () =>
+			container.querySelector<HTMLElement>(`[title="${title}"]`)?.click(),
+		);
+	}
+	expect(onOpenDocument.mock.calls).toEqual([["Letters/Viewing letter.docx"]]);
+	expect(onReview.mock.calls).toEqual([["Photo.png"], ["Old.docx"]]);
+});

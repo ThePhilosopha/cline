@@ -299,3 +299,52 @@ it("project cards say what needs you and when each was last used", async () => {
 	);
 	expect(onOpen).toHaveBeenCalledWith("p1");
 });
+
+it("opens a Word file as a page in Nimble, and other files in their app", async () => {
+	const onOpenDocument = vi.fn();
+	files = [
+		{
+			path: "Letter.docx",
+			name: "Letter.docx",
+			modifiedAt: "2026-12-20T10:00:00.000Z",
+			madeByNimble: true,
+		},
+		{
+			path: "Costs.xlsx",
+			name: "Costs.xlsx",
+			modifiedAt: "2026-12-20T10:00:00.000Z",
+			madeByNimble: false,
+		},
+	];
+	await render(panels({ onOpenDocument }));
+	const row = (title: string) =>
+		container.querySelector<HTMLElement>(`[title="${title}"]`);
+	await act(async () => row("Letter.docx")?.click());
+	expect(onOpenDocument).toHaveBeenCalledWith("Letter.docx");
+	expect(invoke).not.toHaveBeenCalledWith(
+		"open_project_file",
+		expect.anything(),
+	);
+	await act(async () => row("Costs.xlsx")?.click());
+	expect(invoke).toHaveBeenCalledWith("open_project_file", {
+		id: "p1",
+		path: "Costs.xlsx",
+	});
+});
+
+it("a PDF and an older document open in Nimble too", async () => {
+	const onOpenDocument = vi.fn();
+	files = ["Plan.pdf", "Old.doc"].map((name) => ({
+		path: name,
+		name,
+		modifiedAt: "2026-12-20T10:00:00.000Z",
+		madeByNimble: false,
+	}));
+	await render(panels({ onOpenDocument }));
+	for (const { path } of files) {
+		await act(async () =>
+			container.querySelector<HTMLElement>(`[title="${path}"]`)?.click(),
+		);
+		expect(onOpenDocument).toHaveBeenLastCalledWith(path);
+	}
+});

@@ -41,7 +41,7 @@ import {
 import { sessionLogPath } from "./paths";
 import { findProjectByFolder } from "./projects";
 import { readWorkspacePath } from "./session-config";
-import { mayRunWithoutAsking } from "./tool-permission";
+import { FILE_CHANGE_TOOLS, mayRunWithoutAsking } from "./tool-permission";
 import type {
 	LiveSession,
 	PendingAskQuestion,
@@ -1065,7 +1065,7 @@ async function requestSidecarToolApproval(
 			webAllowed.get(getSidecarContextOwner(ctx))?.has(request.sessionId)
 		)
 			return { approved: true };
-		if (request.toolName === "editor" || request.toolName === "apply_patch") {
+		if (FILE_CHANGE_TOOLS.has(request.toolName)) {
 			const session = ctx.liveSessions.get(request.sessionId);
 			const wasBusy = session?.busy;
 			const safe = await isSafeFileChange(ctx, request);

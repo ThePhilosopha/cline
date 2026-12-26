@@ -345,6 +345,8 @@ type ChatInputBarProps = {
 	acceptDrops?: boolean;
 	/** Shown at the end of the settings row before a conversation starts. */
 	startControl?: ReactNode;
+	/** Attached files may be sent without a message. */
+	filesAreEnough?: boolean;
 	cloudHandoffAvailable?: boolean;
 	status: ChatSessionStatus;
 	placeholder?: string;
@@ -412,6 +414,7 @@ function ChatInputBarImpl({
 	readOnly = false,
 	acceptDrops = true,
 	startControl,
+	filesAreEnough = false,
 	cloudHandoffAvailable = false,
 	status,
 	placeholder,
@@ -673,7 +676,7 @@ function ChatInputBarImpl({
 		}
 		if (needsCloudRepository || needsCloudModel) return;
 		const prompt = promptInput.trim();
-		if (!prompt) {
+		if (!prompt && !(filesAreEnough && attachments.length > 0)) {
 			toast({
 				title: "Add a message to go with your attachments",
 				description:
@@ -684,6 +687,8 @@ function ChatInputBarImpl({
 		setPromptInput("");
 		onSend(prompt);
 	}, [
+		attachments.length,
+		filesAreEnough,
 		needsCloudRepository,
 		needsCloudModel,
 		readOnly,

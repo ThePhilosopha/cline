@@ -141,14 +141,10 @@ import {
 } from "./context";
 import { writeDiagnosticsReport } from "./diagnostics";
 import {
-	addProjectFile,
-	createProject,
-	listProjectFiles,
-	listProjects,
-	removeProject,
-	resolveOpenTarget,
-	updateProject,
-} from "./projects";
+	DOCUMENT_COMMANDS,
+	handleDocumentCommand,
+} from "./documents/open-documents";
+import { handlePolishCommand, POLISH_COMMANDS } from "./documents/polish";
 import {
 	identifyDesktopFeatureFlagsAccount,
 	isCloudAgentsEnabled,
@@ -172,7 +168,6 @@ import {
 	uninstallLocalPrimitive,
 	uninstallMarketplaceEntryForDesktopCommand,
 } from "./marketplace";
-
 import {
 	cancelMcpOAuthAuthorization,
 	runMcpOAuthAuthorization,
@@ -194,6 +189,15 @@ import {
 	readLocalProjectFile,
 	readProjectFile,
 } from "./project-files";
+import {
+	addProjectFile,
+	createProject,
+	listProjectFiles,
+	listProjects,
+	removeProject,
+	resolveOpenTarget,
+	updateProject,
+} from "./projects";
 import { getPullRequestStatus } from "./pull-request";
 import { capturePullRequestEvent } from "./pull-request-telemetry";
 import { resolveDesktopRemoteHelper } from "./remote-helper";
@@ -4048,6 +4052,18 @@ export async function handleCommand(
 				path: resolved,
 			};
 		}
+	}
+	if (DOCUMENT_COMMANDS.has(command)) {
+		if (!options?.connection?.data?.canApproveTools) {
+			throw new Error("documents require a trusted desktop connection");
+		}
+		return await handleDocumentCommand(ctx, command, args ?? {});
+	}
+	if (POLISH_COMMANDS.has(command)) {
+		if (!options?.connection?.data?.canApproveTools) {
+			throw new Error("documents require a trusted desktop connection");
+		}
+		return await handlePolishCommand(ctx, command, args ?? {});
 	}
 	if (PROJECT_COMMANDS.has(command)) {
 		if (!options?.connection?.data?.canApproveTools) {

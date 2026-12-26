@@ -10,7 +10,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import { plainError, type ProjectSummary } from "@/hooks/use-projects";
+import { type ProjectSummary, plainError } from "@/hooks/use-projects";
 
 /** Creates a project, or edits the name and goal of `project`. */
 export function ProjectDialog({

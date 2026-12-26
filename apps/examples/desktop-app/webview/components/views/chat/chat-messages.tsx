@@ -10,7 +10,14 @@ import {
 	MessageScrollerViewport,
 } from "@cline/ui/components/message-scroller";
 import { Loader2 } from "lucide-react";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import {
+	memo,
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useMemo,
+	useState,
+} from "react";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -30,8 +37,8 @@ import type {
 	ChatMessageImage,
 	ChatSessionStatus,
 } from "@/lib/chat-schema";
-import { formatRunError, withoutClinePassOffer } from "@/lib/run-error";
 import { buildJobReceipt, receiptLine } from "@/lib/job-receipt";
+import { formatRunError, withoutClinePassOffer } from "@/lib/run-error";
 import type { SessionChangeSet } from "@/lib/session-changes";
 import type { SessionImportTool } from "@/lib/session-import";
 import { cn } from "@/lib/utils";
@@ -105,7 +112,10 @@ type ChatMessagesProps = {
 	 * drives the receipt under it.
 	 */
 	lastTurnChanges?: SessionChangeSet;
+	/** Shown under the last answer, such as designs to choose from. */
+	afterLastTurn?: ReactNode;
 	onReviewLastTurn?: (path?: string) => void;
+	onOpenDocument?: (path: string) => void;
 	/** Undo state of the last job, when the folder can be put back. */
 	jobUndo?: JobUndo;
 };
@@ -147,7 +157,9 @@ function ChatMessagesImpl({
 	onProceedWhileRunning,
 	onFixCredentials,
 	lastTurnChanges,
+	afterLastTurn,
 	onReviewLastTurn,
+	onOpenDocument,
 	jobUndo,
 }: ChatMessagesProps) {
 	const { canPurchase } = useFeatureFlags().capabilities;
@@ -783,10 +795,19 @@ function ChatMessagesImpl({
 									>
 										<TurnReceipt
 											changes={lastTurnChanges}
+											onOpenDocument={onOpenDocument}
 											onReview={onReviewLastTurn}
 											receipt={jobReceipt}
 											undo={jobUndo}
 										/>
+									</MessageScrollerItem>
+								) : null}
+								{afterLastTurn ? (
+									<MessageScrollerItem
+										className="pt-7 empty:hidden"
+										messageId="after-last-turn"
+									>
+										{afterLastTurn}
 									</MessageScrollerItem>
 								) : null}
 								{/* Lives inside the transcript column and mirrors a

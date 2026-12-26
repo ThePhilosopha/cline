@@ -81,7 +81,7 @@ depth. Use the tiers below; never nest glass over glass.
 | Tier | Token / utility | Where | Fill | Blur | Notes |
 |---|---|---|---|---|---|
 | Chrome | `--n-glass`, `.n-glass` / `.n-glass-strong` | History drawer, top bar, floating composer | 40% / 56% | 26–50px, saturate 175–185% | Hairline border `--n-line`, inset top highlight `--n-hi` |
-| Deep | `--n-glass-deep`, `.n-glass-deep` | Popovers, menus, overlays | 58% | 22px, saturate 170% | Reads as the darkest layer |
+| Deep | `--n-glass-deep`, `.n-glass-deep` | Dialogs, overlays | 58% | 22px, saturate 170% | Reads as the darkest layer |
 | Card | `.n-card` | Settings blocks, history rows, starter cards, approvals | 40% | 24px, saturate 170% | `border: 1px solid --n-line`, radius 15px, ambient float shadow |
 | Pill | `.n-pill` | Context chips, location, status | 40% | inherits | radius 999px, height 25px, 11px text |
 
@@ -233,7 +233,9 @@ headings. Numbers in tables and counts are tabular. Never centre body copy.
 - In Settings the drawer stays open, because it holds the section list.
 
 ### Dialogs, menus, toasts
-- Deep glass, 15px radius, 1px `--n-line`. Buttons are verbs. Destructive
+- Menus and popovers use a solid tint of the theme (`--popover`), not glass:
+  they can open over white paper or bright text, where glass cannot be read.
+- Dialogs: deep glass, 15px radius, 1px `--n-line`. Buttons are verbs. Destructive
   actions ask a plain question.
 
 ### Theme controls
@@ -318,3 +320,68 @@ headings. Numbers in tables and counts are tabular. Never centre body copy.
   (https://codepen.io/natewiley/pen/GgONKy), MIT License.
 - Glass tokens and themes from the approved Nimble glass interface
   (see `STATUS.md`).
+
+---
+
+## Document designs
+
+A document page is white paper, not glass. Its colours, type and spacing come
+from the file, never from the theme. The six designs live in one table of values
+in `sidecar/documents/designs.ts`; the page view, previews and PDF read the look
+back from the file, so there is no second copy to keep in step.
+
+| Design | For | Type | Character |
+|---|---|---|---|
+| Letter | Letters and notices | Georgia 11 | Quiet serif, widest margins |
+| Report | Reports and proposals | Arial 10.5 | Ruled title, shaded table headings |
+| Listing | Property and products | Trebuchet MS 11 | Large coloured title |
+| Briefing | Market notes, summaries | Verdana 9 | Compact, scannable |
+| Agreement | Contracts and terms | Times New Roman 11.5 | Centred title, formal |
+| Studio | Creative work | Arial 10.5 | Very large black title, strong accent |
+
+Rules:
+- Only fonts present on both Mac and Windows: Georgia, Arial, Verdana,
+  Trebuchet MS, Times New Roman, Courier New.
+- Four accents per design, each at least 4.5:1 on white.
+- A design never changes words, list numbers, pictures, or bold and italic.
+- A table without lines is there for layout and stays without them.
+
+## Document page
+
+A document opens beside the conversation in the shared right-hand column, in
+place of Changes or Files; only one is open. Under 768 pixels it covers the
+window and its close button reads "Back".
+
+- Bar: one row of ordinary buttons on the column's own glass. Name first, then
+  Design, Save as PDF, Open in Word (or "Open in your app"). No second glass
+  layer.
+- Editing row: Bold, Italic, one kind-of-paragraph menu, Undo, Redo, then the
+  saving state as quiet text ("Saving", "Saved"), announced politely.
+- Notices sit between the bar and the page, one line each, with at most one
+  action. Problems use `--destructive` text; everything else is muted text.
+- The page sits in its own frame, so nothing in the file can affect Nimble. White paper,
+  square corners, a soft shadow, 24 pixels of room around it. Nothing in the
+  page follows the theme.
+- Marks on the paper: a 3 pixel blue bar beside a paragraph Nimble changed; a
+  small grey "Edit this part in Word" under one that cannot be edited here. A bar
+  is never the only sign: the notice says how many paragraphs changed.
+- The page is one Tab stop. Arrow keys move between paragraphs; Escape goes back
+  to the bar.
+- Design menu: six rows with name and purpose, each with its four accents as
+  24 pixel circles with a spoken name, then "Match another document".
+- PDFs and older documents use the same bar with only Close and "Open in your
+  app". A PDF shows five pages at a time; an older document offers one button,
+  "Make a Word copy".
+
+## Three designs (Polish)
+
+One card under the last answer. Three real first pages, 210 pixels wide, on
+white, in a wrapping row; the suggested one has an outlined "Suggested" label,
+the reason, and the only filled button. Pressing a page opens it larger in a
+dialog. The card stays after a choice, so another can be chosen.
+
+## File rows
+
+Each file has a 44 by 56 pixel picture of its first page, loaded only when the
+row is on screen, or the file symbol when there is none.
+

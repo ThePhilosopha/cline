@@ -34,6 +34,7 @@ import {
 	type MessageWithMetadata,
 } from "@cline/llms";
 import {
+	type AgentTool,
 	buildClineSystemPrompt,
 	type ConsecutiveMistakeLimitContext,
 	type ConsecutiveMistakeLimitDecision,
@@ -72,6 +73,7 @@ import {
 	sendEvent,
 	settleEarlierQuestion,
 } from "./context";
+import { documentTools } from "./documents/document-tools";
 import {
 	isCloudAgentsEnabled,
 	refreshDesktopFeatureFlags,
@@ -354,24 +356,30 @@ function isBeingRestored(ctx: SidecarContext, path: string): boolean {
 	);
 }
 
+/** Whether a job is working in this folder, inside it or around it. */
+export function isFolderBusy(ctx: SidecarContext, folder: string): boolean {
+	const key = resolve(folder);
+	return (
+		isBeingRestored(ctx, key) ||
+		[...ctx.liveSessions.values()].some((session) => {
+			const other = workspacePathKey(session.config);
+			return (
+				other !== undefined &&
+				hasActiveWorkspaceTurn(session) &&
+				workspacePathsOverlap(other, key)
+			);
+		})
+	);
+}
+
 export async function withWorkspaceRestoreLock<T>(
 	ctx: SidecarContext,
 	workspacePath: string,
 	work: () => Promise<T>,
 ): Promise<T> {
 	const key = resolve(workspacePath);
-	if (isBeingRestored(ctx, key)) {
+	if (isFolderBusy(ctx, key)) {
 		throw new Error(WORKSPACE_RESTORE_BUSY_ERROR);
-	}
-	for (const session of ctx.liveSessions.values()) {
-		const other = workspacePathKey(session.config);
-		if (
-			other &&
-			hasActiveWorkspaceTurn(session) &&
-			workspacePathsOverlap(other, key)
-		) {
-			throw new Error(WORKSPACE_RESTORE_BUSY_ERROR);
-		}
 	}
 
 	ctx.restoringWorkspacePaths.add(key);
@@ -667,8 +675,29 @@ export function createDesktopMistakeRecovery(
 	};
 }
 
+/** Word tools run on this computer, so only its own conversations get them. */
+function documentToolsFor(
+	ctx: SidecarContext,
+	manager: ClineCore,
+	config: JsonRecord,
+	sessionId: () => string,
+): AgentTool[] {
+	const binding = [...ctx.runtimeBindings.values()].find(
+		({ sessionManager }) => sessionManager === manager,
+	);
+	if (binding?.kind !== "local") return [];
+	const cwd = String(
+		config.cwd ?? config.workspaceRoot ?? config.workspace_root ?? "",
+	).trim();
+	const tools = documentTools(ctx, sessionId, cwd);
+	return resolveDesktopSessionMode(config) === "plan"
+		? tools.filter(({ name }) => NO_APPROVAL_TOOLS.includes(name))
+		: tools;
+}
+
 function buildCoreSessionConfig(
 	config: JsonRecord,
+	extraTools: AgentTool[],
 	telemetryUser?: SidecarContext["telemetryUser"],
 	mistakeRecovery?: ReturnType<typeof createDesktopMistakeRecovery>,
 ): JsonRecord {
@@ -717,6 +746,7 @@ function buildCoreSessionConfig(
 		compaction: { enabled: true },
 		sessions: config.sessions,
 		extensionContext: createDesktopExtensionContext(telemetryUser),
+		...(extraTools.length > 0 ? { extraTools } : {}),
 		...mistakeRecovery,
 	};
 }
@@ -901,6 +931,8 @@ const NO_APPROVAL_TOOLS = [
 	"search_codebase",
 	"skills",
 	"ask_question",
+	"read_document",
+	"offer_designs",
 ];
 
 function resolveToolPolicies(
@@ -1131,6 +1163,7 @@ async function handleStart(
 	const coreConfig: JsonRecord = {
 		...buildCoreSessionConfig(
 			config,
+			documentToolsFor(ctx, manager, config, () => startedSessionId),
 			ctx.telemetryUser,
 			createDesktopMistakeRecovery(ctx, () => startedSessionId),
 		),
@@ -1319,6 +1352,7 @@ async function startRebuiltSession(
 					sessionId,
 					systemPrompt,
 				},
+				documentToolsFor(ctx, manager, config, () => sessionId),
 				ctx.telemetryUser,
 				createDesktopMistakeRecovery(ctx, () => sessionId),
 			) as unknown as ClineCoreStartConfig,
@@ -2283,6 +2317,7 @@ async function handleForkUnlocked(
 					...forkConfig,
 					systemPrompt,
 				},
+				documentToolsFor(ctx, manager, forkConfig, () => newSessionId),
 				ctx.telemetryUser,
 				createDesktopMistakeRecovery(ctx, () => newSessionId),
 			) as unknown as ClineCoreStartConfig,
@@ -2448,6 +2483,7 @@ async function handleRestoreCheckpoint(
 									? readExplicitSystemPrompt(config)
 									: await resolveSystemPrompt(config),
 						},
+						documentToolsFor(ctx, manager, config, () => restoredSessionId),
 						ctx.telemetryUser,
 						createDesktopMistakeRecovery(ctx, () => restoredSessionId),
 					) as unknown as ClineCoreStartConfig,

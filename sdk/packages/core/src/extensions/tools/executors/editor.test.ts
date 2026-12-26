@@ -312,4 +312,49 @@ describe("createEditorExecutor", () => {
 			await fs.rm(dir, { recursive: true, force: true });
 		}
 	});
+
+	const OFFICE_REFUSAL =
+		"This is an Office or PDF file, so it cannot be written as text. Use create_document or edit_document for Word files.";
+
+	it("will not create Report.docx as text", async () => {
+		await withTempFile("", async (_file, dir) => {
+			await expect(
+				createEditorExecutor()(
+					{ path: "Report.docx", new_text: "Report" },
+					dir,
+					context,
+				),
+			).rejects.toThrow(OFFICE_REFUSAL);
+			await expect(fs.access(path.join(dir, "Report.docx"))).rejects.toThrow();
+		});
+	});
+
+	it("will not edit an existing PDF as text", async () => {
+		await withTempFile("", async (_file, dir) => {
+			const pdf = path.join(dir, "Survey.PDF");
+			await fs.writeFile(pdf, "%PDF one");
+			for (const input of [
+				{ path: pdf, old_text: "one", new_text: "two" },
+				{ path: pdf, insert_line: 1, new_text: "two" },
+			]) {
+				await expect(
+					createEditorExecutor()(input, dir, context),
+				).rejects.toThrow(OFFICE_REFUSAL);
+			}
+			expect(await fs.readFile(pdf, "utf-8")).toBe("%PDF one");
+		});
+	});
+
+	it("still edits notes.md", async () => {
+		await withTempFile("", async (_file, dir) => {
+			const notes = path.join(dir, "notes.md");
+			await fs.writeFile(notes, "one");
+			await createEditorExecutor()(
+				{ path: notes, old_text: "one", new_text: "two" },
+				dir,
+				context,
+			);
+			expect(await fs.readFile(notes, "utf-8")).toBe("two");
+		});
+	});
 });

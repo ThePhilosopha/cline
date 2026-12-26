@@ -691,6 +691,16 @@ export {
 	parseMcpInstallArgs,
 	uninstallMcpServer,
 } from "./services/mcp-install";
+export {
+	extractDocumentText,
+	runMacConverter,
+} from "./services/document-text";
+export {
+	OFFICE_FILE,
+	type OfficeZip,
+	openOfficeZip,
+	rewriteOfficeZip,
+} from "./services/office-zip";
 export type {
 	PluginCommandCatalog,
 	PluginCommandResult,

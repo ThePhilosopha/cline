@@ -1,7 +1,7 @@
 "use client";
 
 import { Switch } from "@cline/ui";
-import { ChevronLeft, FileText, X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 import {
 	AlertDialog,
@@ -15,15 +15,17 @@ import {
 	AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import type { NeedsYouItem } from "@/hooks/use-needs-you";
 import {
-	plainError,
 	type ProjectFile,
 	type ProjectPatch,
 	type ProjectSummary,
+	plainError,
 } from "@/hooks/use-projects";
-import type { NeedsYouItem } from "@/hooks/use-needs-you";
 import { formatRelativeTime } from "@/hooks/use-session-history";
 import { desktopClient } from "@/lib/desktop-client";
+import { opensInNimble } from "../../../sidecar/documents/shared";
+import { FilePicture } from "../documents/file-picture";
 import { ContinueList } from "./continue-list";
 import { ProjectDialog } from "./project-dialog";
 import { type HomeThread, timeAgo } from "./project-folders";
@@ -111,10 +113,12 @@ export function ProjectHeading({
 }
 
 function FileList({
+	projectId,
 	label,
 	files,
 	onOpen,
 }: {
+	projectId: string;
 	label: string;
 	files: ProjectFile[];
 	onOpen: (file: ProjectFile) => void;
@@ -129,15 +133,20 @@ function FileList({
 						title={file.path}
 						type="button"
 					>
-						<span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
-							<FileText
-								aria-hidden="true"
-								className="size-4 shrink-0 text-muted-foreground"
+						<span className="flex min-w-0 items-center gap-3">
+							<FilePicture
+								modifiedAt={file.modifiedAt}
+								path={file.path}
+								projectId={projectId}
 							/>
-							<span className="truncate">{file.name}</span>
-						</span>
-						<span className="block truncate pl-6 text-[12.5px] text-muted-foreground">
-							Changed {timeAgo(formatRelativeTime(file.modifiedAt))}
+							<span className="min-w-0">
+								<span className="block truncate text-sm font-semibold text-foreground">
+									{file.name}
+								</span>
+								<span className="block truncate text-[12.5px] text-muted-foreground">
+									Changed {timeAgo(formatRelativeTime(file.modifiedAt))}
+								</span>
+							</span>
 						</span>
 					</button>
 				</li>
@@ -285,6 +294,7 @@ export function ProjectPanels({
 	onOpenThread,
 	onUpdate,
 	onRemove,
+	onOpenDocument,
 }: {
 	project: ProjectSummary;
 	/** This project's conversations only. */
@@ -296,6 +306,8 @@ export function ProjectPanels({
 	onOpenThread: (threadId: string) => void;
 	onUpdate: (patch: ProjectPatch) => Promise<unknown>;
 	onRemove: () => Promise<unknown>;
+	/** Shows a document beside the project. */
+	onOpenDocument?: (path: string) => void;
 }) {
 	const { listing, error, setError } = useProjectFiles(
 		project.id,
@@ -318,7 +330,11 @@ export function ProjectPanels({
 	);
 	const update = (patch: ProjectPatch) =>
 		attempt(() => onUpdate(patch), "Nimble could not save that.");
-	const open = (file: ProjectFile) =>
+	const open = (file: ProjectFile) => {
+		if (onOpenDocument && opensInNimble(file.path)) {
+			onOpenDocument(file.path);
+			return;
+		}
 		void attempt(
 			() =>
 				desktopClient.invoke("open_project_file", {
@@ -327,6 +343,7 @@ export function ProjectPanels({
 				}),
 			"Nimble could not open that file.",
 		);
+	};
 	const made = listing?.files.filter((file) => file.madeByNimble) ?? [];
 	const yours = listing?.files.filter((file) => !file.madeByNimble) ?? [];
 	const hidden = threads.length > limit;
@@ -343,7 +360,12 @@ export function ProjectPanels({
 					<section>
 						<h2 className="n-section-title">Documents</h2>
 						{made.length > 0 ? (
-							<FileList files={made} label="Documents" onOpen={open} />
+							<FileList
+								projectId={project.id}
+								files={made}
+								label="Documents"
+								onOpen={open}
+							/>
 						) : (
 							<p className="n-card px-4 py-5 text-sm text-muted-foreground">
 								Documents Nimble makes for this project appear here.
@@ -353,7 +375,12 @@ export function ProjectPanels({
 					<section>
 						<h2 className="n-section-title">Your files</h2>
 						{yours.length > 0 ? (
-							<FileList files={yours} label="Your files" onOpen={open} />
+							<FileList
+								projectId={project.id}
+								files={yours}
+								label="Your files"
+								onOpen={open}
+							/>
 						) : (
 							<p className="text-sm text-muted-foreground">
 								Drop files anywhere in this window to add them.

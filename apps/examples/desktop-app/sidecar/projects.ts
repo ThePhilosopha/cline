@@ -27,7 +27,7 @@ const MAX_NAME = 60;
 const MAX_GOAL = 180;
 const MAX_REMEMBERED_TEXT = 140;
 const MAX_REMEMBERED_LINES = 30;
-const MAX_FILE_BYTES = 24 * 1024 * 1024;
+export const MAX_FILE_BYTES = 24 * 1024 * 1024;
 const MAX_LIST_DEPTH = 4;
 const MAX_LIST_ENTRIES = 2_000;
 const MAX_LISTED_FILES = 50;
@@ -112,6 +112,10 @@ function requireProject(projects: Project[], id: string): Project {
 	const project = projects.find((entry) => entry.id === id);
 	if (!project) throw new Error("That project is no longer in Nimble.");
 	return project;
+}
+
+export function getProject(id: string): Project {
+	return requireProject(readProjects(), id);
 }
 
 function cleanName(name: string): string {
@@ -352,6 +356,25 @@ export function addProjectFile(
 	}
 }
 
+/** Never replaces a file: "Name.pdf", then "Name 2.pdf". Returns the name used. */
+export function writeNewFile(
+	directory: string,
+	name: string,
+	data: Uint8Array,
+): string {
+	const clean = cleanName(name) || "File";
+	const { name: stem, ext } = parse(clean);
+	for (let copy = 1; ; copy++) {
+		const fileName = copy === 1 ? clean : `${stem} ${copy}${ext}`;
+		try {
+			writeFileSync(join(directory, fileName), data, { flag: "wx" });
+			return fileName;
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+		}
+	}
+}
+
 export function resolveOpenTarget(
 	id: string,
 	path: string,
@@ -376,6 +399,7 @@ export function resolveOpenTarget(
 
 const GENERAL_INSTRUCTIONS = `The person you are helping is not a developer. Use plain, professional language and never show code, commands or file paths unless asked.
 Decide small things yourself. Use ask_question only for a decision that is genuinely theirs. State the facts in the question and name the file and page or row each came from.
+Use the document tools for Word files. Change only the paragraphs asked about. For Polish, call offer_designs and do not rewrite the words; if wording changes were asked for too, say they come after a design is chosen. For a PDF, first rebuild it word for word with create_document, then call offer_designs with rebuilt_from.
 Give new files clear, human names. Keep originals: save a new version beside them unless told to change them.
 When you finish, say in one or two sentences what is ready and anything they should check.`;
 

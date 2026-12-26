@@ -76,6 +76,17 @@ describe("mayRunWithoutAsking", () => {
 		expect(await may("editor", edit(join(cwd, path)))).toBe(false);
 	});
 
+	it("treats a document change like any other file change", async () => {
+		for (const tool of ["edit_document", "create_document"]) {
+			expect(await may(tool, { path: "Listing.docx" })).toBe(true);
+			expect(await may(tool, { path: "../other/Listing.docx" })).toBe(false);
+			expect(await may(tool, {})).toBe(false);
+			expect(
+				await may(tool, { path: "Listing.docx" }, { project: undefined }),
+			).toBe(false);
+		}
+	});
+
 	it("asks when a link leads outside or to a hidden place", async () => {
 		mkdirSync(join(cwd, ".cline"));
 		symlinkSync(join(root, "other"), join(cwd, "folder-link"));
@@ -188,6 +199,14 @@ describe("permission requests", () => {
 		const { ctx, request } = await setUp();
 		await expect(
 			request("editor", { path: "Listing.docx", new_text: "y" }),
+		).resolves.toEqual({ approved: true });
+		expect(ctx.pendingApprovals.size).toBe(0);
+	});
+
+	it("a document change with an undo copy does not ask", async () => {
+		const { ctx, request } = await setUp();
+		await expect(
+			request("edit_document", { path: "Listing.docx", changes: [] }),
 		).resolves.toEqual({ approved: true });
 		expect(ctx.pendingApprovals.size).toBe(0);
 	});

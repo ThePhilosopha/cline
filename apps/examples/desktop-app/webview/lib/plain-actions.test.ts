@@ -3,7 +3,12 @@ import {
 	type ToolSummaryPayload,
 } from "@cline/ui/components/agent-chat/tool-summary";
 import { describe, expect, it } from "vitest";
-import { plainAction, plainActionName, plainPermission } from "./plain-actions";
+import {
+	plainAction,
+	plainActionName,
+	plainPermission,
+	toolSummary,
+} from "./plain-actions";
 
 const BANNED =
 	/\b(provider|session|workspace|agent|mcp|hub|token|json|repo|branch|checkpoint)s?\b|_/i;
@@ -213,4 +218,72 @@ it("names every built-in action in plain words", () => {
 	expect(plainActionName("run_commands")).toBe("Run tasks on this computer");
 	// Added tools keep their own name, made readable.
 	expect(plainActionName("search_listings")).toBe("Search listings");
+});
+
+describe("Word files", () => {
+	const act = (
+		toolName: string,
+		input: unknown,
+		extra: Partial<ToolSummaryPayload> = {},
+	) =>
+		plainAction(
+			toolSummary({ toolName, input, result: "ok", ...extra }),
+			extra.inProgress ?? false,
+		);
+	const changes = [
+		{ do: "text", id: 3, text: "The new wording" },
+		{ do: "role", id: 4, role: "subheading" },
+		{ do: "insert", after: 5, role: "text", text: "A new line" },
+		{ do: "delete", id: 6 },
+	];
+
+	it("says what was done to which file", () => {
+		const path = "/a/Listing.docx";
+		expect(act("read_document", { path })).toBe("Read Listing.docx");
+		expect(act("edit_document", { path, changes })).toBe(
+			"Changed Listing.docx",
+		);
+		expect(
+			act("create_document", { path, blocks: [{ role: "text", text: "a" }] }),
+		).toBe("Made Listing.docx");
+		expect(act("offer_designs", { path })).toBe("Suggested three designs");
+		expect(
+			act("edit_document", { path }, { isError: true, result: "no" }),
+		).toBe("Could not change Listing.docx");
+	});
+
+	it("shows the new wording behind the details button", () => {
+		const { title, detail } = plainPermission("edit_document", {
+			path: "/a/Listing.docx",
+			fingerprint: "abc123",
+			changes,
+		});
+		expect(title).toBe("Change Listing.docx?");
+		expect(detail).toBe(
+			[
+				"/a/Listing.docx",
+				"Paragraph 3: The new wording",
+				"Paragraph 4 becomes a smaller heading",
+				"New after paragraph 5: A new line",
+				"Paragraph 6 is removed",
+			].join("\n"),
+		);
+		expect(
+			plainPermission("create_document", {
+				path: "Offer.docx",
+				blocks: [{ role: "title", text: "Offer" }, { rows: [["a", "b"]] }],
+			}),
+		).toMatchObject({
+			title: "Make Offer.docx?",
+			detail: "Offer.docx\nOffer\na | b",
+		});
+	});
+
+	it("falls back to showing everything when a request is malformed", () => {
+		const { detail } = plainPermission("edit_document", {
+			path: "a.docx",
+			changes: "odd",
+		});
+		expect(detail).toContain("odd");
+	});
 });

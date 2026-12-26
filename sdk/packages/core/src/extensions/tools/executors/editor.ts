@@ -7,6 +7,7 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { AgentToolContext } from "@cline/shared";
+import { refuseOfficeFile } from "../../../services/office-zip";
 import type { EditFileInput } from "../schemas";
 import type { EditorExecutor } from "../types";
 import {
@@ -233,6 +234,7 @@ export function createEditorExecutor(
 		_context: AgentToolContext,
 	): Promise<string> => {
 		const filePath = resolveFilePath(cwd, input.path, restrictToCwd);
+		refuseOfficeFile(filePath);
 
 		if (input.insert_line != null) {
 			return insertInFile(

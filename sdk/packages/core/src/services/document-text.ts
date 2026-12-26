@@ -2,55 +2,13 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import { promisify } from "node:util";
-import { inflateRawSync } from "node:zlib";
+import { MAX_PART_BYTES, type OfficeZip, openOfficeZip } from "./office-zip";
 
-/** Caps one unpacked part, so a crafted archive cannot exhaust memory. */
-const MAX_PART_BYTES = 100 * 1024 * 1024;
 /** Roughly 50,000 tokens: a long contract or a few thousand spreadsheet rows. */
 const MAX_DOCUMENT_CHARS = 200_000;
 const CONVERTER_TIMEOUT_MS = 60_000;
 
-type Zip = { names: string[]; read(name: string): string };
 type Extractor = (path: string) => Promise<string>;
-
-/** Office files are ZIP archives of XML parts. ZIP64 is not supported. */
-function openZip(data: Buffer): Zip {
-	const end = data.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
-	if (end < 0) {
-		throw new Error(
-			"This document could not be opened. It may be damaged or password protected.",
-		);
-	}
-	const entries = new Map<string, () => Buffer>();
-	let offset = data.readUInt32LE(end + 16);
-	for (let left = data.readUInt16LE(end + 10); left > 0; left -= 1) {
-		const method = data.readUInt16LE(offset + 10);
-		const size = data.readUInt32LE(offset + 20);
-		const nameLength = data.readUInt16LE(offset + 28);
-		const local = data.readUInt32LE(offset + 42);
-		const name = data.toString("utf8", offset + 46, offset + 46 + nameLength);
-		entries.set(name, () => {
-			const start =
-				local +
-				30 +
-				data.readUInt16LE(local + 26) +
-				data.readUInt16LE(local + 28);
-			const packed = data.subarray(start, start + size);
-			return method === 0
-				? packed
-				: inflateRawSync(packed, { maxOutputLength: MAX_PART_BYTES });
-		});
-		offset +=
-			46 +
-			nameLength +
-			data.readUInt16LE(offset + 30) +
-			data.readUInt16LE(offset + 32);
-	}
-	return {
-		names: [...entries.keys()],
-		read: (name) => entries.get(name)?.().toString("utf8") ?? "",
-	};
-}
 
 const XML_ENTITIES: Record<string, string> = {
 	amp: "&",
@@ -93,7 +51,7 @@ function flowText(xml: string): string {
 
 /** Parts listed by the main part, in the order the reader sees them. */
 function orderedParts(
-	zip: Zip,
+	zip: OfficeZip,
 	folder: string,
 	main: string,
 	element: string,
@@ -119,7 +77,7 @@ function orderedParts(
 }
 
 const readWord: Extractor = async (path) => {
-	const zip = openZip(await readFile(path));
+	const zip = openOfficeZip(await readFile(path));
 	const extras = zip.names
 		.filter((name) =>
 			/^word\/(?:header|footer|footnotes|endnotes|comments)\d*\.xml$/.test(
@@ -136,7 +94,7 @@ const readWord: Extractor = async (path) => {
 };
 
 const readSlides: Extractor = async (path) => {
-	const zip = openZip(await readFile(path));
+	const zip = openOfficeZip(await readFile(path));
 	return orderedParts(zip, "ppt", "presentation.xml", "sldId")
 		.map(
 			(slide, index) =>
@@ -174,7 +132,7 @@ function dateFromSerial(serial: number, epoch1904: boolean): string {
 }
 
 const readSpreadsheet: Extractor = async (path) => {
-	const zip = openZip(await readFile(path));
+	const zip = openOfficeZip(await readFile(path));
 	const textRuns = (xml: string) =>
 		[
 			...xml
@@ -256,7 +214,12 @@ const readSpreadsheet: Extractor = async (path) => {
 	return sheets.join("\n\n");
 };
 
-async function runMacConverter(file: string, args: string[]): Promise<string> {
+/** Runs a tool that ships with macOS; paths go in as arguments, never as script. */
+export async function runMacConverter(
+	file: string,
+	args: string[],
+	timeout = CONVERTER_TIMEOUT_MS,
+): Promise<string> {
 	if (process.platform !== "darwin") {
 		throw new Error(
 			"Reading this type of document is only supported on macOS.",
@@ -264,7 +227,7 @@ async function runMacConverter(file: string, args: string[]): Promise<string> {
 	}
 	const { stdout } = await promisify(execFile)(file, args, {
 		maxBuffer: MAX_PART_BYTES,
-		timeout: CONVERTER_TIMEOUT_MS,
+		timeout,
 	});
 	return stdout;
 }

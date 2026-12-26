@@ -19,6 +19,7 @@ import type {
 	SessionChangeFile,
 	SessionChangeSet,
 } from "@/lib/session-changes";
+import { opensInNimble } from "../../../../../sidecar/documents/shared";
 import { FileIcon } from "../file-icons";
 
 const LISTED_FILES = 3;
@@ -45,11 +46,14 @@ export function TurnReceipt({
 	changes,
 	undo,
 	onReview,
+	onOpenDocument,
 }: {
 	receipt: JobReceipt;
 	changes?: SessionChangeSet;
 	undo?: JobUndo;
 	onReview: (path?: string) => void;
+	/** Shows a Word file as a page. */
+	onOpenDocument?: (path: string) => void;
 }) {
 	const state = undo?.state;
 	const undone = state?.state === "undone";
@@ -145,7 +149,11 @@ export function TurnReceipt({
 				<button
 					className="flex h-8 w-full cursor-pointer items-center gap-1.5 border-t border-[var(--n-line)] px-3.5 text-left hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--n-accent)]"
 					key={file.path}
-					onClick={() => onReview(file.path)}
+					onClick={() =>
+						onOpenDocument && file.status !== "D" && opensInNimble(file.path)
+							? onOpenDocument(file.path)
+							: onReview(file.path)
+					}
 					title={file.path}
 					type="button"
 				>

@@ -760,6 +760,11 @@ describe("session forks", () => {
 					omitCheckpointMessageFromSession: true,
 				},
 				start: expect.objectContaining({
+					localRuntime: expect.objectContaining({
+						extraTools: expect.arrayContaining([
+							expect.objectContaining({ name: "edit_document" }),
+						]),
+					}),
 					sessionMetadata: expect.objectContaining({
 						fork: expect.objectContaining({
 							forkedFromSessionId: sourceSessionId,
@@ -1732,6 +1737,11 @@ describe("first-send connection updates", () => {
 					{ role: "user", content: "first prompt" },
 					{ role: "assistant", content: "first response" },
 				],
+				localRuntime: expect.objectContaining({
+					extraTools: expect.arrayContaining([
+						expect.objectContaining({ name: "edit_document" }),
+					]),
+				}),
 			}),
 		);
 		expect(updateSessionConnection).toHaveBeenCalledWith(sessionId, {

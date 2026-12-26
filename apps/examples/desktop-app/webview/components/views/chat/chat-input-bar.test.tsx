@@ -225,7 +225,9 @@ async function renderVoiceComposer({
 	sessionId,
 	strictMode = false,
 	cloudHandoffAvailable = false,
+	filesAreEnough = false,
 }: {
+	filesAreEnough?: boolean;
 	attachments?: Parameters<typeof ChatInputBar>[0]["attachments"];
 	model?: string;
 	hasRunningAgents?: boolean;
@@ -257,6 +259,7 @@ async function renderVoiceComposer({
 						executionTarget={executionTarget}
 						sessionId={sessionId}
 						attachments={attachments}
+						filesAreEnough={filesAreEnough}
 						gitBranch="main"
 						hasRunningAgents={hasRunningAgents}
 						mode="act"
@@ -417,6 +420,26 @@ describe("ChatInputBar draft navigation", () => {
 });
 
 describe("ChatInputBar", () => {
+	it("a file needs words, unless the kind of work says enough", async () => {
+		const onSend = vi.fn();
+		for (const filesAreEnough of [false, true]) {
+			await renderVoiceComposer({
+				attachments: [
+					{ id: "a", name: "Letter.docx", isImage: false },
+				] as never,
+				filesAreEnough,
+				onSend,
+			});
+			await act(async () =>
+				container
+					.querySelector<HTMLButtonElement>('[aria-label="Send message"]')
+					?.click(),
+			);
+			expect(onSend).toHaveBeenCalledTimes(filesAreEnough ? 1 : 0);
+		}
+		expect(onSend).toHaveBeenCalledWith("");
+	});
+
 	it("highlights /cloud only when handoff is available", async () => {
 		for (const enabled of [false, true, false]) {
 			await renderVoiceComposer({

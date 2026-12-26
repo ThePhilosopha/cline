@@ -297,4 +297,64 @@ describe("createApplyPatchExecutor", () => {
 
 		await expect(fs.readFile(filePath, "utf-8")).resolves.toBe(original);
 	});
+
+	const OFFICE_REFUSAL =
+		"This is an Office or PDF file, so it cannot be written as text. Use create_document or edit_document for Word files.";
+	const patch = (lines: string[]) =>
+		createApplyPatchExecutor()(
+			{ input: lines.join("\n") },
+			tempDir,
+			{} as never,
+		);
+
+	it("will not create Report.docx as text", async () => {
+		await expect(
+			patch(["*** Add File: Report.docx", "+Report"]),
+		).rejects.toThrow(OFFICE_REFUSAL);
+		await expect(
+			fs.access(path.join(tempDir, "Report.docx")),
+		).rejects.toThrow();
+	});
+
+	it("will not edit an existing PDF, and leaves the rest of the patch undone", async () => {
+		await fs.writeFile(path.join(tempDir, "Survey.pdf"), "one");
+		await expect(
+			patch([
+				"*** Add File: extra.md",
+				"+extra",
+				"*** Update File: Survey.pdf",
+				"@@",
+				"-one",
+				"+two",
+			]),
+		).rejects.toThrow(OFFICE_REFUSAL);
+		expect(await fs.readFile(path.join(tempDir, "Survey.pdf"), "utf-8")).toBe(
+			"one",
+		);
+		await expect(fs.access(path.join(tempDir, "extra.md"))).rejects.toThrow();
+	});
+
+	it("will not move text into a Word name", async () => {
+		await fs.writeFile(path.join(tempDir, "notes.md"), "one");
+		await expect(
+			patch([
+				"*** Update File: notes.md",
+				"*** Move to: Notes.docx",
+				"@@",
+				"-one",
+				"+two",
+			]),
+		).rejects.toThrow(OFFICE_REFUSAL);
+		expect(await fs.readFile(path.join(tempDir, "notes.md"), "utf-8")).toBe(
+			"one",
+		);
+	});
+
+	it("still edits notes.md", async () => {
+		await fs.writeFile(path.join(tempDir, "notes.md"), "one");
+		await patch(["*** Update File: notes.md", "@@", "-one", "+two"]);
+		expect(await fs.readFile(path.join(tempDir, "notes.md"), "utf-8")).toBe(
+			"two",
+		);
+	});
 });

@@ -12,6 +12,9 @@ import type { Project } from "./projects";
 
 /** Files that tell the assistant how to behave. */
 const INSTRUCTION_FILES = new Set(["agents.md", "claude.md", "skill.md"]);
+/** Tools that change the one file they name. */
+const PATH_TOOLS = new Set(["editor", "edit_document", "create_document"]);
+export const FILE_CHANGE_TOOLS = new Set([...PATH_TOOLS, "apply_patch"]);
 const PATCH_FRAME = /^\*\*\* (Begin Patch|End Patch|End of File)/;
 const PATCH_TARGET =
 	/^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/;
@@ -24,7 +27,7 @@ const PATCH_TARGET =
 function targetPaths(toolName: string, input: unknown): string[] | undefined {
 	if (!input || typeof input !== "object") return undefined;
 	const { path, input: patch } = input as { path?: unknown; input?: unknown };
-	if (toolName === "editor")
+	if (PATH_TOOLS.has(toolName))
 		return typeof path === "string" && path ? [path] : undefined;
 	if (toolName !== "apply_patch" || typeof patch !== "string") return undefined;
 	const paths: string[] = [];
@@ -39,7 +42,7 @@ function targetPaths(toolName: string, input: unknown): string[] | undefined {
 }
 
 /** Where a write would land once every link on the way is followed. */
-async function realTarget(path: string): Promise<string> {
+export async function realTarget(path: string): Promise<string> {
 	try {
 		return await realpath(path);
 	} catch (error) {

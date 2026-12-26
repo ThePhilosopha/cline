@@ -63,7 +63,7 @@ export const JOBS: ReadonlyArray<{
 	},
 	{
 		label: "Polish",
-		hint: "Make a file look its best",
+		hint: "Add a file and Nimble will offer three designs",
 		icon: Sparkles,
 		placeholder: "Add a file, then say how it should look",
 		examples: [
@@ -73,6 +73,8 @@ export const JOBS: ReadonlyArray<{
 		],
 	},
 ];
+
+export const POLISH = JOBS.findIndex(({ label }) => label === "Polish");
 
 const FILE_EXAMPLES = [
 	"Summarise it",

@@ -4,7 +4,9 @@ import {
 	type ToolKind,
 	type ToolSummary,
 	type ToolSummaryItem,
+	type ToolSummaryPayload,
 } from "@cline/ui/components/agent-chat/tool-summary";
+import { z } from "zod";
 
 /** [done, in progress, plain verb], each completed by the thing acted on. */
 type Verb = readonly [done: string, doing: string, verb: string];
@@ -34,6 +36,83 @@ const ADDED_TOOL: Verb = [
 	"Using an added tool",
 	"Use an added tool",
 ];
+
+const OFFER: Verb = [
+	"Suggested three designs",
+	"Choosing three designs",
+	"Suggest three designs",
+];
+const KINDS: Readonly<Record<string, string>> = {
+	title: "the title",
+	heading: "a heading",
+	subheading: "a smaller heading",
+	text: "plain text",
+	bullets: "a bullet point",
+	numbers: "a numbered point",
+	quote: "a quote",
+};
+const record = z.record(z.string(), z.unknown());
+
+/** What a request about a Word file says, in words; undefined if malformed. */
+function documentLines(toolName: string, input: unknown): string[] | undefined {
+	const list =
+		record.safeParse(input).data?.[
+			toolName === "edit_document" ? "changes" : "blocks"
+		];
+	const parts = z.array(record).safeParse(list).data;
+	return parts?.map((part) => {
+		if (toolName === "create_document") {
+			return Array.isArray(part.rows)
+				? part.rows
+						.map((row) => (Array.isArray(row) ? row.join(" | ") : String(row)))
+						.join("\n")
+				: String(part.text ?? "");
+		}
+		switch (part.do) {
+			case "text":
+				return `Paragraph ${part.id}: ${part.text}`;
+			case "role":
+				return `Paragraph ${part.id} becomes ${KINDS[String(part.role)] ?? part.role}`;
+			case "insert":
+				return part.after === 0
+					? `New at the start: ${part.text}`
+					: `New after paragraph ${part.after}: ${part.text}`;
+			case "delete":
+				return `Paragraph ${part.id} is removed`;
+			default:
+				return asText(part);
+		}
+	});
+}
+
+/** The shared summary, which knows files but not the Word tools. */
+export function toolSummary(payload: ToolSummaryPayload): ToolSummary {
+	const { toolName, input } = payload;
+	const path = record.safeParse(input).data?.path;
+	const text = documentLines(toolName, input)?.join("\n") ?? "";
+	switch (toolName) {
+		case "read_document":
+			return buildToolSummary({
+				...payload,
+				toolName: "read_files",
+				input: { files: [{ path }] },
+			});
+		case "edit_document":
+			return buildToolSummary({
+				...payload,
+				toolName: "editor",
+				input: { path, old_text: " ", new_text: text },
+			});
+		case "create_document":
+			return buildToolSummary({
+				...payload,
+				toolName: "editor",
+				input: { path, new_text: text },
+			});
+		default:
+			return buildToolSummary(payload);
+	}
+}
 
 type FileItem = Extract<ToolSummaryItem, { type: "file" }>;
 
@@ -85,6 +164,7 @@ function phrases(summary: ToolSummary, permission: boolean): Verb {
 		`${verb[1]} ${object}`,
 		`${verb[2]} ${object}`,
 	];
+	if (summary.toolName === "offer_designs") return OFFER;
 	switch (summary.kind) {
 		case "read":
 			return complete(["Read", "Reading", "Read"], fileObject(files));
@@ -134,11 +214,16 @@ export function plainPermission(
 	toolName: string,
 	input: unknown,
 ): { title: string; detail: string; isCommand: boolean } {
-	const summary = buildToolSummary({ toolName, input });
+	const summary = toolSummary({ toolName, input });
 	const title = `${phrases(summary, true)[2]}?`;
 	const isCommand = summary.kind === "command";
 	if (isCommand && summary.details.length > 0)
 		return { title, detail: summary.details.join("\n"), isCommand };
+	const words = documentLines(toolName, input);
+	if (words && /^(?:edit|create)_document$/.test(toolName)) {
+		const path = asText(record.parse(input).path);
+		return { title, detail: [path, ...words].join("\n"), isCommand };
+	}
 	return {
 		title,
 		isCommand,
@@ -156,6 +241,13 @@ const BUILT_IN: Readonly<Record<string, readonly [string, string]>> = {
 		"Finds up-to-date information online, where your assistant supports it.",
 	],
 	read_files: ["Read your files", "Opens files in the folder it works in."],
+	read_document: ["Read Word files", "Reads the words and headings in one."],
+	edit_document: [
+		"Change Word files",
+		"Changes only the paragraphs you ask about.",
+	],
+	create_document: ["Make Word files", "Makes a new, designed document."],
+	offer_designs: ["Suggest designs", "Shows three designs to choose from."],
 	search_codebase: [
 		"Search your files",
 		"Finds words and phrases across the files in a folder.",

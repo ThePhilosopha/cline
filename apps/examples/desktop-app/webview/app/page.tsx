@@ -20,7 +20,11 @@ import { ClineProviderStageNotice } from "@/components/cline-provider-stage-noti
 import { ContinueList } from "@/components/home/continue-list";
 import { NeedsYou } from "@/components/home/needs-you";
 import { ProjectDialog } from "@/components/home/project-dialog";
-import { forProject } from "@/components/home/project-folders";
+import {
+	forProject,
+	projectForFolder,
+	sameFolder,
+} from "@/components/home/project-folders";
 import { ProjectHeading, ProjectPanels } from "@/components/home/project-page";
 import { ProjectPicker } from "@/components/home/project-picker";
 import { ProjectsView } from "@/components/home/projects-view";
@@ -61,7 +65,7 @@ import {
 	CloudHandoffStatus,
 } from "@/components/views/chat/cloud-handoff";
 import { EnvironmentSelector } from "@/components/views/chat/environment-selector";
-import { JOBS, StartPanelTop } from "@/components/views/chat/job-tiles";
+import { JOBS, POLISH, StartPanelTop } from "@/components/views/chat/job-tiles";
 import { RemoteDirectoryPicker } from "@/components/views/chat/remote-directory-picker";
 import { WelcomeScreen } from "@/components/views/chat/welcome-chat";
 import { WelcomeSetupNotice } from "@/components/views/chat/welcome-setup-notice";
@@ -97,8 +101,9 @@ import { useHubStartup } from "@/hooks/use-hub-startup";
 import { useJobUndo } from "@/hooks/use-job-undo";
 import { type NeedsYouItem, useNeedsYou } from "@/hooks/use-needs-you";
 import {
-	type Projects,
 	type ProjectSummary,
+	type Projects,
+	plainError,
 	useProjectAttachments,
 	useProjects,
 } from "@/hooks/use-projects";
@@ -201,6 +206,7 @@ import {
 import { eventEnvironmentId, sessionKey } from "@/lib/session-identity";
 import { readImportedFromTool } from "@/lib/session-import";
 import { resolveSessionHeaderStatus } from "@/lib/session-status";
+import { fileToPolish, polishNote, preparePolish } from "@/lib/start-polish";
 import {
 	clampTerminalPanelHeight,
 	readTerminalPanelState,
@@ -288,6 +294,7 @@ const loadChangesPanel = () => import("@/components/views/chat/changes-panel");
 
 // Holds a workspace panel's grid cell at its final width while the chunk
 // loads; an empty cell would let the composer flow into it for a few frames.
+const loadDocumentPanel = () => import("@/components/documents/document-panel");
 const workspacePanelLoading = () => (
 	<aside
 		aria-hidden
@@ -301,6 +308,24 @@ const ProjectFilesPanel = dynamic(
 	{ loading: workspacePanelLoading, ssr: false },
 );
 
+const DocumentPanel = dynamic(
+	() => loadDocumentPanel().then((module) => module.DocumentPanel),
+	{ loading: workspacePanelLoading, ssr: false },
+);
+const FilePanel = dynamic(
+	() =>
+		import("@/components/documents/file-panel").then(
+			(module) => module.FilePanel,
+		),
+	{ loading: workspacePanelLoading, ssr: false },
+);
+const PolishOffer = dynamic(
+	() =>
+		import("@/components/documents/polish-offer").then(
+			(module) => module.PolishOffer,
+		),
+	{ ssr: false },
+);
 const ChangesPanel = dynamic(
 	() => loadChangesPanel().then((module) => module.ChangesPanel),
 	{ loading: workspacePanelLoading, ssr: false },
@@ -1825,10 +1850,25 @@ function ChatThreadPane({
 	} = usePromptDraft(promptDrafts, threadId);
 	const [job, setJob] = useState<number | null>(null);
 	const [replyToSend, setReplyToSend] = useState<string | null>(null);
-	// The Changes pane and the Files + Git panel share the right-hand column.
+	/** A Polish request, sent once this page has moved to its project's folder. */
+	const [polishToSend, setPolishToSend] = useState<{
+		folder: string;
+		prompt: string;
+	} | null>(null);
+	const preparingPolish = useRef(false);
+	// A document, the Changes pane and the Files + Git panel share the right-hand column.
 	const [workspacePanel, setWorkspacePanel] = useState<
-		"changes" | "files" | null
+		"changes" | "files" | "document" | null
 	>(null);
+	const [openDocument, setOpenDocument] = useState<{
+		projectId: string;
+		path: string;
+	} | null>(null);
+	const showDocument = useCallback((projectId: string, path: string) => {
+		setOpenDocument({ projectId, path });
+		setWorkspacePanel("document");
+	}, []);
+	const closeDocument = useCallback(() => setWorkspacePanel(null), []);
 	const [changesScope, setChangesScope] = useState<ChangesScope>("session");
 	const [changesPath, setChangesPath] = useState<string | null>(null);
 	const toggleFilesPanel = useCallback(
@@ -3228,6 +3268,16 @@ function ChatThreadPane({
 		(prompt: string) => void handleSend(prompt),
 		[handleSend],
 	);
+	const canSendPolish =
+		polishToSend !== null &&
+		sameFolder(polishToSend.folder, activeWorkspaceCwd) &&
+		chatTransportState === "connected" &&
+		workspaceTrust.status === "trusted";
+	useEffect(() => {
+		if (!canSendPolish || !polishToSend) return;
+		setPolishToSend(null);
+		void handleSend(polishToSend.prompt);
+	}, [canSendPolish, handleSend, polishToSend]);
 	const handleOpenHandoffProgressLink = useCallback(() => {
 		if (!handoffUi || !("dashboardUrl" in handoffUi) || !handoffUi.dashboardUrl)
 			return;
@@ -3526,6 +3576,61 @@ function ChatThreadPane({
 		setPromptInput(replace ? request : `${written}\n${request}`);
 		requestPromptInputFocus();
 	};
+	const askAbout = (passage: string) => {
+		const written = draftRef.current.text.trimEnd();
+		setPromptInput(written ? `${written}\n${passage}\n` : `${passage}\n`);
+		requestPromptInputFocus();
+	};
+	// A receipt names files from the top of the folder Nimble keeps copies of.
+	const conversationProject = isLocal
+		? home.projects.projects.find(
+				({ folder }) => folder === (project?.folder ?? resolvedWorkspaceRoot),
+			)
+		: undefined;
+	const openReceiptDocument = (path: string) => {
+		if (!conversationProject) return reviewLastTurn(path);
+		const root = sessionChanges?.root ?? conversationProject.folder;
+		const local = `${root}/${path}`.slice(
+			`${conversationProject.folder}/`.length,
+		);
+		showDocument(conversationProject.id, local);
+	};
+	const polishing = isHome && !project && job === POLISH;
+	const pickedProject = projectForFolder(
+		home.projects.projects,
+		resolvedWorkspaceRoot,
+	);
+	const startsPolish = polishing && Boolean(fileToPolish(pendingAttachments));
+	const startNote = polishing
+		? polishNote(pendingAttachments, pickedProject, resolvedWorkspaceRoot)
+		: undefined;
+	const startPolish = async (words: string) => {
+		if (preparingPolish.current) return;
+		preparingPolish.current = true;
+		try {
+			const ready = await preparePolish({
+				files: pendingAttachments,
+				project: pickedProject,
+				folder: resolvedWorkspaceRoot,
+				words: words.trim(),
+				create: home.projects.create,
+			});
+			setPendingAttachments([]);
+			// Kept in the box until it is sent, so nothing is lost on the way.
+			setPromptInput(ready.prompt);
+			setWorkspacePath(ready.folder);
+			setPolishToSend(ready);
+		} catch (cause) {
+			setPromptInput(words);
+			toast({
+				title: "Nimble could not add your file",
+				description: plainError(cause, "Try again."),
+				variant: "destructive",
+			});
+		} finally {
+			preparingPolish.current = false;
+		}
+	};
 	const chatComposer = (
 		<ChatInputBar
 			sessionId={sessionId}
@@ -3557,6 +3662,7 @@ function ChatThreadPane({
 				) : undefined
 			}
 			attachments={attachmentList}
+			filesAreEnough={startsPolish}
 			cloudHandoffAvailable={cloudAgentsEnabled}
 			environmentId={environmentId}
 			hasRunningAgents={agentActivity.running > 0}
@@ -3575,7 +3681,9 @@ function ChatThreadPane({
 			onEditPromptInQueue={updatePromptInQueue}
 			onRemovePromptInQueue={handleRemoveQueuedPrompt}
 			onProviderChange={handleProviderChange}
-			onSend={handleSendPrompt}
+			onSend={
+				startsPolish ? (words) => void startPolish(words) : handleSendPrompt
+			}
 			gitBranch={gitBranch}
 			cloudBranch={config.branch}
 			executionTarget={isCloudSession ? "cloud" : "local"}
@@ -3631,6 +3739,14 @@ function ChatThreadPane({
 					/>
 				) : null}
 				{chatComposer}
+				{startNote ? (
+					<p
+						aria-live="polite"
+						className="px-4 pb-3 text-[12.5px] text-muted-foreground"
+					>
+						{startNote}
+					</p>
+				) : null}
 			</div>
 		</div>
 	);
@@ -3681,6 +3797,7 @@ function ChatThreadPane({
 			mayHaveOlder={history.mayHaveMoreSessions}
 			onLoadOlder={home.onLoadOlder}
 			onOpenThread={home.onOpenThread}
+			onOpenDocument={(path) => showDocument(project.id, path)}
 			onRemove={() => home.projects.remove(project.id)}
 			onUpdate={(patch) => home.projects.update(project.id, patch)}
 			project={project}
@@ -3725,6 +3842,7 @@ function ChatThreadPane({
 	const canBrowseFiles = mayBrowseFiles;
 	const filesPanelVisible = canBrowseFiles && workspacePanel === "files";
 	const changesPanelVisible = canBrowseFiles && workspacePanel === "changes";
+	const documentVisible = isLocal && workspacePanel === "document";
 
 	return (
 		<WorkspaceProvider value={workspaceContextValue}>
@@ -3737,8 +3855,10 @@ function ChatThreadPane({
 			<AttachmentDropZone
 				className={
 					isWelcomeState
-						? "grid h-full min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden"
-						: filesPanelVisible || changesPanelVisible
+						? documentVisible
+							? "grid h-full min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)] overflow-hidden"
+							: "grid h-full min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden"
+						: filesPanelVisible || changesPanelVisible || documentVisible
 							? // The panel is placed explicitly in column 2 spanning both
 								// rows, so the transcript and composer auto-flow into column 1.
 								"grid h-full min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)_auto] overflow-hidden"
@@ -3845,6 +3965,19 @@ function ChatThreadPane({
 										: undefined
 								}
 								jobUndo={jobUndo}
+								afterLastTurn={
+									conversationProject && displayedSessionId ? (
+										<PolishOffer
+											onAgain={(name) => handleSendPrompt(`Polish "${name}".`)}
+											onOpenDocument={showDocument}
+											sessionId={displayedSessionId}
+											working={isSessionActive}
+										/>
+									) : undefined
+								}
+								onOpenDocument={
+									conversationProject ? openReceiptDocument : undefined
+								}
 								onReviewLastTurn={canBrowseFiles ? reviewLastTurn : undefined}
 								pendingToolApprovals={pendingToolApprovals}
 								pendingAskQuestions={pendingAskQuestions}
@@ -3912,6 +4045,26 @@ function ChatThreadPane({
 					}
 					bottomInset={terminalEnabled && terminal?.open ? terminal.height : 0}
 				/>
+				{documentVisible &&
+				openDocument &&
+				!/\.docx$/i.test(openDocument.path) ? (
+					<FilePanel
+						key={`${openDocument.projectId}:${openDocument.path}`}
+						onClose={closeDocument}
+						onOpen={(path) => showDocument(openDocument.projectId, path)}
+						path={openDocument.path}
+						projectId={openDocument.projectId}
+					/>
+				) : documentVisible && openDocument ? (
+					<DocumentPanel
+						key={`${openDocument.projectId}:${openDocument.path}`}
+						onAsk={askAbout}
+						onClose={closeDocument}
+						path={openDocument.path}
+						projectId={openDocument.projectId}
+						working={isSessionActive}
+					/>
+				) : null}
 				{changesPanelVisible ? (
 					<ChangesPanel
 						changes={sessionChanges}
