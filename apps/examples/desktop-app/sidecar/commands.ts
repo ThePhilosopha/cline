@@ -128,6 +128,7 @@ import {
 import {
 	allowWebForConversation,
 	broadcastEvent,
+	cancelSidecarJobRequests,
 	connectRemoteSessionRuntime,
 	disconnectRemoteSessionRuntime,
 	ensureSharedHubClient,
@@ -2651,7 +2652,8 @@ export async function handleCommand(
 			}
 		}
 		const asked = ctx.liveSessions.get(sessionId);
-		if (asked && args?.approved !== true) asked.declined = true;
+		// The last answer counts: a later Allow means the job went ahead.
+		if (asked) asked.declined = args?.approved !== true;
 		await pending.resolve({
 			approved: Boolean(args?.approved),
 			...(typeof args?.reason === "string" && args.reason.trim().length > 0
@@ -2986,6 +2988,8 @@ export async function handleCommand(
 			return true;
 		}
 		ctx.logger?.log("Deleting desktop chat session", { command, sessionId });
+		// As Stop does: a run waiting for an answer never ends, so delete would hang.
+		cancelSidecarJobRequests(ctx, sessionId, "Conversation deleted");
 		patchJobNote(sessionId, { openQuestion: undefined, undone: undefined });
 		const store = new SqliteSessionStore();
 		const row = store.get(sessionId);

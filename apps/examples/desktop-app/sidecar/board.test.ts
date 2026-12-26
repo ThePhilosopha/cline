@@ -216,6 +216,62 @@ describe("a job on the board", () => {
 		expect(cards()[0][1]).toBe(true);
 	});
 
+	it("is done when a refusal is followed by an Allow in the same run", async () => {
+		const { ctx } = conversation();
+		await handleChatSessionCommand(ctx, {
+			action: "send",
+			sessionId: "s1",
+			prompt: "Write the listing",
+		});
+		for (const [requestId, approved] of [
+			["r1", false],
+			["r2", true],
+		] as const) {
+			ctx.pendingApprovals.set(requestId, {
+				item: { requestId, sessionId: "s1", toolName: "run_commands" },
+				resolve: async () => {},
+			} as never);
+			await handleCommand(
+				ctx,
+				"respond_tool_approval",
+				{ sessionId: "s1", requestId, approved },
+				trusted,
+			);
+		}
+		handleCoreSessionEvent(ctx, {
+			type: "agent_event",
+			payload: {
+				sessionId: "s1",
+				event: { type: "done", reason: "completed" },
+			},
+		} as never);
+		expect(getProject(id).tasks[0]).toMatchObject({ done: true });
+		expect(getProject(id).tasks[0].declined).toBeUndefined();
+	});
+
+	it("can be deleted while it waits for an answer", async () => {
+		const { ctx } = conversation();
+		const reject = vi.fn();
+		ctx.pendingQuestions.set("q1", {
+			item: { requestId: "q1", sessionId: "s1", question: "Which file?" },
+			resolve: () => {},
+			reject,
+		} as never);
+		const remove = vi.fn(async () => {
+			// The engine cannot stop a run that is still waiting for its answer.
+			expect(reject).toHaveBeenCalled();
+			return true;
+		});
+		Object.assign(ctx.runtimeBindings.get("local")?.sessionManager ?? {}, {
+			delete: remove,
+		});
+
+		await handleCommand(ctx, "delete_chat_session", { sessionId: "s1" });
+
+		expect(remove).toHaveBeenCalled();
+		expect(ctx.pendingQuestions.size).toBe(0);
+	});
+
 	it("is reported as working while the job runs", async () => {
 		const { ctx, session } = conversation();
 		startTask(folder, "s1", "Write the listing");
