@@ -2,7 +2,7 @@
 
 import { type ReactNode, useId } from "react";
 import { Button } from "@/components/ui/button";
-import { plainPermission } from "@/lib/plain-actions";
+import { destroysFiles, plainPermission } from "@/lib/plain-actions";
 
 /** One thing Nimble asks to do, in plain words, with everything it would use. */
 export function PermissionCard({
@@ -24,6 +24,7 @@ export function PermissionCard({
 }) {
 	const titleId = useId();
 	const { title, detail, isCommand } = plainPermission(toolName, input);
+	const destroys = isCommand && destroysFiles(detail);
 	return (
 		<article aria-labelledby={titleId} className="n-card rounded-[13px] p-3.5">
 			<div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -37,10 +38,14 @@ export function PermissionCard({
 					<span className="text-xs text-muted-foreground">{meta}</span>
 				) : null}
 			</div>
-			<details
-				className="mt-1.5 text-xs text-muted-foreground"
-				open={isCommand}
-			>
+			{isCommand ? (
+				<p className="mt-1 text-xs text-muted-foreground">
+					{destroys
+						? "This can delete or move files."
+						: "This can change files on this computer."}
+				</p>
+			) : null}
+			<details className="mt-1.5 text-xs text-muted-foreground" open={destroys}>
 				<summary className="w-fit cursor-pointer rounded-sm py-1 focus-visible:outline-2 focus-visible:outline-[var(--n-accent)]">
 					Show details
 				</summary>

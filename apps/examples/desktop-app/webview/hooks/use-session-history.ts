@@ -19,6 +19,8 @@ import {
 	getSessionMetadataTitle,
 	getSessionSource,
 	PINNED_METADATA_KEY,
+	plainTitle,
+	sessionTitle,
 } from "@/lib/session-history";
 import { eventEnvironmentId, sessionKey } from "@/lib/session-identity";
 import { LOCAL_WORKSPACE_ENVIRONMENT_ID } from "@/lib/workspace-paths";
@@ -252,13 +254,12 @@ export function basenamePath(input?: string): string {
 }
 
 function toTitle(session: SessionHistoryItem): string {
-	const metadataTitle = getSessionMetadataTitle(session.metadata);
-	if (metadataTitle) {
-		return metadataTitle;
-	}
-	const line = normalizeTitle(session.prompt).trim().split("\n")[0]?.trim();
-	if (line) return line;
-	return `Session ${session.sessionId.slice(-6)}`;
+	return (
+		sessionTitle(
+			getSessionMetadataTitle(session.metadata),
+			normalizeTitle(session.prompt),
+		) || `Session ${session.sessionId.slice(-6)}`
+	);
 }
 
 function titleFromMessages(messages: SessionMessage[]): string | null {
@@ -269,7 +270,7 @@ function titleFromMessages(messages: SessionMessage[]): string | null {
 			}
 			const content =
 				typeof message.content === "string" ? message.content : "";
-			const line = normalizeTitle(content).trim().split("\n")[0]?.trim();
+			const line = plainTitle(normalizeTitle(content));
 			if (line) {
 				return line;
 			}

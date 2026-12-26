@@ -248,8 +248,8 @@ export function PolishOffer({
 						}}
 					>
 						<DialogTitle>{DESIGNS[shown.design].name}</DialogTitle>
-						<DialogDescription className="sr-only">
-							The first pages of {offer.name} in this design
+						<DialogDescription>
+							First pages of {offer.name} only
 						</DialogDescription>
 						<iframe
 							className="min-h-0 w-full flex-1 rounded-md border-0 bg-white"

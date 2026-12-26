@@ -12,6 +12,7 @@ import {
 	writeCloudRepositorySelection,
 } from "@/lib/cloud-repositories";
 import { WelcomeScreen } from "./welcome-chat";
+import { WelcomeSetupNotice } from "./welcome-setup-notice";
 
 const { invokeMock, subscribeMock, accountRef, openExternalUrlMock } =
 	vi.hoisted(() => ({
@@ -746,3 +747,38 @@ function agendaTask(
 		...overrides,
 	};
 }
+
+describe("the setup card", () => {
+	const notice = async (provider: string, reachable: boolean) => {
+		invokeMock.mockImplementation(async () => ({
+			runtime: provider,
+			reachable,
+		}));
+		await act(async () => {
+			root.render(
+				<WelcomeSetupNotice
+					onOpenModelSettings={vi.fn()}
+					onOpenSetup={vi.fn()}
+					provider={provider}
+				/>,
+			);
+		});
+		return container.textContent;
+	};
+
+	it("says nothing when the chosen assistant on this computer answers", async () => {
+		expect(await notice("ollama", true)).toBe("");
+	});
+
+	it("says the chosen assistant is not running when it does not answer", async () => {
+		const text = await notice("ollama", false);
+		expect(text).toContain("Ollama is not running");
+		expect(text).not.toContain("Connect an assistant");
+	});
+
+	it("still offers to connect one when the choice is an online service", async () => {
+		expect(await notice("anthropic", true)).toContain(
+			"Connect an assistant to get started",
+		);
+	});
+});

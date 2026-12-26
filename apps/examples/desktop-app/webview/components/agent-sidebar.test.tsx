@@ -1453,4 +1453,34 @@ describe("AgentSidebar session organization", () => {
 			container.querySelector('[aria-label="Settings"]')?.textContent,
 		).toContain("Settings");
 	});
+
+	it("leaves the logo and Settings to the top bar", async () => {
+		await act(async () => {
+			root.render(
+				<AccountProvider>
+					<SidebarProvider>
+						<AgentSidebar
+							activeSessionId={null}
+							hideTopBarRepeats
+							onHome={vi.fn()}
+							onSettingsSectionChange={vi.fn()}
+							sessionHistory={makeSessionHistory([], vi.fn())}
+							setView={vi.fn()}
+							settingsSection="General"
+							view="chat"
+						/>
+					</SidebarProvider>
+				</AccountProvider>,
+			);
+		});
+
+		expect(container.querySelector('[aria-label="Nimble home"]')).toBeNull();
+		expect(container.querySelector('[aria-label="Settings"]')).toBeNull();
+		expect(
+			container.querySelector('[aria-label="New conversation"]'),
+		).not.toBeNull();
+		expect(
+			container.querySelector('[aria-label="Search conversations"]'),
+		).not.toBeNull();
+	});
 });

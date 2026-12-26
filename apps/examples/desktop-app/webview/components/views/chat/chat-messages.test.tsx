@@ -2512,7 +2512,8 @@ describe("ChatMessages tool approvals", () => {
 
 		const card = container.querySelector("article");
 		expect(card?.textContent).toContain("Run a task on this computer?");
-		expect(card?.querySelector("details")?.open).toBe(true);
+		// Tucked away, one click from view.
+		expect(card?.querySelector("details")?.open).toBe(false);
 		expect(card?.querySelector("pre")?.textContent).toContain("pwd");
 
 		const [approve, reject] = card?.querySelectorAll("button") ?? [];

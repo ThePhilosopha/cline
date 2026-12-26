@@ -15,6 +15,8 @@ export type BoardCard = {
 	id: string;
 	title: string;
 	done: boolean;
+	/** Stopped because the person chose Not now. */
+	declined?: boolean;
 	/** The conversation doing it, once started. */
 	sessionId?: string;
 	/** Its job is working now. */

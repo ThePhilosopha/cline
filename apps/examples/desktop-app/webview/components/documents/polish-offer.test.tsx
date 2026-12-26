@@ -124,6 +124,10 @@ it("a larger view opens on a page, and can be chosen there", async () => {
 	expect(dialog.querySelector("iframe")?.getAttribute("srcdoc")).toContain(
 		"letter page",
 	);
+	const note = [...dialog.querySelectorAll("p")].find((p) =>
+		/^First pages of .+ only$/.test(p.textContent ?? ""),
+	);
+	expect(note?.className).not.toContain("sr-only");
 	await press(button("Use this design", dialog));
 	expect(onOpenDocument).toHaveBeenCalled();
 	expect(document.querySelector('[role="dialog"]')).toBeNull();

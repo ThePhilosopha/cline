@@ -76,6 +76,8 @@ export type LiveSession = {
 	promptsInQueue: PromptInQueue[];
 	busy: boolean;
 	startedAt: number;
+	/** A permission was turned down during this turn, so its card is not done. */
+	declined?: boolean;
 	/** When the current or last job began; its undo copy is never older. */
 	turnStartedAt?: number;
 	/** Files the turn that began at `startedAt` made without asking. */

@@ -49,7 +49,7 @@ const press = (label: string) =>
 const labels = () =>
 	[...container.querySelectorAll("button")].map((button) => button.textContent);
 
-it("shows a command openly, with only Allow and Not now", async () => {
+it("shows a deleting command openly, with only Allow and Not now", async () => {
 	await show("run_commands", { commands: ["rm -r old"] });
 	expect(container.textContent).toContain("Run a task on this computer?");
 	expect(container.querySelector("details")?.open).toBe(true);
@@ -75,4 +75,18 @@ it("never shows a raw name as the question", async () => {
 	await show("editor", { path: "Listing.docx", new_text: "x" });
 	expect(container.querySelector("h4")?.textContent).toBe("Make Listing.docx?");
 	expect(labels()).toEqual(["Allow", "Not now"]);
+});
+
+it("tucks an ordinary command away and warns plainly", async () => {
+	await show("run_commands", { commands: ["sips -s format png a.jpg"] });
+	expect(container.textContent).toContain(
+		"This can change files on this computer.",
+	);
+	expect(container.querySelector("details")?.open).toBe(false);
+});
+
+it("opens a command that looks able to delete files", async () => {
+	await show("run_commands", { commands: ["rm -r old"] });
+	expect(container.textContent).toContain("This can delete or move files.");
+	expect(container.querySelector("details")?.open).toBe(true);
 });

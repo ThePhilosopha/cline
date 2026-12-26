@@ -467,7 +467,8 @@ function handleAgentEvent(
 				}
 				if (isLocalContext(ctx)) {
 					try {
-						if (settleTask(sessionId, event.reason === "completed"))
+						const completed = event.reason === "completed";
+						if (settleTask(sessionId, completed, session?.declined))
 							sendEvent(ctx, "projects_changed", {});
 					} catch (error) {
 						ctx.logger?.error?.("Could not move a board card", { error });

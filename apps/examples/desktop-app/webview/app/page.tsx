@@ -210,6 +210,7 @@ import {
 	getSessionMetadataTitle,
 	type SessionHistoryItem,
 	type SessionMetadata,
+	sessionTitle,
 } from "@/lib/session-history";
 import { eventEnvironmentId, sessionKey } from "@/lib/session-identity";
 import { readImportedFromTool } from "@/lib/session-import";
@@ -483,13 +484,11 @@ function CloudProvisioningPane({ phase }: { phase: string }) {
 }
 
 function toThreadTitle(options: { title?: string; prompt?: string }): string {
-	const preferredTitle = options.title?.trim();
-	if (preferredTitle) {
-		return preferredTitle.slice(0, 70);
-	}
-	const line = normalizeTitle(options.prompt).split("\n")[0]?.trim();
-	if (line) return line.slice(0, 70);
-	return "New session";
+	const title = sessionTitle(
+		options.title?.trim() ?? "",
+		normalizeTitle(options.prompt),
+	);
+	return title.slice(0, 70) || "New session";
 }
 
 // A reload discards every terminal tab, so shells from the previous page
@@ -1482,6 +1481,7 @@ function App() {
 							<HistoryDrawer>
 								<AgentSidebar
 									activeSessionId={activeHistorySessionId}
+									hideTopBarRepeats
 									newTaskActive={newTaskActive}
 									onHome={handleHome}
 									onNavigateBack={handleNavigateBack}
@@ -4131,6 +4131,7 @@ function ChatThreadPane({
 							<WelcomeSetupNotice
 								onOpenModelSettings={onOpenModelSettings}
 								onOpenSetup={onOpenSetup}
+								provider={config.provider}
 							/>
 						) : undefined
 					}

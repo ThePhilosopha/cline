@@ -73,7 +73,8 @@ describe("AgentHeader title editor", () => {
 		const titleButton = container.querySelector<HTMLButtonElement>(
 			`button[title="${title}"]`,
 		);
-		expect(container.querySelector("header")?.className).toContain(
+		// The header has its own row when narrow, so it needs no inset.
+		expect(container.querySelector("header")?.className).not.toContain(
 			"max-md:pl-28",
 		);
 		expect(container.querySelector("header")?.className).toContain(

@@ -124,3 +124,15 @@ it("says to make a project first when there is none", async () => {
 	expect(container.textContent).toContain("Create a project");
 	expect(container.querySelector("input")).toBeNull();
 });
+
+it("says when a card was stopped by Not now", async () => {
+	await render({
+		projects: [
+			project([
+				{ id: "9", title: "Send offer", done: false, declined: true },
+			] as never),
+		],
+		waiting: new Set(),
+	});
+	expect(column("To do")).toContain("You chose Not now");
+});

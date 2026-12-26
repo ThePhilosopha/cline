@@ -1,3 +1,5 @@
+import { PLAN_PROMPT } from "./board";
+
 export type SessionHistoryStatus =
 	| "running"
 	| "completed"
@@ -128,6 +130,39 @@ export function getSessionMetadataTitle(metadata?: SessionMetadata): string {
 		return "";
 	}
 	return typeof metadata.title === "string" ? metadata.title.trim() : "";
+}
+
+const MAX_PLAIN_TITLE = 48;
+
+/** A request as a short title, made here so it costs no AI credit. */
+export function plainTitle(request: string): string {
+	if (request.trim() === PLAN_PROMPT) return "Plan the next steps";
+	const line = request.trim().split("\n")[0]?.trim() ?? "";
+	const asked = line.replace(/^\/\S+\s+/, "");
+	// Not before the eighth character, so "e.g." or "Hi." is not the title.
+	const end = asked.slice(8).search(/[.!?](\s|$)/);
+	const first = end < 0 ? asked : asked.slice(0, end + 8);
+	if (first.length <= MAX_PLAIN_TITLE) return first;
+	const cut = first.slice(0, MAX_PLAIN_TITLE + 1);
+	const space = cut.lastIndexOf(" ");
+	return `${cut.slice(0, space > 0 ? space : MAX_PLAIN_TITLE)}…`;
+}
+
+/**
+ * The stored title is normally just the request again; that one is tidied.
+ * One that somebody, or the assistant, chose is kept as it is.
+ */
+export function sessionTitle(stored: string, request: string): string {
+	const asked = request.trim();
+	if (!asked) return stored;
+	const cut = stored.replace(/(\.{3}|…)$/, "");
+	// Whole, or cut off by length. A short rename that merely starts the same
+	// way is somebody's own words.
+	const repeats =
+		!stored ||
+		cut === asked.split("\n")[0]?.trim() ||
+		((cut !== stored || cut.length >= 70) && asked.startsWith(cut));
+	return repeats ? plainTitle(asked) : stored;
 }
 
 export function getSessionMetadataPinned(metadata?: SessionMetadata): boolean {

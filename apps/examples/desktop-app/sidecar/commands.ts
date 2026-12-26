@@ -2650,6 +2650,8 @@ export async function handleCommand(
 				await other.resolve({ approved: true });
 			}
 		}
+		const asked = ctx.liveSessions.get(sessionId);
+		if (asked && args?.approved !== true) asked.declined = true;
 		await pending.resolve({
 			approved: Boolean(args?.approved),
 			...(typeof args?.reason === "string" && args.reason.trim().length > 0

@@ -147,7 +147,7 @@ function AgentHeaderImpl({
 
 	return (
 		<AgentConversationHeader
-			className="max-md:h-7 max-md:pl-28 md:group-data-[state=collapsed]/sidebar-wrapper:pl-7"
+			className="max-md:h-7 md:group-data-[state=collapsed]/sidebar-wrapper:pl-7"
 			actions={
 				showSessionActions ? (
 					<>

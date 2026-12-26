@@ -231,6 +231,14 @@ function asText(input: unknown): string {
 	}
 }
 
+// ponytail: a word match, not a command parser, so it can miss (`> file`, a
+// script). The card says every command can change files.
+export function destroysFiles(command: string): boolean {
+	return /\b(rm|rmdir|del|erase|shred|mv|remove-item)\b|\s-delete\b/i.test(
+		command,
+	);
+}
+
 /** What a request asks to do, and everything there is to check about it. */
 export function plainPermission(
 	toolName: string,

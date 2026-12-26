@@ -1868,6 +1868,7 @@ async function handleSendOnce(
 	const ownsBusyState = Boolean(
 		session && delivery !== "queue" && delivery !== "steer",
 	);
+	if (session && ownsBusyState) session.declined = false;
 	if (binding.kind === "local" && delivery !== "queue") {
 		cleared.openQuestion = settleEarlierQuestion(ctx, sessionId);
 	}

@@ -226,7 +226,9 @@ async function renderVoiceComposer({
 	strictMode = false,
 	cloudHandoffAvailable = false,
 	filesAreEnough = false,
+	provider = "cline",
 }: {
+	provider?: string;
 	filesAreEnough?: boolean;
 	attachments?: Parameters<typeof ChatInputBar>[0]["attachments"];
 	model?: string;
@@ -283,7 +285,7 @@ async function renderVoiceComposer({
 						onSwitchGitBranch={vi.fn(async () => true)}
 						promptDraft={{ version: promptVersion, value: prompt }}
 						promptsInQueue={[]}
-						provider="cline"
+						provider={provider}
 						reasoningEffort="low"
 						status={status}
 						summary={{ toolCalls: 0, tokensIn: 0, tokensOut: 0 }}
@@ -3920,5 +3922,46 @@ describe("ChatInputBar compact layout", () => {
 		} finally {
 			vi.unstubAllGlobals();
 		}
+	});
+});
+
+describe("the Assistant button", () => {
+	const assistant = () =>
+		[...container.querySelectorAll("button")].find((button) =>
+			button.textContent?.startsWith("Assistant: "),
+		);
+	const details = () =>
+		container.querySelector<HTMLElement>('[data-slot="assistant-details"]');
+
+	it("keeps model details out of sight until clicked", async () => {
+		await renderVoiceComposer();
+		expect(assistant()?.getAttribute("aria-expanded")).toBe("false");
+		expect(details()?.hidden).toBe(true);
+		expect(
+			details()?.querySelector('[aria-label="Thinking level"]'),
+		).not.toBeNull();
+		await act(async () => assistant()?.click());
+		expect(assistant()?.getAttribute("aria-expanded")).toBe("true");
+		expect(details()?.hidden).toBe(false);
+		expect(
+			details()?.querySelector('[aria-label="Model and provider"]'),
+		).not.toBeNull();
+	});
+
+	it("says when the assistant on this computer is not running", async () => {
+		vi.spyOn(desktopClient, "invoke").mockResolvedValue({
+			runtime: "ollama",
+			reachable: false,
+			running: [],
+			models: [],
+			hardware: { gpus: [] },
+		} as never);
+		await renderVoiceComposer({ provider: "ollama" });
+		await act(async () => {
+			await Promise.resolve();
+		});
+		expect(
+			[...container.querySelectorAll("button")].map((b) => b.textContent),
+		).toContain("Ollama is not running");
 	});
 });

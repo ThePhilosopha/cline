@@ -36,7 +36,9 @@ export function LocalModelIndicator({
 	model,
 	isBusy,
 	onOpenLocalModels,
+	onReachableChange,
 }: {
+	onReachableChange?: (reachable: boolean) => void;
 	runtime: LocalRuntime;
 	model: string;
 	isBusy: boolean;
@@ -75,6 +77,10 @@ export function LocalModelIndicator({
 			window.removeEventListener("focus", onFocus);
 		};
 	}, [refresh]);
+
+	useEffect(() => {
+		if (status?.runtime === runtime) onReachableChange?.(status.reachable);
+	}, [status, runtime, onReachableChange]);
 
 	if (!status || status.runtime !== runtime || !model) {
 		return null;

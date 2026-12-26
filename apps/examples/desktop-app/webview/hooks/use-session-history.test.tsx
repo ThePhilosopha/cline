@@ -3,6 +3,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PLAN_PROMPT } from "@/lib/board";
+import { plainTitle, sessionTitle } from "@/lib/session-history";
 import { sessionKey } from "../lib/session-identity";
 import {
 	sessionActivityTimestamp,
@@ -1272,5 +1274,42 @@ describe("useSessionHistory background hydration", () => {
 			.map(([, args]) => args?.sessionId);
 		expect(hydratedSessionIds).toContain("local-session");
 		expect(hydratedSessionIds).not.toContain("ses-cloud");
+	});
+});
+
+describe("tidy titles", () => {
+	it.each([
+		[PLAN_PROMPT, "Plan the next steps"],
+		["/polish Tidy the lease. Keep the clauses.", "Tidy the lease"],
+		["Write the listing\nUse the photos", "Write the listing"],
+		[
+			"Compare the three surveys for Harbour Lane and tell me which roof is worst",
+			"Compare the three surveys for Harbour Lane and…",
+		],
+		["Summarise Q3.pdf for the board", "Summarise Q3.pdf for the board"],
+		["/compact", "/compact"],
+		["", ""],
+	])("%s", (request, title) => {
+		expect(plainTitle(request)).toBe(title);
+	});
+
+	it("keeps a title that somebody chose", () => {
+		const chosen = "A".repeat(80);
+		expect(sessionTitle(chosen, "Write the listing. Now.")).toBe(chosen);
+	});
+
+	it("keeps a short rename that happens to begin like the request", () => {
+		expect(sessionTitle("Write the", "Write the listing. Now.")).toBe(
+			"Write the",
+		);
+	});
+
+	it("tidies a stored title that only repeats the request", () => {
+		const request = "Write the listing. Use the photos.";
+		expect(sessionTitle(request, request)).toBe("Write the listing");
+		expect(sessionTitle("Write the list...", request)).toBe(
+			"Write the listing",
+		);
+		expect(sessionTitle("", request)).toBe("Write the listing");
 	});
 });

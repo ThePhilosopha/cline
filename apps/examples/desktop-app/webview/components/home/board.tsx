@@ -68,6 +68,11 @@ function Card({
 					{project.name}
 				</span>
 			) : null}
+			{card.declined && column === "todo" ? (
+				<span className="block text-[12.5px] text-muted-foreground">
+					You chose Not now
+				</span>
+			) : null}
 			{still ? (
 				<span className="mt-2 flex flex-wrap items-center gap-1">
 					{column === "todo" ? (

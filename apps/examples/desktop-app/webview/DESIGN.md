@@ -176,6 +176,9 @@ headings. Numbers in tables and counts are tabular. Never centre body copy.
   placeholder "Or just ask…" on welcome, "Reply, or ask for a change…" in a
   thread. Attach + send on the right; send is the accent tile. Enter sends,
   Shift+Enter breaks line.
+- Under the request box one quiet button reads "Assistant: <name>", or
+  "<name> is not running". The model, thinking level and memory chip appear
+  only after pressing it.
 
 ### Start panel (`.n-start`)
 - One glass panel (radius 19px) joining the five jobs, their example requests
@@ -215,7 +218,8 @@ headings. Numbers in tables and counts are tabular. Never centre body copy.
   Never show raw tool JSON. Expand for details on click.
 - Approvals: raised glass card (`.n-card`) with an icon tile, a plain sentence
   of what will happen and where, and Allow / Not now. Nothing changes without
-  Allow.
+  Allow. A computer command stays under "Show details" with one warning line;
+  it opens by itself when it looks able to delete or move files.
 - Streaming indicator: shimmering title text; stop button replaces send.
 
 ### Pills and chips
@@ -231,6 +235,7 @@ headings. Numbers in tables and counts are tabular. Never centre body copy.
 - History opens the drawer (also Cmd/Ctrl+B): search, past conversations,
   Projects, Routines, Skills & tools. Closed on every launch.
 - In Settings the drawer stays open, because it holds the section list.
+- The drawer never repeats the top bar: no logo and no Settings button.
 
 ### Dialogs, menus, toasts
 - Menus and popovers use a solid tint of the theme (`--popover`), not glass:

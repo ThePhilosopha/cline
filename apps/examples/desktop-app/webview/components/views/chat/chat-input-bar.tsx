@@ -7,6 +7,7 @@ import {
 	CLINE_DEFAULT_MODEL_ID,
 	formatDisplayUserInput,
 	isLocalRuntime,
+	LOCAL_RUNTIMES,
 } from "@cline/shared/browser";
 import {
 	AgentComposer,
@@ -519,6 +520,13 @@ function ChatInputBarImpl({
 	const isBusy =
 		status === "starting" || status === "running" || status === "stopping";
 	const localRuntime = normalizeProviderId(provider);
+	const [assistantOpen, setAssistantOpen] = useState(false);
+	const [assistantLabel, setAssistantLabel] = useState("");
+	const [localReachable, setLocalReachable] = useState(true);
+	const showsLocal =
+		executionTarget !== "cloud" &&
+		environmentId === LOCAL_WORKSPACE_ENVIRONMENT_ID &&
+		isLocalRuntime(localRuntime);
 	const canAbort =
 		status === "running" || status === "stopping" || hasRunningAgents;
 	const hasDraft = promptInput.trim().length > 0 || attachments.length > 0;
@@ -1769,67 +1777,86 @@ function ChatInputBarImpl({
 							Act
 						</button>
 					</div>
-					<div className="min-w-0 group-data-[compact]/composer:shrink-0">
-						<ModelSelector
-							key={executionTarget}
-							autoCorrectModel={!cloudSettingsLocked}
-							includeCloudModels={executionTarget === "cloud"}
-							isBusy={isBusy}
-							model={model}
-							onModelReadyChange={setCloudModelReady}
-							onModelChange={onModelChange}
-							onModelSupportsImagesChange={handleModelSupportsImagesChange}
-							onModelSupportsReasoningChange={
-								handleModelSupportsReasoningChange
-							}
-							onOpenModelSettings={
-								executionTarget === "cloud" ? undefined : onOpenModelSettings
-							}
-							onProviderChange={onProviderChange}
-							provider={provider}
-						/>
-					</div>
-					<Select
-						disabled={cloudSettingsLocked || modelSupportsReasoning !== true}
-						onValueChange={handleEffortChange}
-						value={EFFORT_LEVELS[effortIndex]?.value ?? "low"}
+					<button
+						aria-expanded={assistantOpen}
+						className="inline-flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground hover:bg-surface-hover aria-expanded:bg-surface-hover"
+						onClick={() => setAssistantOpen((open) => !open)}
+						type="button"
 					>
-						<SelectTrigger
-							aria-label="Thinking level"
-							className="gap-1.5 border-0 px-2 text-sm shadow-none data-[size=sm]:h-7 [&>svg:last-child]:hidden group-data-[compact]/composer:size-7 group-data-[compact]/composer:shrink-0 group-data-[compact]/composer:justify-center group-data-[compact]/composer:p-0 bg-transparent! hover:bg-surface-hover!"
-							size="sm"
-							title={
-								cloudSettingsLocked
-									? "Thinking level is fixed when a cloud session starts"
-									: modelSupportsReasoning === false
-										? "The selected model does not report reasoning support"
-										: undefined
-							}
+						<span className="truncate">
+							{showsLocal && !localReachable
+								? `${LOCAL_RUNTIMES[localRuntime].name} is not running`
+								: `Assistant: ${assistantLabel || provider}`}
+						</span>
+					</button>
+					{/* Kept mounted: the picker reports what the model can do. */}
+					<div
+						className={assistantOpen ? "contents" : "hidden"}
+						data-slot="assistant-details"
+						hidden={!assistantOpen}
+					>
+						<div className="min-w-0 group-data-[compact]/composer:shrink-0">
+							<ModelSelector
+								key={executionTarget}
+								onProviderLabelChange={setAssistantLabel}
+								autoCorrectModel={!cloudSettingsLocked}
+								includeCloudModels={executionTarget === "cloud"}
+								isBusy={isBusy}
+								model={model}
+								onModelReadyChange={setCloudModelReady}
+								onModelChange={onModelChange}
+								onModelSupportsImagesChange={handleModelSupportsImagesChange}
+								onModelSupportsReasoningChange={
+									handleModelSupportsReasoningChange
+								}
+								onOpenModelSettings={
+									executionTarget === "cloud" ? undefined : onOpenModelSettings
+								}
+								onProviderChange={onProviderChange}
+								provider={provider}
+							/>
+						</div>
+						<Select
+							disabled={cloudSettingsLocked || modelSupportsReasoning !== true}
+							onValueChange={handleEffortChange}
+							value={EFFORT_LEVELS[effortIndex]?.value ?? "low"}
 						>
-							<Brain className="size-3" />
-							<span className="group-data-[compact]/composer:sr-only">
-								<SelectValue>{effortLabel}</SelectValue>
-							</span>
-						</SelectTrigger>
-						<SelectContent align="start">
-							{EFFORT_LEVELS.map((option) => (
-								<SelectItem key={option.value} value={option.value}>
-									{option.label}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-					{/* The chip controls this computer's runtime, which SSH sessions don't use. */}
-					{executionTarget !== "cloud" &&
-					environmentId === LOCAL_WORKSPACE_ENVIRONMENT_ID &&
-					isLocalRuntime(localRuntime) ? (
-						<LocalModelIndicator
-							isBusy={isBusy}
-							model={model}
-							onOpenLocalModels={onOpenLocalModels}
-							runtime={localRuntime}
-						/>
-					) : null}
+							<SelectTrigger
+								aria-label="Thinking level"
+								className="gap-1.5 border-0 px-2 text-sm shadow-none data-[size=sm]:h-7 [&>svg:last-child]:hidden group-data-[compact]/composer:size-7 group-data-[compact]/composer:shrink-0 group-data-[compact]/composer:justify-center group-data-[compact]/composer:p-0 bg-transparent! hover:bg-surface-hover!"
+								size="sm"
+								title={
+									cloudSettingsLocked
+										? "Thinking level is fixed when a cloud session starts"
+										: modelSupportsReasoning === false
+											? "The selected model does not report reasoning support"
+											: undefined
+								}
+							>
+								<Brain className="size-3" />
+								<span className="group-data-[compact]/composer:sr-only">
+									<SelectValue>{effortLabel}</SelectValue>
+								</span>
+							</SelectTrigger>
+							<SelectContent align="start">
+								{EFFORT_LEVELS.map((option) => (
+									<SelectItem key={option.value} value={option.value}>
+										{option.label}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+						{/* The chip controls this computer's runtime, which SSH sessions don't use. */}
+						{showsLocal ? (
+							<LocalModelIndicator
+								isBusy={isBusy}
+								model={model}
+								onOpenLocalModels={onOpenLocalModels}
+								onReachableChange={setLocalReachable}
+								runtime={localRuntime}
+							/>
+						) : null}
+					</div>
 				</AgentComposerSettingsGroup>
 
 				{/* Reserve room for the model and thinking controls so a long
@@ -1901,7 +1928,10 @@ const ModelSelector = memo(function ModelSelector({
 	onModelSupportsReasoningChange,
 	onModelSupportsImagesChange,
 	onOpenModelSettings,
+	onProviderLabelChange,
 }: {
+	/** Tells the composer what to call the assistant in use. */
+	onProviderLabelChange?: (label: string) => void;
 	allowedProviderIds?: string[];
 	autoCorrectModel?: boolean;
 	includeCloudModels?: boolean;
@@ -2406,6 +2436,12 @@ const ModelSelector = memo(function ModelSelector({
 		resolvedModel,
 		resolvedProvider,
 	]);
+
+	const providerLabel =
+		providerNames[resolvedProvider]?.trim() || resolvedProvider;
+	useEffect(() => {
+		onProviderLabelChange?.(providerLabel);
+	}, [onProviderLabelChange, providerLabel]);
 
 	useEffect(() => {
 		if (reasoningCapabilitySource === "loading") {

@@ -4,6 +4,7 @@ import {
 } from "@cline/ui/components/agent-chat/tool-summary";
 import { describe, expect, it } from "vitest";
 import {
+	destroysFiles,
 	plainAction,
 	plainActionName,
 	plainPermission,
@@ -295,5 +296,25 @@ describe("Word files", () => {
 			changes: "odd",
 		});
 		expect(detail).toContain("odd");
+	});
+});
+
+describe("destroysFiles", () => {
+	it.each([
+		"rm -rf old",
+		"find . -delete",
+		"mv a b",
+		"Remove-Item old -Recurse",
+		"cd x && del report.docx",
+	])("flags %s", (command) => {
+		expect(destroysFiles(command)).toBe(true);
+	});
+
+	it.each([
+		"cat model.txt",
+		"echo confirm",
+		"ls -la",
+	])("leaves %s alone", (command) => {
+		expect(destroysFiles(command)).toBe(false);
 	});
 });

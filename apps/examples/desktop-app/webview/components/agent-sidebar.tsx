@@ -92,9 +92,9 @@ import {
 	PROVIDER_SECTION_LABELS,
 	readProviderSectionInUse,
 	SETTINGS_SECTIONS,
-	visibleSettingsSections,
 	type SettingsSection,
 	VISIBLE_PROVIDER_SECTIONS,
+	visibleSettingsSections,
 } from "@/components/views/settings/sections";
 import { useAccount } from "@/contexts/account-context";
 import { useHasConnectedProvider } from "@/hooks/use-has-connected-provider";
@@ -103,6 +103,7 @@ import type {
 	UseSessionHistoryResult,
 } from "@/hooks/use-session-history";
 import { formatCostUsd, formatTokenCount } from "@/hooks/use-session-history";
+import { useSettingsVisibility } from "@/hooks/use-settings-visibility";
 import {
 	BETA_PRODUCT_NAME,
 	isBetaVersion,
@@ -129,7 +130,6 @@ import {
 	workspaceDisplayName,
 	writeSidebarSortModeToWindow,
 } from "@/lib/sidebar-session-organization";
-import { useSettingsVisibility } from "@/hooks/use-settings-visibility";
 import { cn } from "@/lib/utils";
 import { TASK_WORKTREE_DELETE_WARNING } from "@/lib/work-in-selection";
 import { isTaskWorktreePath } from "@/lib/workspace-paths";
@@ -357,7 +357,10 @@ export function AgentSidebar({
 	view,
 	activeSessionId,
 	sessionHistory,
+	hideTopBarRepeats = false,
 }: {
+	/** The top bar already has the logo, updates and Settings. */
+	hideTopBarRepeats?: boolean;
 	canNavigateBack?: boolean;
 	canNavigateForward?: boolean;
 	/** Highlights the New row while the fresh, not-yet-started task page is showing. */
@@ -924,79 +927,86 @@ export function AgentSidebar({
 					)}
 				>
 					<div className="flex min-w-0 items-center gap-0.5">
-						<HoverCard
-							closeDelay={100}
-							openDelay={0}
-							onOpenChange={(open) => {
-								if (open) {
-									void loadProcessContext();
-								}
-							}}
-						>
-							<HoverCardTrigger asChild>
-								<button
-									aria-label="Nimble home"
-									className={cn(
-										"flex size-8 shrink-0 items-center justify-center rounded-md text-sidebar-foreground hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-										isCollapsed && "size-9",
-									)}
-									onClick={openHome}
-									title="Home"
-									type="button"
+						{hideTopBarRepeats ? null : (
+							<>
+								<HoverCard
+									closeDelay={100}
+									openDelay={0}
+									onOpenChange={(open) => {
+										if (open) {
+											void loadProcessContext();
+										}
+									}}
 								>
-									<NimbleMark className="size-7 rounded-[9px]" />
-								</button>
-							</HoverCardTrigger>
-							<HoverCardContent
-								align="start"
-								className="w-64 p-3"
-								// Clicking the trigger counts as a pointer-down outside the
-								// card, which dismisses it — and the button's focus event
-								// then reopens it, so the card flashes on every click.
-								// Suppress the dismissal; the card still closes on pointer
-								// leave like any hover card.
-								onPointerDownOutside={(event) => event.preventDefault()}
-								side="bottom"
-							>
-								<p className="text-sm font-medium">
-									{productNameForVersion(appVersion)}
-								</p>
-								<p className="mt-0.5 text-xs text-muted-foreground">
-									{appVersion ? `Version ${appVersion}` : "Version unavailable"}
-								</p>
-								<div className="mt-3 border-border border-t pt-3">
-									<div className="flex items-center gap-2 text-xs">
-										<span
-											aria-hidden="true"
+									<HoverCardTrigger asChild>
+										<button
+											aria-label="Nimble home"
 											className={cn(
-												"h-2 w-2 shrink-0 rounded-full",
-												hubStatus?.connected
-													? "bg-emerald-500"
-													: "bg-muted-foreground",
+												"flex size-8 shrink-0 items-center justify-center rounded-md text-sidebar-foreground hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+												isCollapsed && "size-9",
 											)}
-										/>
-										<span className="font-medium">
-											Nimble Hub @{hubPort(hubStatus?.url ?? null) ?? "unknown"}
-										</span>
-									</div>
-									{hubStatus && !hubStatus.connected && (
-										<p className="mt-1 text-[11px] text-destructive">
-											{hubStatus.error ?? "Nimble Hub is not connected."}
+											onClick={openHome}
+											title="Home"
+											type="button"
+										>
+											<NimbleMark className="size-7 rounded-[9px]" />
+										</button>
+									</HoverCardTrigger>
+									<HoverCardContent
+										align="start"
+										className="w-64 p-3"
+										// Clicking the trigger counts as a pointer-down outside the
+										// card, which dismisses it — and the button's focus event
+										// then reopens it, so the card flashes on every click.
+										// Suppress the dismissal; the card still closes on pointer
+										// leave like any hover card.
+										onPointerDownOutside={(event) => event.preventDefault()}
+										side="bottom"
+									>
+										<p className="text-sm font-medium">
+											{productNameForVersion(appVersion)}
 										</p>
-									)}
-								</div>
-							</HoverCardContent>
-						</HoverCard>
-						{!isCollapsed && isBetaVersion(appVersion) ? (
-							<Badge
-								className="ml-0.5 px-1.5 py-0 text-[10px] uppercase tracking-wide"
-								title={`${BETA_PRODUCT_NAME} — beta builds install side by side with the stable app and update from the beta channel`}
-								variant="secondary"
-							>
-								Beta
-							</Badge>
-						) : null}
-						{!isCollapsed ? <AppUpdateIndicator /> : null}
+										<p className="mt-0.5 text-xs text-muted-foreground">
+											{appVersion
+												? `Version ${appVersion}`
+												: "Version unavailable"}
+										</p>
+										<div className="mt-3 border-border border-t pt-3">
+											<div className="flex items-center gap-2 text-xs">
+												<span
+													aria-hidden="true"
+													className={cn(
+														"h-2 w-2 shrink-0 rounded-full",
+														hubStatus?.connected
+															? "bg-emerald-500"
+															: "bg-muted-foreground",
+													)}
+												/>
+												<span className="font-medium">
+													Nimble Hub @
+													{hubPort(hubStatus?.url ?? null) ?? "unknown"}
+												</span>
+											</div>
+											{hubStatus && !hubStatus.connected && (
+												<p className="mt-1 text-[11px] text-destructive">
+													{hubStatus.error ?? "Nimble Hub is not connected."}
+												</p>
+											)}
+										</div>
+									</HoverCardContent>
+								</HoverCard>
+								{!isCollapsed && isBetaVersion(appVersion) ? (
+									<Badge
+										className="ml-0.5 px-1.5 py-0 text-[10px] uppercase tracking-wide"
+										title={`${BETA_PRODUCT_NAME} — beta builds install side by side with the stable app and update from the beta channel`}
+										variant="secondary"
+									>
+										Beta
+									</Badge>
+								) : null}
+								{!isCollapsed ? <AppUpdateIndicator /> : null}
+							</>
+						)}
 					</div>
 					{!isCollapsed ? (
 						<div className="flex items-center gap-1">
@@ -1318,7 +1328,7 @@ export function AgentSidebar({
 
 				<div
 					className={cn(
-						"shrink-0 border-t border-sidebar-border/70 py-3",
+						"shrink-0 border-t border-sidebar-border/70 py-3 empty:hidden",
 						isCollapsed ? "px-1.5" : "px-2",
 					)}
 				>
@@ -1350,23 +1360,25 @@ export function AgentSidebar({
 									) : null}
 								</span>
 							</button>
-							<Button
-								aria-label="Settings"
-								className={cn(
-									"size-9 shrink-0 justify-center px-0",
-									view === "settings" &&
-										settingsSection !== "Account" &&
-										"bg-surface-hover text-sidebar-foreground",
-								)}
-								onClick={openSettings}
-								title="Settings"
-								type="button"
-								variant="sidebarItem"
-							>
-								<Settings className="size-4" />
-							</Button>
+							{hideTopBarRepeats ? null : (
+								<Button
+									aria-label="Settings"
+									className={cn(
+										"size-9 shrink-0 justify-center px-0",
+										view === "settings" &&
+											settingsSection !== "Account" &&
+											"bg-surface-hover text-sidebar-foreground",
+									)}
+									onClick={openSettings}
+									title="Settings"
+									type="button"
+									variant="sidebarItem"
+								>
+									<Settings className="size-4" />
+								</Button>
+							)}
 						</div>
-					) : (
+					) : hideTopBarRepeats ? null : (
 						<Button
 							aria-label="Settings"
 							className={cn(

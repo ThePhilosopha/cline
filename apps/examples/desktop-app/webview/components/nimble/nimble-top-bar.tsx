@@ -41,7 +41,10 @@ export function NimbleTopBar({
 	};
 
 	return (
-		<div className="flex shrink-0 items-start" data-slot="nimble-top-bar">
+		<div
+			className="flex shrink-0 items-start max-md:flex-wrap"
+			data-slot="nimble-top-bar"
+		>
 			<div className="flex h-(--window-title-bar-height) items-center">
 				<Button
 					aria-label="Nimble, go to Today"
@@ -92,10 +95,11 @@ export function NimbleTopBar({
 					))}
 				</nav>
 			</div>
-			<div className="min-w-0 flex-1">
+			{/* Narrow: the conversation's title and buttons take a second row. */}
+			<div className="min-w-0 flex-1 max-md:order-last max-md:basis-full max-md:[&:not(:has(header))]:hidden">
 				<WindowTitleBar />
 			</div>
-			<div className="flex h-(--window-title-bar-height) items-center gap-1 pl-2 pr-4 [html[data-windows-custom-titlebar]_&]:pr-36">
+			<div className="flex h-(--window-title-bar-height) items-center gap-1 pl-2 pr-4 max-md:ml-auto [html[data-windows-custom-titlebar]_&]:pr-36">
 				<AppUpdateIndicator />
 				<Button
 					aria-expanded={drawerShown && view !== "settings"}

@@ -959,3 +959,29 @@ html[data-nimble-theme] .n-sessions-card {
 		display: none;
 	}
 }
+
+/* Charts and diagrams: the file name and its source mean nothing here. */
+html[data-nimble-theme] .cline-mermaid__filename,
+html[data-nimble-theme]
+	.cline-mermaid__actions
+	[aria-label="Copy diagram source"] {
+	display: none;
+}
+
+html[data-nimble-theme] .cline-mermaid__actions {
+	margin-left: auto;
+}
+
+/* Wide enough to read, with bars and lines in the theme's colour. */
+html[data-nimble-theme] .cline-mermaid {
+	width: 36rem;
+	max-width: 100%;
+}
+
+html[data-nimble-theme] .cline-mermaid [class^="bar-plot"] rect {
+	fill: var(--n-accent);
+}
+
+html[data-nimble-theme] .cline-mermaid [class^="line-plot"] path {
+	stroke: var(--n-accent);
+}

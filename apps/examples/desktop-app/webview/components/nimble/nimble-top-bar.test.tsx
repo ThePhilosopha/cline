@@ -80,3 +80,13 @@ it("marks the open screen and counts what needs you", async () => {
 	await act(async () => (current as HTMLButtonElement).click());
 	expect(onHome).toHaveBeenCalledOnce();
 });
+
+it("gives the conversation its own row in a narrow window", async () => {
+	await render(bar({}));
+	const slot = container.querySelector(
+		'[data-slot="window-title-bar"]',
+	)?.parentElement;
+	expect(slot?.className).toContain("max-md:order-last");
+	expect(slot?.className).toContain("max-md:basis-full");
+	expect(slot?.parentElement?.className).toContain("max-md:flex-wrap");
+});

@@ -176,6 +176,46 @@ describe("a job on the board", () => {
 		expect(cards()[0][1]).toBe(true);
 	});
 
+	it("stays to do, and says why, when a permission was declined", async () => {
+		const { ctx } = conversation();
+		const send = (prompt: string) =>
+			handleChatSessionCommand(ctx, {
+				action: "send",
+				sessionId: "s1",
+				prompt,
+			});
+		const finish = () =>
+			handleCoreSessionEvent(ctx, {
+				type: "agent_event",
+				payload: {
+					sessionId: "s1",
+					event: { type: "done", reason: "completed" },
+				},
+			} as never);
+		await send("Write the listing");
+		ctx.pendingApprovals.set("r1", {
+			item: { requestId: "r1", sessionId: "s1", toolName: "run_commands" },
+			resolve: async () => {},
+		} as never);
+		await handleCommand(
+			ctx,
+			"respond_tool_approval",
+			{ sessionId: "s1", requestId: "r1", approved: false },
+			trusted,
+		);
+		finish();
+		expect(getProject(id).tasks[0]).toMatchObject({
+			done: false,
+			declined: true,
+		});
+
+		// A later request on the same conversation starts clean.
+		await send("Try again");
+		expect(getProject(id).tasks[0].declined).toBeUndefined();
+		finish();
+		expect(cards()[0][1]).toBe(true);
+	});
+
 	it("is reported as working while the job runs", async () => {
 		const { ctx, session } = conversation();
 		startTask(folder, "s1", "Write the listing");

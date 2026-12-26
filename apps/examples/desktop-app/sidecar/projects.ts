@@ -59,6 +59,7 @@ const projectSchema = z.object({
 				title: z.string(),
 				done: z.boolean(),
 				sessionId: z.string().optional(),
+				declined: z.boolean().optional(),
 			}),
 		)
 		.default([]),
@@ -340,7 +341,8 @@ export function startTask(
 			tasks.find((task) => task.sessionId === sessionId) ??
 			same.find((task) => !task.sessionId) ??
 			same[0];
-		if (card) Object.assign(card, { sessionId, done: false });
+		if (card)
+			Object.assign(card, { sessionId, done: false, declined: undefined });
 		else tasks.push({ ...newTask(title), sessionId });
 		return tasks;
 	});
@@ -361,10 +363,15 @@ function changeSessionTask(
 	return true;
 }
 
-/** A finished job's card is done; a stopped or failed one is not. */
-export function settleTask(sessionId: string, completed: boolean): boolean {
+/** A finished job's card is done; a stopped, failed or declined one is not. */
+export function settleTask(
+	sessionId: string,
+	completed: boolean,
+	declined = false,
+): boolean {
 	return changeSessionTask(sessionId, (task) => {
-		task.done = completed;
+		task.done = completed && !declined;
+		task.declined = declined || undefined;
 	});
 }
 
