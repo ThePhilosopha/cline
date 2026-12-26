@@ -52,7 +52,6 @@ type AgentChunkEvent = {
 
 type ToolApprovalItem = {
 	requestId?: unknown;
-	toolName?: unknown;
 };
 
 type AskQuestionItem = {
@@ -331,7 +330,7 @@ export function watchDesktopNotifications(): () => void {
 			void notify({
 				eventType: "taskCompletion",
 				sessionId,
-				title: "Task completed",
+				title: "Finished",
 				body: "Nimble finished working and the result is ready.",
 			});
 			return;
@@ -339,8 +338,8 @@ export function watchDesktopNotifications(): () => void {
 		void notify({
 			eventType: "sessionError",
 			sessionId,
-			title: "Task failed",
-			body: detail || "Nimble encountered an error while running this task.",
+			title: "Something went wrong",
+			body: detail || "Nimble had to stop before it finished.",
 		});
 	};
 
@@ -421,12 +420,11 @@ export function watchDesktopNotifications(): () => void {
 				) {
 					continue;
 				}
-				const toolName = asNonEmptyString(item.toolName) || "A tool";
 				void notify({
 					eventType: "approvalNeeded",
 					sessionId,
-					title: "Approval needed",
-					body: `${toolName} is waiting for your approval.`,
+					title: "Nimble needs your permission",
+					body: "Open Nimble to allow it or say not now.",
 				});
 			}
 		}),
@@ -452,9 +450,7 @@ export function watchDesktopNotifications(): () => void {
 				eventType: "questionAsked",
 				sessionId,
 				title: "Nimble has a question",
-				body:
-					asNonEmptyString(item.question) ||
-					"Open this task to answer Nimble's question.",
+				body: asNonEmptyString(item.question) || "Open Nimble to answer it.",
 			});
 		}),
 	];

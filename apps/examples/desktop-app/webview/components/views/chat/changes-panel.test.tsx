@@ -109,10 +109,10 @@ const tabs = () =>
 describe("ChangesPanel", () => {
 	it("lists the session's files and diffs the first one from its blobs", async () => {
 		await render({ scope: "session" });
-		expect(tabs()).toEqual(["Last turn", "Session*"]);
+		expect(tabs()).toEqual(["Last job", "Whole conversation*"]);
 		expect(container.textContent).toContain("+77 -0");
 		expect(container.textContent).toContain(
-			"2 files since the session started",
+			"2 files since this conversation started",
 		);
 		expect(invokeMock).toHaveBeenCalledWith("read_session_change", {
 			environmentId: "local",
@@ -125,8 +125,8 @@ describe("ChangesPanel", () => {
 
 	it("scopes to the last turn", async () => {
 		await render({ scope: "last-turn", selectedPath: "docs/hub.md" });
-		expect(tabs()).toEqual(["Last turn*", "Session"]);
-		expect(container.textContent).toContain("1 file in the last turn");
+		expect(tabs()).toEqual(["Last job*", "Whole conversation"]);
+		expect(container.textContent).toContain("1 file in the last job");
 		expect(container.querySelector('[title="docs/hub.md"]')).not.toBeNull();
 		expect(container.querySelector('[title="src/retry.ts"]')).toBeNull();
 	});
@@ -185,11 +185,11 @@ describe("ChangesPanel", () => {
 		});
 		expect(container.textContent).toContain("not a git repository");
 		expect(container.textContent).toContain(
-			"reconstructed from this session's tool calls",
+			"Showing the changes noted in this conversation",
 		);
 		expect(container.querySelector('[title="notes.txt"]')).not.toBeNull();
 		// Tool events only describe the whole session.
-		expect(tabs()).toEqual(["Last turn", "Session*"]);
+		expect(tabs()).toEqual(["Last job", "Whole conversation*"]);
 		expect(invokeMock).not.toHaveBeenCalledWith(
 			"read_session_change",
 			expect.anything(),

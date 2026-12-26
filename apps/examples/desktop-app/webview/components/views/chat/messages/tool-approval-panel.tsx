@@ -1,7 +1,7 @@
 "use client";
 
-import { AgentApprovalCard } from "@cline/ui";
-import { Clock3, ShieldAlert } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
+import { PermissionCard } from "./permission-card";
 
 export type ToolApprovalRequestItem = {
 	requestId: string;
@@ -18,23 +18,9 @@ export type ToolApprovalRequestItem = {
 export function formatApprovalTimestamp(raw: string): string {
 	const parsed = new Date(raw);
 	if (Number.isNaN(parsed.getTime())) {
-		return "Pending now";
+		return "Waiting now";
 	}
 	return parsed.toLocaleString();
-}
-
-function formatApprovalInput(input: unknown): string {
-	if (input == null) {
-		return "{}";
-	}
-	if (typeof input === "string") {
-		return input;
-	}
-	try {
-		return JSON.stringify(input, null, 2);
-	} catch {
-		return String(input);
-	}
 }
 
 export function ToolApprovalPanel({
@@ -47,7 +33,7 @@ export function ToolApprovalPanel({
 	items: ToolApprovalRequestItem[];
 	pendingActions: Record<string, "approving" | "rejecting">;
 	requestErrors: Record<string, string>;
-	onApprove: (requestId: string) => void;
+	onApprove: (requestId: string, forConversation: boolean) => void;
 	onReject: (requestId: string) => void;
 }) {
 	return (
@@ -57,45 +43,23 @@ export function ToolApprovalPanel({
 				Nimble needs your permission
 			</div>
 			<p className="mt-1 text-xs text-muted-foreground">
-				Check what Nimble wants to do, then allow or decline it. Nothing
-				changes until you allow it.
+				Check what Nimble wants to do. It waits until you decide.
 			</p>
 			<div className="mt-3 flex flex-col gap-2">
-				{items.map((item) => {
-					const pendingAction = pendingActions[item.requestId];
-					const error = requestErrors[item.requestId];
-					return (
-						<AgentApprovalCard
-							description={
-								<>
-									Waiting for your decision
-									{item.iteration != null && item.iteration > 1
-										? " · tried again"
-										: ""}
-								</>
-							}
-							detail={formatApprovalInput(item.input)}
-							error={error}
-							key={item.requestId}
-							meta={
-								<>
-									<Clock3 className="h-3 w-3" />
-									{formatApprovalTimestamp(item.createdAt)}
-								</>
-							}
-							onApprove={() => onApprove(item.requestId)}
-							onReject={() => onReject(item.requestId)}
-							responding={
-								pendingAction === "approving"
-									? "approve"
-									: pendingAction === "rejecting"
-										? "reject"
-										: undefined
-							}
-							title={item.toolName}
-						/>
-					);
-				})}
+				{items.map((item) => (
+					<PermissionCard
+						error={requestErrors[item.requestId]}
+						input={item.input}
+						key={item.requestId}
+						meta={formatApprovalTimestamp(item.createdAt)}
+						onAllow={(forConversation) =>
+							onApprove(item.requestId, forConversation)
+						}
+						onDecline={() => onReject(item.requestId)}
+						pending={Boolean(pendingActions[item.requestId])}
+						toolName={item.toolName}
+					/>
+				))}
 			</div>
 		</section>
 	);

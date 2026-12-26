@@ -17,6 +17,10 @@ async function readFileAsDataUrl(file: File): Promise<string> {
 	});
 }
 
+export async function fileToBase64(file: File): Promise<string> {
+	return (await readFileAsDataUrl(file)).replace(/^[^,]*,/, "");
+}
+
 export async function serializeAttachments(
 	files: File[],
 ): Promise<SerializedAttachments> {
@@ -36,10 +40,20 @@ export async function serializeAttachments(
 		}
 
 		const content = await file.text();
-		userFiles.push({
-			name: file.name,
-			content,
-		});
+		// Decoding a Word, PDF or audio file as text destroys it. Send the
+		// original bytes unless the text encodes back to exactly the same file.
+		const isExactText =
+			!content.includes("\uFFFD") &&
+			new TextEncoder().encode(content).length === file.size;
+		userFiles.push(
+			isExactText
+				? { name: file.name, content }
+				: {
+						name: file.name,
+						content: await fileToBase64(file),
+						encoding: "base64",
+					},
+		);
 	}
 
 	return { userImages, userFiles };

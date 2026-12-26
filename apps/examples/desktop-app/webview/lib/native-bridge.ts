@@ -34,10 +34,14 @@ type NativeEnvelope = {
 	error?: string;
 };
 
-let callNativeBound: ((method: string, args?: Record<string, unknown>) => Promise<unknown>) | null =
-	null;
+let callNativeBound:
+	| ((method: string, args?: Record<string, unknown>) => Promise<unknown>)
+	| null = null;
 
-function callNative(method: string, args?: Record<string, unknown>): Promise<unknown> {
+function callNative(
+	method: string,
+	args?: Record<string, unknown>,
+): Promise<unknown> {
 	// Wails binds the Go service as `<go package>.<Type>.<Method>`. The shell
 	// is package main, so the package segment is "main".
 	callNativeBound ??= (m, a) =>
@@ -93,9 +97,13 @@ export async function isWindowFocused(): Promise<boolean> {
 }
 
 /** Notification permission as the shell reports it. */
-export async function notificationPermissionStatus(): Promise<NotificationPermission | "unsupported"> {
+export async function notificationPermissionStatus(): Promise<
+	NotificationPermission | "unsupported"
+> {
 	try {
-		return await invoke<NotificationPermission>("notification_permission_status");
+		return await invoke<NotificationPermission>(
+			"notification_permission_status",
+		);
 	} catch {
 		return "unsupported";
 	}
@@ -105,7 +113,9 @@ export async function requestNotificationPermissionNative(): Promise<
 	NotificationPermission | "unsupported"
 > {
 	try {
-		return await invoke<NotificationPermission>("request_notification_permission");
+		return await invoke<NotificationPermission>(
+			"request_notification_permission",
+		);
 	} catch {
 		return "unsupported";
 	}

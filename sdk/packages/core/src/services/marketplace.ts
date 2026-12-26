@@ -2,7 +2,11 @@ import { spawn } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { dirname, join } from "node:path";
-import { resolveClineDir, resolveMcpSettingsPath } from "@cline/shared/storage";
+import {
+	resolveClineDir,
+	resolveMcpSettingsPath,
+	resolvePrivateAgentsHome,
+} from "@cline/shared/storage";
 import { updateMcpSettingsFileSync } from "../extensions/mcp";
 import { parseMcpInstallArgs } from "./mcp-install";
 import { uninstallPlugin } from "./plugin-uninstall";
@@ -36,6 +40,7 @@ export type MarketplaceSpawnResult = {
 export type MarketplaceSpawnCommand = (
 	command: string,
 	args: string[],
+	options?: { cwd?: string },
 ) => Promise<MarketplaceSpawnResult>;
 
 export type UninstallMarketplaceEntryOptions = {
@@ -129,11 +134,13 @@ function formatCommand(command: string, args: string[]): string {
 const defaultMarketplaceSpawnCommand: MarketplaceSpawnCommand = async (
 	command,
 	args,
+	options,
 ) =>
 	new Promise<MarketplaceSpawnResult>((resolve, reject) => {
 		let settled = false;
 		let timedOut = false;
 		const child = spawn(command, args, {
+			cwd: options?.cwd,
 			env: process.env,
 			shell: platform() === "win32",
 			stdio: ["ignore", "pipe", "pipe"],
@@ -247,10 +254,25 @@ export function getMarketplaceSkillCandidates(
 	return [...candidates];
 }
 
+/**
+ * Where the skills CLI should work: the user's home (`-g`), or an app's own
+ * folder, which the CLI treats as a project and addresses by directory.
+ */
+export function resolveSkillsCliScope(): { args: string[]; cwd?: string } {
+	const cwd = resolvePrivateAgentsHome();
+	return cwd ? { args: [], cwd } : { args: ["-g"] };
+}
+
 export function getGlobalMarketplaceSkillPaths(skillName: string): string[] {
 	return [
 		join(resolveClineDir(), "skills", skillName, "SKILL.md"),
-		join(resolveHomeDir(), ".agents", "skills", skillName, "SKILL.md"),
+		join(
+			resolvePrivateAgentsHome() ?? resolveHomeDir(),
+			".agents",
+			"skills",
+			skillName,
+			"SKILL.md",
+		),
 	].filter((path, index, paths) => paths.indexOf(path) === index);
 }
 
@@ -299,19 +321,22 @@ export async function uninstallMarketplaceSkill(
 		};
 	}
 	const command = "npx";
+	const scope = resolveSkillsCliScope();
 	const commandArgs = [
 		"-y",
 		SKILLS_CLI_PACKAGE,
 		"remove",
 		installedName,
-		"-g",
+		...scope.args,
 		"-y",
 	];
 	const displayCommand = formatCommand(command, commandArgs);
 	const spawnCommand = options.spawnCommand ?? defaultMarketplaceSpawnCommand;
 	let result: MarketplaceSpawnResult;
 	try {
-		result = await spawnCommand(command, commandArgs);
+		result = await (scope.cwd
+			? spawnCommand(command, commandArgs, { cwd: scope.cwd })
+			: spawnCommand(command, commandArgs));
 	} catch (error) {
 		throw new Error(
 			`Failed to start ${entry.name ?? entry.id} uninstall command:\n${displayCommand}\n${

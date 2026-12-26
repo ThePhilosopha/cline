@@ -136,6 +136,7 @@ describe("SettingsView providers in the removed stage", () => {
 						{ ...provider, id: "anthropic", name: "Anthropic" },
 						{ ...provider, id: "cline", name: "Cline Usage-Billing" },
 						{ ...provider, id: "cline-pass", name: "ClinePass" },
+						{ ...provider, id: "claude-code", name: "Claude Code" },
 					],
 					settingsPath: "/tmp/providers.json",
 				};
@@ -157,6 +158,7 @@ describe("SettingsView providers in the removed stage", () => {
 		expect(container.textContent).toContain("Anthropic");
 		expect(container.textContent).not.toContain("Cline Usage-Billing");
 		expect(container.textContent).not.toContain("ClinePass");
+		expect(container.textContent).not.toContain("Claude Code");
 		expect(
 			invoke.mock.calls.some(
 				([command]) => command === "save_provider_settings",

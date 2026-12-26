@@ -323,9 +323,9 @@ describe("EnvironmentSelector", () => {
 		expect(menuItemContaining("Cloud").getAttribute("aria-current")).toBe(
 			"true",
 		);
-		expect(menuItemContaining("This computer").hasAttribute("aria-current")).toBe(
-			false,
-		);
+		expect(
+			menuItemContaining("This computer").hasAttribute("aria-current"),
+		).toBe(false);
 		await click(menuItemContaining(label));
 		expect(onSelectExecutionTarget).toHaveBeenCalledExactlyOnceWith("local");
 		if (environmentId === "local")

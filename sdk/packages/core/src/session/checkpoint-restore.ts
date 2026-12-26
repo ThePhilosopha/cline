@@ -8,6 +8,10 @@ import type {
 } from "../hooks/checkpoint-hooks";
 import { isCheckpointStashMessage } from "../hooks/checkpoint-hooks";
 import type { SessionRecord } from "../types/sessions";
+import {
+	captureFolderState,
+	restoreFolderSnapshot,
+} from "./folder-checkpoints";
 import { getUserRunSpan } from "./user-run-messages";
 
 const execFile = promisify(execFileCallback);
@@ -50,6 +54,17 @@ async function resolveOptionalGitRef(
 export async function beginWorktreeRestoreTransaction(
 	cwd: string,
 ): Promise<WorktreeRestoreTransaction> {
+	const folderState = await captureFolderState(cwd);
+	if (folderState) {
+		return {
+			async commit() {},
+			async rollback() {
+				if (!(await restoreFolderSnapshot(cwd, folderState))) {
+					throw new Error(`Could not put back the files in ${cwd}`);
+				}
+			},
+		};
+	}
 	const check = await execFile(
 		"git",
 		["-C", cwd, "rev-parse", "--is-inside-work-tree"],
@@ -377,6 +392,9 @@ export async function applyCheckpointToWorktree(
 	cwd: string,
 	checkpoint: CheckpointEntry,
 ): Promise<void> {
+	if (await restoreFolderSnapshot(cwd, checkpoint.ref)) {
+		return;
+	}
 	const check = await execFile(
 		"git",
 		["-C", cwd, "rev-parse", "--is-inside-work-tree"],

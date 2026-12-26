@@ -30,7 +30,6 @@ import {
 import {
 	getEnvironmentContext,
 	handleCoreSessionEvent,
-	requestSidecarAskQuestion,
 	resolveSidecarAskQuestion,
 } from "./context";
 import * as sessionPaths from "./paths";
@@ -881,7 +880,7 @@ describe("session forks", () => {
 					prompt: "race",
 				}),
 			).rejects.toThrow(
-				"Cannot send a prompt while the session workspace is being restored",
+				"Nimble is still putting files back. Try again in a moment.",
 			);
 			expect(send).not.toHaveBeenCalled();
 		} finally {
@@ -1080,7 +1079,7 @@ describe("session forks", () => {
 				sessionId: sourceSessionId,
 				forkBeforeRunCount: 1,
 			}),
-		).rejects.toThrow("Wait for all turns in this workspace to finish");
+		).rejects.toThrow("Another job is still working in this folder.");
 		expect(restore).not.toHaveBeenCalled();
 	});
 
@@ -1120,7 +1119,7 @@ describe("session forks", () => {
 				sessionId: sourceSessionId,
 				forkBeforeRunCount: 1,
 			}),
-		).rejects.toThrow("Wait for all turns in this workspace to finish");
+		).rejects.toThrow("Another job is still working in this folder.");
 		expect(restore).not.toHaveBeenCalled();
 		expect(ctx.restoringWorkspacePaths.size).toBe(0);
 	});
@@ -1175,7 +1174,7 @@ describe("session forks", () => {
 				sessionId: sourceSessionId,
 				forkBeforeRunCount: 1,
 			}),
-		).rejects.toThrow("Wait for all turns in this workspace to finish");
+		).rejects.toThrow("Another job is still working in this folder.");
 		expect(restore).not.toHaveBeenCalled();
 		expect(ctx.restoringWorkspacePaths.size).toBe(0);
 	});
@@ -1231,7 +1230,7 @@ describe("session forks", () => {
 			// While the queued turn is still running the workspace stays locked.
 			await expect(
 				handleChatSessionCommand(ctx, restoreRequest),
-			).rejects.toThrow("Wait for all turns in this workspace to finish");
+			).rejects.toThrow("Another job is still working in this folder.");
 			expect(restore).not.toHaveBeenCalled();
 
 			// The queued turn settles through the event stream: the runtime
@@ -1288,7 +1287,7 @@ describe("session forks", () => {
 				prompt: "race",
 			}),
 		).rejects.toThrow(
-			"Cannot send a prompt while the session workspace is being restored",
+			"Nimble is still putting files back. Try again in a moment.",
 		);
 		expect(send).not.toHaveBeenCalled();
 	});
@@ -3142,31 +3141,6 @@ describe("mistake-limit prompt", () => {
 		await expect(decision).resolves.toMatchObject({ action: "continue" });
 	});
 
-	it("leaves ordinary questions alone when cancelling a mistake prompt", async () => {
-		const { ctx, readQuestionRequest } = createPromptContext();
-		const decision = createDesktopMistakeLimitPrompt(
-			ctx,
-			() => "session-1",
-		)(limitContext);
-		const mistakeRequestId = readQuestionRequest()?.requestId;
-		const normalQuestion = requestSidecarAskQuestion(
-			ctx,
-			"Which file?",
-			["a", "b"],
-			{ sessionId: "session-1", agentId: "desktop", iteration: 1 },
-		);
-		await handleChatSessionCommand(ctx, {
-			action: "abort",
-			sessionId: "session-1",
-		});
-		await expect(decision).resolves.toMatchObject({ action: "stop" });
-		expect(ctx.pendingQuestions.size).toBe(1);
-		const remaining = [...ctx.pendingQuestions.values()][0];
-		expect(remaining.item.requestId).not.toBe(mistakeRequestId);
-		resolveSidecarAskQuestion(ctx, remaining.item.requestId, "a");
-		await expect(normalQuestion).resolves.toBe("a");
-	});
-
 	it.each([
 		"answer",
 		"abort",
@@ -3178,7 +3152,7 @@ describe("mistake-limit prompt", () => {
 			resolveSidecarAskQuestion(
 				ctx,
 				readQuestionRequest()?.requestId ?? "",
-				"Stop this run",
+				"Stop this job",
 			);
 		} else {
 			await handleChatSessionCommand(ctx, {
@@ -3203,13 +3177,14 @@ describe("mistake-limit prompt", () => {
 		const request = readQuestionRequest();
 		expect(request).toMatchObject({
 			sessionId: "session-late",
-			options: ["Try a different approach", "Stop this run"],
+			options: ["Try a different approach", "Stop this job"],
 		});
-		expect(request?.question).toContain("repeated mistakes or tool calls");
-		expect(request?.question).toContain("identical calls to `editor`");
+		expect(request?.question).toBe(
+			"Nimble has tried this a few times without success. How should it carry on?",
+		);
 
 		expect(
-			resolveSidecarAskQuestion(ctx, request?.requestId ?? "", "Stop this run"),
+			resolveSidecarAskQuestion(ctx, request?.requestId ?? "", "Stop this job"),
 		).toBe(true);
 		await expect(decision).resolves.toEqual({
 			action: "stop",
@@ -3245,7 +3220,7 @@ describe("mistake-limit prompt", () => {
 
 	it.each([
 		"stop",
-		" STOP THIS RUN ",
+		" STOP THIS JOB ",
 		"2",
 		"no",
 	])("treats the free-text answer %s as Stop, like the CLI", async (answer) => {
@@ -3369,7 +3344,7 @@ describe("mistake-limit prompt", () => {
 		startIteration(1);
 		startIteration(5);
 		const newRun = decide({ ...limitContext, iteration: 5 });
-		answer("Stop this run");
+		answer("Stop this job");
 		await expect(newRun).resolves.toMatchObject({ action: "stop" });
 		expect(ctx.pendingQuestions.size).toBe(0);
 		expect(steer).toHaveBeenCalledTimes(2);
@@ -3430,21 +3405,6 @@ describe("mistake-limit prompt", () => {
 		});
 		await other;
 		expect(ctx.pendingQuestions.size).toBe(0);
-	});
-
-	it("times out an unanswered question and removes it from polling", async () => {
-		vi.useFakeTimers();
-		try {
-			const { ctx, steer } = createPromptContext();
-			const decide = createDesktopMistakeLimitPrompt(ctx, () => "session-1");
-			const decision = decide(limitContext);
-			await vi.advanceTimersByTimeAsync(5 * 60_000);
-			await expect(decision).resolves.toMatchObject({ action: "stop" });
-			expect(ctx.pendingQuestions.size).toBe(0);
-			expect(steer).not.toHaveBeenCalled();
-		} finally {
-			vi.useRealTimers();
-		}
 	});
 
 	it.each([

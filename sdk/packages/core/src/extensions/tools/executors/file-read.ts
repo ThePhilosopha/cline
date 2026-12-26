@@ -11,6 +11,7 @@ import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
 import type { AgentToolContext } from "@cline/shared";
 import { resolveExistingFilePath } from "@cline/shared/storage";
+import { extractDocumentText } from "../../../services/document-text";
 import {
 	TOOL_RESULT_CACHE_MISS,
 	ToolResultCache,
@@ -274,8 +275,11 @@ export function createFileReadExecutor(
 			);
 		}
 
+		const documentText = await extractDocumentText(resolvedPath);
 		return readTextWindow(
-			createReadStream(resolvedPath, { encoding }),
+			documentText === undefined
+				? createReadStream(resolvedPath, { encoding })
+				: Readable.from([documentText]),
 			includeLineNumbers,
 			start_line,
 			end_line,

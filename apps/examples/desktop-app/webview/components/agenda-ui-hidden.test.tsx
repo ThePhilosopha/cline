@@ -124,7 +124,7 @@ describe("Agenda UI hidden by default", () => {
 			await Promise.resolve();
 		});
 
-		expect(container.querySelector("[data-nimble-orb]")).not.toBeNull();
+		expect(container.querySelector("[data-nimble-welcome]")).not.toBeNull();
 		expect(desktopMocks.listAgendaTasks).not.toHaveBeenCalled();
 	});
 });

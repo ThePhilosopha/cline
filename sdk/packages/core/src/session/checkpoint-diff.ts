@@ -8,6 +8,7 @@ import {
 	findCheckpointForRun,
 	readSessionCheckpointHistory,
 } from "./checkpoint-restore";
+import { checkpointGitArgs } from "./folder-checkpoints";
 
 const execFile = promisify(execFileCallback);
 const MAX_GIT_OUTPUT = 50 * 1024 * 1024;
@@ -29,7 +30,8 @@ export interface CheckpointWorkspaceCompareResult
 }
 
 async function runGit(cwd: string, args: string[]): Promise<string> {
-	const { stdout } = await execFile("git", ["-C", cwd, ...args], {
+	const gitArgs = await checkpointGitArgs(cwd);
+	const { stdout } = await execFile("git", [...gitArgs, ...args], {
 		windowsHide: true,
 		maxBuffer: MAX_GIT_OUTPUT,
 		encoding: "utf8",
@@ -55,7 +57,8 @@ async function catFileBatch(
 	mode: "--batch" | "--batch-check",
 	oids: string[],
 ): Promise<Buffer> {
-	const pending = execFile("git", ["-C", cwd, "cat-file", mode], {
+	const gitArgs = await checkpointGitArgs(cwd);
+	const pending = execFile("git", [...gitArgs, "cat-file", mode], {
 		windowsHide: true,
 		maxBuffer: Number.POSITIVE_INFINITY,
 		encoding: "buffer",

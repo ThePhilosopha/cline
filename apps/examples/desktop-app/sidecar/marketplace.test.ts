@@ -288,6 +288,22 @@ describe("skill install failures", () => {
 		]);
 	});
 
+	it("installs into the app's own folder when it has one", async () => {
+		vi.stubEnv("CLINE_AGENTS_HOME", tempClineDir);
+		const spawnCommand = vi
+			.fn()
+			.mockResolvedValue({ exitCode: 1, stdout: "", stderr: "stopped" });
+
+		await expect(
+			installMarketplaceEntry({ entry: SKILL_ENTRY }, { spawnCommand }),
+		).rejects.toThrow("stopped");
+		expect(spawnCommand).toHaveBeenCalledWith(
+			"npx",
+			expect.not.arrayContaining(["-g"]),
+			{ cwd: tempClineDir },
+		);
+	});
+
 	it("keeps unrelated CLI errors without Git guidance", async () => {
 		vi.stubEnv("HOME", tempClineDir);
 		const spawnCommand = vi.fn().mockResolvedValue({

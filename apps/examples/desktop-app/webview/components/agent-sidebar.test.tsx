@@ -755,7 +755,7 @@ describe("AgentSidebar session organization", () => {
 		expect(sessionIsVisible("cli session 1")).toBe(true);
 
 		await click(
-			container.querySelector('[aria-label="Filter sessions"]') as Element,
+			container.querySelector('[aria-label="Filter conversations"]') as Element,
 		);
 		const cliOption = await vi.waitFor(() => {
 			const option = [

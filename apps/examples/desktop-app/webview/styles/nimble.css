@@ -60,7 +60,7 @@ html[data-nimble-theme="amber"] {
 /* Shared glass language and motion (same for every theme). */
 html[data-nimble-theme] {
 	--n-text-1: oklch(99% 0.003 285);
-	--n-text-2: oklch(84% 0.012 285);
+	--n-text-2: oklch(90% 0.01 285);
 	--n-text-3: oklch(70% 0.014 285);
 	--n-glass: rgba(20, 22, 32, 0.4);
 	--n-glass-strong: rgba(26, 28, 40, 0.56);
@@ -221,6 +221,15 @@ html[data-nimble-theme] .n-pill {
 	background: var(--n-bg);
 	transition: background-color 0.8s var(--n-ease);
 	isolation: isolate;
+}
+
+/* One veil for every screen: text sits straight on the backdrop, so the
+   brightest blob in every theme has to leave secondary text at 4.5:1. */
+.n-backdrop::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: color-mix(in srgb, var(--n-bg) 53%, transparent);
 }
 
 .n-backdrop__blobs {
@@ -432,11 +441,228 @@ html[data-nimble-theme] [data-slot="sidebar-container"] {
 	border-right-color: transparent;
 }
 
-/* Welcome: one narrow column, high enough that tiles and composer fit without
- * scrolling. Overrides the shared layout's tall hero padding. */
+/* Today and project pages: one left-aligned column of working width. */
+/* The shared layout paints its own veil; the backdrop already has one. */
+html[data-nimble-theme] .bg-cline-ui-background:has([data-nimble-welcome]) {
+	background: transparent;
+}
+
 html[data-nimble-theme] div:has(> [data-nimble-welcome]) {
-	max-width: 44rem;
-	padding-block: clamp(1rem, 7vh, 6rem) 2rem;
+	max-width: 67.5rem;
+	padding-block: clamp(1.75rem, 5vh, 3rem) 5rem;
+}
+
+.n-page {
+	max-width: 67.5rem;
+	margin-inline: auto;
+	padding: clamp(1.75rem, 5vh, 3rem) 1.5rem 5rem;
+}
+
+.n-page-title {
+	font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2rem);
+	font-weight: 620;
+	line-height: 1.15;
+	letter-spacing: -0.025em;
+	text-wrap: balance;
+	color: var(--n-text-1);
+}
+
+.n-section-title {
+	margin-bottom: 0.75rem;
+	width: fit-content;
+	border-radius: 4px;
+	font-size: 1.0625rem;
+	font-weight: 620;
+	line-height: 1.3;
+	letter-spacing: -0.01em;
+	color: var(--n-text-1);
+}
+
+.n-columns {
+	display: grid;
+	grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+	gap: 2.25rem;
+	margin-top: 2.25rem;
+}
+
+.n-projects {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 1rem;
+	margin-top: 1.75rem;
+}
+
+.n-projects > li {
+	min-height: 9.5rem;
+}
+
+/* Rows divided by hairlines inside one card. */
+.n-list > li + li {
+	border-top: 1px solid var(--n-line);
+}
+
+.n-list-row {
+	display: block;
+	width: 100%;
+	min-width: 0;
+	padding: 0.7rem 1rem;
+	text-align: left;
+	cursor: pointer;
+}
+
+.n-list-row:hover {
+	background: var(--surface-hover);
+}
+
+.n-list > li:first-child .n-list-row {
+	border-radius: 14px 14px 0 0;
+}
+
+.n-list > li:last-child .n-list-row {
+	border-radius: 0 0 14px 14px;
+}
+
+.n-list > li:only-child .n-list-row {
+	border-radius: 14px;
+}
+
+.n-pulse {
+	flex: none;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--n-accent);
+	animation: n-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes n-pulse {
+	50% {
+		opacity: 0.35;
+	}
+}
+
+.n-field {
+	width: 100%;
+	border: 1px solid var(--n-line-strong);
+	border-radius: 9px;
+	background: rgba(0, 0, 0, 0.22);
+	padding: 0.4rem 0.7rem;
+	font-size: 0.875rem;
+	color: var(--n-text-1);
+}
+
+.n-field::placeholder {
+	color: var(--n-text-2);
+	opacity: 1;
+}
+
+/* Start panel: the jobs and the request box are one piece of glass. */
+html[data-nimble-theme] .n-start {
+	border: 1px solid var(--n-line-strong);
+	border-radius: 19px;
+	background: var(--n-glass-strong);
+	-webkit-backdrop-filter: blur(var(--n-blur)) saturate(185%);
+	backdrop-filter: blur(var(--n-blur)) saturate(185%);
+	box-shadow: inset 0 1px 0 var(--n-hi), 0 24px 54px -34px rgba(0, 0, 0, 0.75);
+}
+
+/* The whole panel shows focus; a second box around the text would fight it. */
+html[data-nimble-theme] .n-start:has(textarea:focus),
+html[data-nimble-theme]
+	[data-nimble-composer]:not(.n-start *):has(textarea:focus) {
+	border-color: var(--n-accent);
+}
+
+html[data-nimble-theme] [data-nimble-composer] textarea:focus-visible {
+	outline: none;
+}
+
+.n-jobs {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	border-bottom: 1px solid var(--n-line);
+}
+
+.n-job {
+	display: flex;
+	flex-direction: column;
+	padding: 1rem 1rem 0.875rem;
+	text-align: left;
+	cursor: pointer;
+}
+
+.n-job + .n-job {
+	border-left: 1px solid var(--n-line);
+}
+
+.n-job:first-child {
+	border-top-left-radius: 18px;
+}
+
+.n-job:last-child {
+	border-top-right-radius: 18px;
+}
+
+.n-job:hover {
+	background: rgba(255, 255, 255, 0.05);
+}
+
+.n-job[aria-pressed="true"] {
+	background: var(--n-accent-soft);
+}
+
+@media (max-width: 900px) {
+	.n-columns {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1.875rem;
+	}
+
+	.n-projects {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 640px) {
+	.n-page {
+		padding-inline: 1rem;
+	}
+
+	.n-projects {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.n-projects > li {
+		min-height: 0;
+	}
+
+	.n-jobs {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.n-job {
+		padding: 0.75rem;
+	}
+
+	.n-job + .n-job {
+		border-left: 0;
+	}
+
+	.n-job:nth-child(even) {
+		border-left: 1px solid var(--n-line);
+	}
+
+	.n-job:nth-child(n + 3) {
+		border-top: 1px solid var(--n-line);
+	}
+
+	.n-job:nth-child(2) {
+		border-top-right-radius: 18px;
+	}
+
+	.n-job:last-child {
+		grid-column: 1 / -1;
+		border-top-right-radius: 0;
+	}
 }
 
 /* One glass strip holds the navigation and the conversation header. */
@@ -465,6 +691,15 @@ html[data-nimble-theme] [data-nimble-composer] {
 	-webkit-backdrop-filter: blur(var(--n-blur)) saturate(185%);
 	backdrop-filter: blur(var(--n-blur)) saturate(185%);
 	box-shadow: inset 0 1px 0 var(--n-hi), 0 24px 64px -40px rgba(0, 0, 0, 0.65);
+}
+
+/* Inside the start panel the panel is the glass; never glass on glass. */
+html[data-nimble-theme] .n-start [data-nimble-composer] {
+	border-color: transparent;
+	background: transparent;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+	box-shadow: none;
 }
 
 /* Tool approval and question cards read as raised glass panes. */
@@ -586,6 +821,10 @@ html[data-nimble-theme] .n-sessions-card {
 	.nimble-mark {
 		transition: none;
 	}
+
+	.n-pulse {
+		animation: none;
+	}
 }
 
 @keyframes n-screen-fade {
@@ -594,5 +833,49 @@ html[data-nimble-theme] .n-sessions-card {
 	}
 	to {
 		opacity: 1;
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Solid surfaces: asked for by the person, or blur is not supported   */
+/* ------------------------------------------------------------------ */
+
+@media (prefers-reduced-transparency: reduce) {
+	html[data-nimble-theme] {
+		--n-glass: color-mix(in oklab, var(--n-bg) 92%, white);
+		--n-glass-strong: color-mix(in oklab, var(--n-bg) 86%, white);
+		--n-glass-deep: color-mix(in oklab, var(--n-bg) 80%, black);
+	}
+
+	html[data-nimble-theme] *,
+	html[data-nimble-theme] *::before,
+	html[data-nimble-theme] *::after {
+		-webkit-backdrop-filter: none !important;
+		backdrop-filter: none !important;
+	}
+
+	/* Bright blobs behind solid panels would only cost contrast. */
+	html[data-nimble-theme] .n-blob {
+		display: none;
+	}
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+	html[data-nimble-theme] {
+		--n-glass: color-mix(in oklab, var(--n-bg) 92%, white);
+		--n-glass-strong: color-mix(in oklab, var(--n-bg) 86%, white);
+		--n-glass-deep: color-mix(in oklab, var(--n-bg) 80%, black);
+	}
+
+	html[data-nimble-theme] *,
+	html[data-nimble-theme] *::before,
+	html[data-nimble-theme] *::after {
+		-webkit-backdrop-filter: none !important;
+		backdrop-filter: none !important;
+	}
+
+	/* Bright blobs behind solid panels would only cost contrast. */
+	html[data-nimble-theme] .n-blob {
+		display: none;
 	}
 }

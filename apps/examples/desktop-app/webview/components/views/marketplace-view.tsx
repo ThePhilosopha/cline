@@ -82,12 +82,11 @@ type MarketplacePageDetails = {
 
 const primitivePageDetails = {
 	mcp: {
-		title: "MCP Servers",
-		description:
-			"Install Model Context Protocol servers into this CLI environment.",
+		title: "Added tools",
+		description: "Connect tools from other apps and services.",
 		emptyInstalled:
-			"No MCP servers installed. Browse the marketplace or add a server manually.",
-		emptyCatalog: "No MCP servers match the current filters.",
+			"No tools added. Find one in the marketplace, or add your own.",
+		emptyCatalog: "No tools match the current filters.",
 		icon: Server,
 	},
 	skill: {
@@ -99,7 +98,7 @@ const primitivePageDetails = {
 	},
 	plugin: {
 		title: "Plugins",
-		description: "Install plugins into this CLI environment.",
+		description: "Add plugins to Nimble.",
 		emptyInstalled: "No plugins installed. Browse the marketplace to add one.",
 		emptyCatalog: "No plugins match the current filters.",
 		icon: Puzzle,
@@ -108,8 +107,7 @@ const primitivePageDetails = {
 
 const directoryPageDetails: MarketplacePageDetails = {
 	title: "Marketplace",
-	description:
-		"A curated set of plugins, MCP servers, and skills from the Nimble community.",
+	description: "Plugins, tools and skills you can add to Nimble.",
 	emptyInstalled: "Nothing installed yet.",
 	emptyCatalog: "No marketplace entries match the current filters.",
 	icon: Store,
@@ -117,7 +115,7 @@ const directoryPageDetails: MarketplacePageDetails = {
 
 const TYPE_FILTER_LABELS: Record<MarketplacePrimitiveType, string> = {
 	plugin: "Plugins",
-	mcp: "MCP servers",
+	mcp: "Added tools",
 	skill: "Skills",
 };
 

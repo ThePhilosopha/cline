@@ -5,7 +5,19 @@ import {
 	WorkActivityContent,
 	WorkActivityTrigger,
 } from "@cline/ui/components/agent-chat";
+import { ChevronDown } from "lucide-react";
 import { memo, type ReactNode } from "react";
+
+function plainDuration(milliseconds: number): string {
+	const seconds = Math.max(1, Math.round(milliseconds / 1000));
+	const [count, unit] =
+		seconds < 60
+			? [seconds, "second"]
+			: seconds < 3600
+				? [Math.round(seconds / 60), "minute"]
+				: [Math.round(seconds / 3600), "hour"];
+	return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
 
 /**
  * Collapsed summary row for a finished run's working rows. Expanding re-shows
@@ -15,19 +27,24 @@ import { memo, type ReactNode } from "react";
  */
 export const WorkBlock = memo(function WorkBlock({
 	durationMilliseconds,
-	toolCallCount,
 	children,
 }: {
 	durationMilliseconds?: number;
-	toolCallCount: number;
 	children: ReactNode;
 }) {
 	return (
 		<WorkActivity>
-			<WorkActivityTrigger
-				durationMilliseconds={durationMilliseconds}
-				toolCallCount={toolCallCount}
-			/>
+			<WorkActivityTrigger>
+				<span className="cline-chat-tool-label">
+					{durationMilliseconds === undefined
+						? "Worked"
+						: `Worked for ${plainDuration(durationMilliseconds)}`}
+				</span>
+				<ChevronDown
+					aria-hidden="true"
+					className="cline-chat-disclosure-icon"
+				/>
+			</WorkActivityTrigger>
 			<WorkActivityContent>{children}</WorkActivityContent>
 		</WorkActivity>
 	);

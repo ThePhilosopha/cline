@@ -92,6 +92,7 @@ import {
 	PROVIDER_SECTION_LABELS,
 	readProviderSectionInUse,
 	SETTINGS_SECTIONS,
+	visibleSettingsSections,
 	type SettingsSection,
 	VISIBLE_PROVIDER_SECTIONS,
 } from "@/components/views/settings/sections";
@@ -128,12 +129,13 @@ import {
 	workspaceDisplayName,
 	writeSidebarSortModeToWindow,
 } from "@/lib/sidebar-session-organization";
+import { useSettingsVisibility } from "@/hooks/use-settings-visibility";
 import { cn } from "@/lib/utils";
 import { TASK_WORKTREE_DELETE_WARNING } from "@/lib/work-in-selection";
 import { isTaskWorktreePath } from "@/lib/workspace-paths";
 
 type Thread = SessionThread;
-type AppView = "chat" | "sessions" | "settings";
+type AppView = "chat" | "projects" | "sessions" | "settings";
 
 const filterOptions = ["All", "Running"] as const;
 type FilterOption = (typeof filterOptions)[number];
@@ -206,10 +208,12 @@ function settingsSectionLabel(section: SettingsSection): string {
 function SettingsSectionNavigation({
 	activeSection,
 	collapsed,
+	sections,
 	onSelect,
 }: {
 	activeSection: SettingsSection;
 	collapsed: boolean;
+	sections: readonly SettingsSection[];
 	onSelect: (section: SettingsSection) => void;
 }) {
 	// Voice input only works with a connected model provider, so its section
@@ -250,7 +254,7 @@ function SettingsSectionNavigation({
 			<span
 				className={cn("block", collapsed && "flex w-full justify-start")}
 				key={section}
-				title="Configure a model provider to set up voice input"
+				title="Connect an assistant to set up voice input"
 			>
 				{button}
 			</span>
@@ -319,16 +323,16 @@ function SettingsSectionNavigation({
 			    render under that row), so the section nav skips them there.
 			    The collapsed sidebar has no action rows and keeps them
 			    reachable. */}
-			{SETTINGS_SECTIONS.filter(
-				(section) => collapsed || section !== "Schedules",
-			).map((section) => {
-				if (collapsed || !isProviderSection(section)) {
-					return renderSectionButton(section);
-				}
-				return section === VISIBLE_PROVIDER_SECTIONS[0]
-					? renderProvidersGroup()
-					: null;
-			})}
+			{sections
+				.filter((section) => collapsed || section !== "Schedules")
+				.map((section) => {
+					if (collapsed || !isProviderSection(section)) {
+						return renderSectionButton(section);
+					}
+					return section === VISIBLE_PROVIDER_SECTIONS[0]
+						? renderProvidersGroup()
+						: null;
+				})}
 			{collapsed ? (
 				<>
 					<div className="my-2 h-px w-6 shrink-0 bg-sidebar-border" />
@@ -375,6 +379,7 @@ export function AgentSidebar({
 	const searchHint = searchKey ? formatAccelerator(searchKey) : null;
 	const { isMobile, setOpen, setOpenMobile, state } = useSidebar();
 	const isCollapsed = !isMobile && state === "collapsed";
+	const settingsVisibility = useSettingsVisibility(view);
 	const { user, activeOrganization } = useAccount();
 	const { displayName, email } = user || {};
 	const username = displayName?.split(" ")?.[0] || email?.split("@")?.[0];
@@ -704,7 +709,7 @@ export function AgentSidebar({
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
 				<Button
-					aria-label="Filter sessions"
+					aria-label="Filter conversations"
 					className="m-0! inline-flex size-8 items-center justify-center rounded-md p-0! text-muted-foreground hover:bg-surface-hover hover:text-sidebar-foreground"
 					variant="ghost"
 					size="icon"
@@ -1032,21 +1037,23 @@ export function AgentSidebar({
 							<Plus className="size-4 shrink-0" />
 							<span className="truncate">New conversation</span>
 						</Button>
-						<Button
-							aria-label="Scheduled"
-							className={cn(
-								view === "settings" &&
-									settingsSection === "Schedules" &&
-									"bg-surface-hover text-sidebar-foreground",
-							)}
-							onClick={() => openSettingsSection("Schedules")}
-							title="Routines"
-							type="button"
-							variant="sidebarItem"
-						>
-							<Clock3 className="size-4 shrink-0" />
-							<span className="truncate">Routines</span>
-						</Button>
+						{settingsVisibility.hasRoutines ? (
+							<Button
+								aria-label="Scheduled"
+								className={cn(
+									view === "settings" &&
+										settingsSection === "Schedules" &&
+										"bg-surface-hover text-sidebar-foreground",
+								)}
+								onClick={() => openSettingsSection("Schedules")}
+								title="Routines"
+								type="button"
+								variant="sidebarItem"
+							>
+								<Clock3 className="size-4 shrink-0" />
+								<span className="truncate">Routines</span>
+							</Button>
+						) : null}
 						<Button
 							aria-label="Skills and tools"
 							className={cn(
@@ -1093,6 +1100,7 @@ export function AgentSidebar({
 						<AppUpdateIndicator className="mx-auto size-9" />
 						{view === "settings" ? (
 							<SettingsSectionNavigation
+								sections={visibleSettingsSections(settingsVisibility)}
 								activeSection={settingsSection}
 								collapsed
 								onSelect={openSettingsSection}
@@ -1112,6 +1120,7 @@ export function AgentSidebar({
 				) : view === "settings" ? (
 					<div className="mt-5 min-h-0 flex-1 px-3">
 						<SettingsSectionNavigation
+							sections={visibleSettingsSections(settingsVisibility)}
 							activeSection={settingsSection}
 							collapsed={false}
 							onSelect={openSettingsSection}

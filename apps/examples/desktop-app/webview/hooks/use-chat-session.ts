@@ -76,6 +76,7 @@ import {
 } from "@/lib/session-history";
 import { eventEnvironmentId } from "@/lib/session-identity";
 import { readImportedHistorySummaryActivity } from "@/lib/session-import";
+import { isAlreadySettled } from "@/lib/waiting-requests";
 import {
 	isTaskWorktreePath,
 	LOCAL_WORKSPACE_ENVIRONMENT_ID,
@@ -588,7 +589,11 @@ function dispatchCoreLog(chunk: string): void {
 // Hook
 // ---------------------------------------------------------------------------
 
-export function useChatSession(environmentId: string) {
+export function useChatSession(
+	environmentId: string,
+	/** Folder a new conversation starts in; the last one used when omitted. */
+	startFolder?: string,
+) {
 	const subscribeToEnvironment = useCallback(
 		(name: string, listener: (payload: unknown) => void) =>
 			desktopClient.subscribe(name, (payload) => {
@@ -600,9 +605,12 @@ export function useChatSession(environmentId: string) {
 	const [status, setStatus] = useState<ChatSessionStatus>("idle");
 	const [isHydratingSession, setIsHydratingSession] = useState(false);
 	const [isCloudSessionExpired, setIsCloudSessionExpired] = useState(false);
-	const [config, setConfig] = useState<ChatSessionConfig>(() =>
-		getInitialChatConfig(environmentId),
-	);
+	const [config, setConfig] = useState<ChatSessionConfig>(() => {
+		const initial = getInitialChatConfig(environmentId);
+		return startFolder === undefined || initial.executionTarget === "cloud"
+			? initial
+			: { ...initial, workspaceRoot: startFolder, cwd: startFolder };
+	});
 	const [messages, setMessages] = useState<ChatMessage[]>([]);
 	const [historyPreview, setHistoryPreview] = useState<ChatMessage[]>([]);
 	const [rawTranscript, setRawTranscript] = useState("");
@@ -1480,6 +1488,7 @@ export function useChatSession(environmentId: string) {
 			}
 			setConfig((prev) => {
 				const currentWorkspace = (prev.workspaceRoot || prev.cwd || "").trim();
+				if (startFolder !== undefined) return { ...prev, environmentId };
 				const selectionChangedWhileLoading = Boolean(
 					currentWorkspace &&
 						normalizeWorkspacePath(currentWorkspace) !==
@@ -1504,7 +1513,7 @@ export function useChatSession(environmentId: string) {
 		} catch {
 			// Ignore in non-Tauri mode.
 		}
-	}, [environmentId]);
+	}, [environmentId, startFolder]);
 
 	useEffect(() => {
 		void applyProcessContext();
@@ -3716,7 +3725,7 @@ export function useChatSession(environmentId: string) {
 	);
 
 	const respondToolApproval = useCallback(
-		async (requestId: string, approved: boolean) => {
+		async (requestId: string, approved: boolean, forConversation = false) => {
 			const activeSessionId = activeSessionIdRef.current;
 			if (!activeSessionId) return;
 			try {
@@ -3725,14 +3734,19 @@ export function useChatSession(environmentId: string) {
 					sessionId: activeSessionId,
 					requestId,
 					approved,
-					reason: approved
-						? undefined
-						: "Tool call rejected from desktop approval prompt",
+					forConversation,
+					reason: approved ? undefined : "The user said not now.",
 				});
 				setPendingToolApprovals((prev) =>
 					prev.filter((item) => item.requestId !== requestId),
 				);
 			} catch (error) {
+				if (isAlreadySettled(error)) {
+					setPendingToolApprovals((prev) =>
+						prev.filter((item) => item.requestId !== requestId),
+					);
+					return;
+				}
 				// Keep the approval card actionable and surface the failed remote ack
 				// without marking the still-running agent session as failed.
 				setError(errorMessage(error));
@@ -3742,7 +3756,8 @@ export function useChatSession(environmentId: string) {
 	);
 
 	const approveToolApproval = useCallback(
-		(requestId: string) => respondToolApproval(requestId, true),
+		(requestId: string, forConversation = false) =>
+			respondToolApproval(requestId, true, forConversation),
 		[respondToolApproval],
 	);
 
@@ -3753,11 +3768,16 @@ export function useChatSession(environmentId: string) {
 
 	const answerAskQuestion = useCallback(
 		async (requestId: string, answer: string) => {
-			await desktopClient.invoke("respond_ask_question", {
-				environmentId,
-				requestId,
-				answer,
-			});
+			try {
+				await desktopClient.invoke("respond_ask_question", {
+					environmentId,
+					requestId,
+					answer,
+				});
+			} catch (error) {
+				if (!isAlreadySettled(error))
+					throw new Error("Nimble could not send your answer. Try again.");
+			}
 			setPendingAskQuestions((prev) =>
 				prev.filter((item) => item.requestId !== requestId),
 			);
@@ -3910,6 +3930,10 @@ export function useChatSession(environmentId: string) {
 			// a historical session does not retain that session's
 			// provider/model for the next chat.
 			const initial = getInitialChatConfig(environmentId);
+			if (startFolder !== undefined && initial.executionTarget !== "cloud") {
+				initial.workspaceRoot = startFolder;
+				initial.cwd = startFolder;
+			}
 			// A task worktree belongs to the thread that created it; the next
 			// thread goes back to the remembered repo (and its branch).
 			const leavingTaskWorktree = isTaskWorktreePath(
@@ -3958,6 +3982,7 @@ export function useChatSession(environmentId: string) {
 	}, [
 		sessionId,
 		environmentId,
+		startFolder,
 		clearAbortFallbackTimeout,
 		discardPendingStream,
 		postSession,

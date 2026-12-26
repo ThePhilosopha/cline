@@ -37,6 +37,9 @@ interface never assumes it.
 | Actions                 | Tools                            |
 | Skills & tools          | Customize                        |
 | Extensions              | Marketplace                      |
+| Added tools             | MCP servers                      |
+| Request                 | Prompt                           |
+| Another computer        | SSH host                         |
 | Routines                | Schedules                        |
 | Advanced → Diagnostics  | Debug, Remote, Hub, BYOK         |
 | Allow Nimble to work in this folder | Workspace trust          |
@@ -57,7 +60,7 @@ Four complete themes, no light/dark switch. Stored in `localStorage` key
 | `--n-b3` blob 3 | `#7a4fc9` | `#7dc04a` | `#4f6fe0` | `#e0b14a` |
 | `--n-accent` | `oklch(72% 0.17 275)` | `oklch(76% 0.12 168)` | `oklch(74% 0.17 305)` | `oklch(80% 0.14 65)` |
 
-Shared text and lines: `--n-text-1 oklch(99% 0.003 285)`, `--n-text-2 oklch(84% 0.012 285)`,
+Shared text and lines: `--n-text-1 oklch(99% 0.003 285)`, `--n-text-2 oklch(90% 0.01 285)`,
 `--n-text-3 oklch(70% 0.014 285)`. Semantic: `--n-ok`, `--n-err`, `--n-ok-soft`, `--n-err-soft`.
 
 Derived accent values are computed per theme: `--n-accent-fg` (text on accent),
@@ -65,6 +68,8 @@ Derived accent values are computed per theme: `--n-accent-fg` (text on accent),
 
 **Contrast:** body text ≥ 4.5:1 and large text ≥ 3:1 against the brightest
 point of the backdrop in every theme. Check over the blob edges, not the flat tint.
+A single veil on the backdrop (53% of `--n-bg`) keeps this true on every screen;
+screens never add their own.
 
 ---
 
@@ -85,7 +90,7 @@ Tokens: `--n-line rgba(255,255,255,.13)`, `--n-line-strong rgba(255,255,255,.22)
 
 Required fallbacks (in `styles/nimble.css`):
 - `@media (prefers-reduced-transparency: reduce)` — every glass surface becomes
-  solid (`--n-bg` mixed toward `--n-glass-deep`), blur removed, grain dropped.
+  solid (`--n-bg` mixed with a little white or black), blur and blobs removed.
 - `@supports not (backdrop-filter: blur(1px))` — same opaque fallback.
 - `@media (prefers-reduced-motion: reduce)` — no drift, no ambient motion,
   screen changes become a 200ms fade, no scale or blur.
@@ -172,12 +177,36 @@ headings. Numbers in tables and counts are tabular. Never centre body copy.
   thread. Attach + send on the right; send is the accent tile. Enter sends,
   Shift+Enter breaks line.
 
-### Job tiles
-- Six on welcome, two columns (one below 480px), plain verbs: Write a letter or
-  email, Summarise a document, Tidy a folder, Research a topic, Make a plan or
-  list, Check my writing. Card glass, one small accent icon and the name only.
-- A tile writes a ready request into the composer and focuses it. Nothing is
-  sent until the user presses send.
+### Start panel (`.n-start`)
+- One glass panel (radius 19px) joining the five jobs, their example requests
+  and the request box. The panel owns the glass; the request box inside it has
+  no fill, border or blur of its own.
+- Jobs: Research, Plan, Create, Analyse, Polish. Small accent icon, name, one
+  short hint. Five columns, two below 640px. Pressing one marks it
+  (`aria-pressed`), changes the placeholder and offers three example requests as
+  chips. An example is written into the box; nothing is sent until Start.
+- With a file attached the chips offer things to do with the file instead.
+- A project page uses the same panel without the jobs.
+- The project picker sits in the panel's lower row: No project, each project,
+  Choose a folder.
+
+### Needs you
+- One `.n-card` per waiting question or permission, oldest first, answered in
+  place. Never opens the conversation unless the person asks for it.
+- A question shows its choices as buttons and a field for another answer. One
+  saved when Nimble closed says "Asked before Nimble closed".
+- After an answer, focus moves to the next item, or to the section heading.
+
+### Lists and project cards
+- Continue, documents and files: one `.n-card` holding rows divided by hairlines
+  (`.n-list`), title over one line of plain detail. Rows have no glass.
+- Project card: name, goal, then whether it needs you and when it was last used.
+- Documents are files Nimble made; Your files are everything else.
+
+### Job receipt
+- Shown when a job ends: files read, made, changed and deleted, and estimated
+  cost only when known. Never a made-up zero. Undo changes / Bring the changes
+  back sit on the receipt, and a line says why when undo is not possible.
 
 ### Conversation thread
 - Single centred column ≤ 620px; user turns are quiet bubbles on the right;
@@ -194,9 +223,11 @@ headings. Numbers in tables and counts are tabular. Never centre body copy.
   tall, 11px text, 12px icon. One row max above the thread.
 
 ### Top bar and History drawer
-- No permanent sidebar. One row in the title bar: "Nimble" (new conversation) at
-  the left; History, Settings and the theme dots at the right. The conversation
-  header sits between them.
+- No permanent sidebar. One row in the title bar: "Nimble", Today (with a count
+  of what needs you) and Projects at the left; History, Settings and the theme
+  dots at the right. The conversation header sits between them. The open screen
+  is marked with `aria-current`. Below 768px History and Settings keep only
+  their icons.
 - History opens the drawer (also Cmd/Ctrl+B): search, past conversations,
   Projects, Routines, Skills & tools. Closed on every launch.
 - In Settings the drawer stays open, because it holds the section list.
@@ -213,9 +244,16 @@ headings. Numbers in tables and counts are tabular. Never centre body copy.
 
 ## 8. Screen layouts
 
-- **Welcome**: small orb above "What needs doing?", six job tiles, the composer
-  ("Or just ask…"), then the three latest conversations. The project/location
-  controls sit as a small pill row, not a toolbar.
+- **Today**: column ≤ 1080px, left aligned. Greeting plus one plain statement
+  ("Two things need you."), the start panel, then two columns: Needs you, and
+  Continue (running first, five at most). One column below 900px. On the first
+  day the orb appears with an invitation to create a project and a short note on
+  how files are treated.
+- **Projects**: heading, Create a project, cards in three columns (two below
+  900px, one below 640px).
+- **Project**: back to Projects, name, goal, its waiting questions, the start
+  panel, then Documents, Your files and Conversations beside What Nimble
+  remembers.
 - **Conversation**: thread column; composer docked at the bottom with the soft
   edge (`.n-edge`); approvals and questions inline as raised glass.
 - **Conversation history**: grouped Today / Yesterday / Earlier, search at the

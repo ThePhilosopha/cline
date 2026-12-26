@@ -34,12 +34,11 @@ type CustomizeTab =
 
 const CUSTOMIZE_TABS: { id: CustomizeTab; label: string }[] = [
 	{ id: "integrations", label: "Connectors" },
-	{ id: "tools", label: "Tools" },
+	{ id: "tools", label: "Actions" },
 	{ id: "plugins", label: "Plugins" },
 	{ id: "skills", label: "Skills" },
 	{ id: "rules", label: "Rules" },
-	{ id: "mcp", label: "MCP" },
-	{ id: "hooks", label: "Hooks" },
+	{ id: "mcp", label: "Added tools" },
 ];
 
 type TabCounts = Partial<Record<CustomizeTab, number>>;
@@ -145,7 +144,7 @@ export function CustomizeView({
 					) : undefined
 				}
 				description="Extend what Nimble can do and how it works. Explore the marketplace for more options."
-				title="Customize"
+				title="Skills & tools"
 			/>
 
 			<div className="mb-6 flex items-center gap-0 border-b border-border">

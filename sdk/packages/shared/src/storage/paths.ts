@@ -465,6 +465,16 @@ function dedupePaths(paths: ReadonlyArray<string>): string[] {
 	return deduped;
 }
 
+/**
+ * An app that must not share skills with other agents sets CLINE_AGENTS_HOME
+ * to a folder of its own. It then stands in for the home directory as the
+ * parent of `.agents`, and skill folders that belong to other agents are
+ * ignored inside projects too.
+ */
+export function resolvePrivateAgentsHome(): string | undefined {
+	return process.env.CLINE_AGENTS_HOME?.trim() || undefined;
+}
+
 function getWorkspaceSkillDirectories(workspacePath?: string): string[] {
 	if (!workspacePath) {
 		return [];
@@ -472,8 +482,9 @@ function getWorkspaceSkillDirectories(workspacePath?: string): string[] {
 	return [
 		DEPRECATED_CONFIG_DIR,
 		CLINE_CONFIG_DIR,
-		CLAUDE_CONFIG_DIR,
-		LEGACY_AGENT_SKILLS_CONFIG_DIR,
+		...(resolvePrivateAgentsHome()
+			? []
+			: [CLAUDE_CONFIG_DIR, LEGACY_AGENT_SKILLS_CONFIG_DIR]),
 	].map((dir) => join(workspacePath, dir, SKILLS_CONFIG_DIRECTORY_NAME));
 }
 
@@ -515,7 +526,7 @@ export function resolveSkillsConfigSearchPaths(
 		...getWorkspaceSkillDirectories(workspacePath),
 		join(resolveClineDir(), SKILLS_CONFIG_DIRECTORY_NAME),
 		join(
-			HOME_DIR,
+			resolvePrivateAgentsHome() ?? HOME_DIR,
 			LEGACY_AGENT_SKILLS_CONFIG_DIR,
 			SKILLS_CONFIG_DIRECTORY_NAME,
 		),
@@ -636,7 +647,13 @@ export function resolvePluginConfigSearchPaths(
  * opening a repository cannot activate repository-controlled MCP servers.
  */
 export function resolveAgentPluginSearchPaths(): string[] {
-	return [join(HOME_DIR, AGENTS_CONFIG_DIR, PLUGINS_DIRECTORY_NAME)];
+	return [
+		join(
+			resolvePrivateAgentsHome() ?? HOME_DIR,
+			AGENTS_CONFIG_DIR,
+			PLUGINS_DIRECTORY_NAME,
+		),
+	];
 }
 
 const PLUGIN_MODULE_EXTENSIONS = new Set([".js", ".ts"]);

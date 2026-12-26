@@ -9,3 +9,6 @@ export const MAX_RECORDED_AUDIO_BASE64_BYTES =
 // recording accepted by the composer can reach the transcribe_audio handler.
 export const MAX_DESKTOP_TRANSPORT_PAYLOAD_BYTES =
 	MAX_RECORDED_AUDIO_BASE64_BYTES + 1024 * 1024;
+
+// Attachments travel over the same transport, also as base64.
+export const MAX_ATTACHMENTS_BYTES = 24 * 1024 * 1024;

@@ -795,7 +795,7 @@ export function ProjectFilesPanel({
 								{changedBySession ? (
 									<span
 										className="size-1.5 shrink-0 rounded-full bg-primary"
-										title="Changed in this session"
+										title="Changed in this conversation"
 									/>
 								) : null}
 								{status && !isDirectory ? (

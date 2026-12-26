@@ -164,18 +164,18 @@ export function ChangesPanel({
 	);
 
 	const scopeOptions: Array<{ scope: ChangesScope; label: string }> = [
-		{ scope: "last-turn", label: "Last turn" },
-		{ scope: "session", label: "Session" },
+		{ scope: "last-turn", label: "Last job" },
+		{ scope: "session", label: "Whole conversation" },
 	];
 	const notice = usingFallback
-		? `${changes?.unavailableReason ?? "Git checkpoints are unavailable."} Showing edits reconstructed from this session's tool calls.`
+		? `${changes?.unavailableReason ?? "The full record is unavailable."} Showing the changes noted in this conversation.`
 		: set?.omitted
 			? `${set.omitted} more changed files are not listed.`
 			: null;
 	const description =
 		activeScope === "session"
-			? "since the session started"
-			: "in the last turn";
+			? "since this conversation started"
+			: "in the last job";
 
 	return (
 		<WorkspacePanelFrame id="changes-panel">

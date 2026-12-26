@@ -49,10 +49,24 @@ export class ClineProviderRemovedError extends Error {
 	}
 }
 
+/**
+ * The Claude subscription route hands each request to Claude Code, which edits
+ * files without asking Nimble first and loads its own settings. It stays off
+ * until Nimble's approvals cover it. Claude through an API key is unaffected.
+ */
+export function isPausedProvider(provider: string | undefined): boolean {
+	return provider === "claude-code";
+}
+
 export function assertClineProviderAvailable(
 	state: ClineProviderStage | undefined,
 	providerId: string | undefined,
 ): void {
+	if (isPausedProvider(providerId)) {
+		throw new Error(
+			`Using a Claude subscription is paused in Nimble, but Claude still works with an API key. ${CLINE_PROVIDER_REMOVED_GUIDANCE}`,
+		);
+	}
 	if (
 		!clineProviderCapabilities(state).canUseClineProvider &&
 		isClineManagedProvider(providerId)

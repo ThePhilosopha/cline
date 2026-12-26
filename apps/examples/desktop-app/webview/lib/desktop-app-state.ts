@@ -6,16 +6,20 @@ import {
 import type { SessionHistoryItem, SessionMetadata } from "./session-history";
 import { sessionKey } from "./session-identity";
 
-export type DesktopAppView = "chat" | "sessions" | "settings";
+export type DesktopAppView = "chat" | "sessions" | "settings" | "projects";
 
 export type DesktopThread = {
 	id: string;
 	environmentId: string;
+	/** Set on a project's page; Today is an unstarted thread without one. */
+	projectId?: string;
 	historySession?: SessionHistoryItem;
 	/** Live runtime session bound to the thread once a prompt has started it. */
 	sessionId?: string;
 	hasStarted?: boolean;
 	initialPromptDraft?: string;
+	/** Send the initial draft once the conversation is open again. */
+	sendInitialPrompt?: boolean;
 	initialAttachments?: File[];
 };
 
@@ -40,12 +44,14 @@ export type DesktopAppAction<SettingsSection extends string> =
 			type: "select-environment-draft";
 			environmentId: string;
 			threadId: string;
+			projectId?: string;
 	  }
 	| {
 			type: "open-session";
 			session: SessionHistoryItem;
 			environmentId: string;
 			initialPromptDraft?: string;
+			sendInitialPrompt?: boolean;
 			initialAttachments?: File[];
 	  }
 	| { type: "consume-initial-prompt-draft"; threadId: string }
@@ -145,6 +151,7 @@ export function desktopAppReducer<SettingsSection extends string>(
 				.find(
 					(thread) =>
 						thread.environmentId === action.environmentId &&
+						thread.projectId === action.projectId &&
 						!thread.hasStarted &&
 						!thread.historySession,
 				);
@@ -153,7 +160,11 @@ export function desktopAppReducer<SettingsSection extends string>(
 				? state.threads
 				: [
 						...state.threads,
-						{ id: targetThreadId, environmentId: action.environmentId },
+						{
+							id: targetThreadId,
+							environmentId: action.environmentId,
+							projectId: action.projectId,
+						},
 					];
 			const destination = {
 				...state.navigation.current,
@@ -199,6 +210,7 @@ export function desktopAppReducer<SettingsSection extends string>(
 											environmentId: action.environmentId,
 										},
 										initialPromptDraft: action.initialPromptDraft,
+										sendInitialPrompt: action.sendInitialPrompt,
 										initialAttachments: action.initialAttachments,
 									}
 								: thread,
@@ -214,6 +226,7 @@ export function desktopAppReducer<SettingsSection extends string>(
 									environmentId: action.environmentId,
 								},
 								initialPromptDraft: action.initialPromptDraft,
+								sendInitialPrompt: action.sendInitialPrompt,
 								initialAttachments: action.initialAttachments,
 							},
 						];
@@ -243,6 +256,7 @@ export function desktopAppReducer<SettingsSection extends string>(
 						? {
 								...thread,
 								initialPromptDraft: undefined,
+								sendInitialPrompt: undefined,
 								initialAttachments: undefined,
 							}
 						: thread,

@@ -6806,6 +6806,40 @@ describe("useChatSession", () => {
 		).toBe(true);
 	});
 
+	it.each([
+		"",
+		"/projects/harbour",
+	])("starts a new conversation in the folder it was given (%j)", async (folder) => {
+		await act(async () => root.unmount());
+		writeWorkspaceSelectionToWindow("local", {
+			lastWorkspace: "/repos/other",
+			workspaces: ["/repos/other"],
+		});
+		invokeMock.mockImplementation(async (command: string) => {
+			if (command === "get_process_context")
+				return {
+					environmentId: "local",
+					cwd: "/launch",
+					workspaceRoot: "/launch",
+				};
+			if (command === "validate_workspace_directory")
+				return { environmentId: "local", valid: true };
+			return [];
+		});
+		root = createRoot(container);
+		const Harness = () => {
+			current = useChatSession("local", folder);
+			return null;
+		};
+		await act(async () => root.render(<Harness />));
+		expect(current.config).toMatchObject({
+			cwd: folder,
+			workspaceRoot: folder,
+		});
+		await act(async () => current.reset());
+		expect(current.config.cwd).toBe(folder);
+	});
+
 	it("falls back to process context when the remembered workspace is stale", async () => {
 		await act(async () => root.unmount());
 		window.localStorage.setItem(

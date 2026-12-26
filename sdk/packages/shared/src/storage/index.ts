@@ -48,6 +48,7 @@ export {
 	resolveMcpSettingsPath,
 	resolvePluginConfigSearchPaths,
 	resolvePluginModuleEntries,
+	resolvePrivateAgentsHome,
 	resolveProviderSettingsPath,
 	resolveRulesConfigSearchPaths,
 	resolveSessionDataDir,

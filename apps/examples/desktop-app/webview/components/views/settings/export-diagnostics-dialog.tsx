@@ -112,7 +112,7 @@ export function ExportDiagnosticsDialog({
 					</DialogDescription>
 				</DialogHeader>
 				<div className="flex min-h-0 min-w-0 flex-col gap-2">
-					<p className="text-sm font-medium text-foreground">Sessions</p>
+					<p className="text-sm font-medium text-foreground">Conversations</p>
 					{loading ? (
 						<div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
 							<Loader2 className="size-4 animate-spin" />

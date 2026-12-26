@@ -303,7 +303,7 @@ describe("ChatMessages tool disclosures", () => {
 		]);
 
 		const trigger = [...container.querySelectorAll("button")].find((element) =>
-			element.textContent?.includes("Searched workspace selector"),
+			element.textContent?.includes("Searched your files"),
 		);
 		expect(trigger?.getAttribute("aria-expanded")).toBe("false");
 		const panelId = trigger?.getAttribute("aria-controls");
@@ -343,7 +343,7 @@ describe("ChatMessages tool disclosures", () => {
 		]);
 
 		const trigger = [...container.querySelectorAll("button")].find((element) =>
-			element.textContent?.includes("Computer use"),
+			element.textContent?.includes("Used an added tool"),
 		);
 		expect(trigger?.getAttribute("aria-expanded")).toBe("true");
 		expect(container.textContent).toContain(
@@ -546,7 +546,7 @@ describe("ChatMessages tool disclosures", () => {
 		expect(container.querySelectorAll(".cline-chat-tool")).toHaveLength(5);
 		expect(container.textContent).toContain("Read 2 files");
 		for (const path of ["one.ts", "two.ts", "three.ts", "four.ts"]) {
-			expect(container.textContent).toContain(`Edited file ${path}`);
+			expect(container.textContent).toContain(`Changed ${path}`);
 		}
 		expect(container.textContent).not.toContain("·");
 	});
@@ -567,7 +567,7 @@ describe("ChatMessages tool disclosures", () => {
 		]);
 
 		const trigger = [...container.querySelectorAll("button")].find((element) =>
-			element.textContent?.includes("Ran command bun run test"),
+			element.textContent?.includes("Ran a task on this computer"),
 		);
 		expect(trigger).toBeDefined();
 		await act(async () => trigger?.click());
@@ -685,7 +685,8 @@ describe("ChatMessages tool disclosures", () => {
 		);
 
 		const triggers = [...container.querySelectorAll("button")].filter(
-			(element) => element.textContent?.includes("Spawned 1 teammate"),
+			(element) =>
+				element.textContent?.includes("Got a helper to do part of this"),
 		);
 		expect(triggers).toHaveLength(3);
 		for (const trigger of triggers) {
@@ -714,7 +715,8 @@ describe("ChatMessages tool disclosures", () => {
 		);
 
 		const triggers = [...container.querySelectorAll("button")].filter(
-			(element) => element.textContent?.includes("Assigned 1 team task"),
+			(element) =>
+				element.textContent?.includes("Got a helper to do part of this"),
 		);
 		expect(triggers).toHaveLength(2);
 		for (const trigger of triggers) {
@@ -743,7 +745,7 @@ describe("ChatMessages tool disclosures", () => {
 		]);
 
 		const trigger = [...container.querySelectorAll("button")].find((element) =>
-			element.textContent?.includes("Waited for teammates"),
+			element.textContent?.includes("Got a helper to do part of this"),
 		);
 		expect(trigger).toBeDefined();
 		await act(async () => trigger?.click());
@@ -751,7 +753,7 @@ describe("ChatMessages tool disclosures", () => {
 		expect(container.textContent).toContain("tester failed");
 	});
 
-	it("counts every returned task in team task list summaries", async () => {
+	it("keeps team task lists in plain words", async () => {
 		await renderMessages([
 			{
 				id: "list-team-tasks",
@@ -773,7 +775,8 @@ describe("ChatMessages tool disclosures", () => {
 			},
 		]);
 
-		expect(container.textContent).toContain("Listed 3 team tasks");
+		expect(container.textContent).toContain("Got a helper to do part of this");
+		expect(container.textContent).not.toContain("team");
 	});
 
 	it("uses failure-oriented labels for failed team tools", async () => {
@@ -792,8 +795,9 @@ describe("ChatMessages tool disclosures", () => {
 			},
 		]);
 
-		expect(container.textContent).toContain("Failed to spawn teammate");
-		expect(container.textContent).not.toContain("Spawned 1 teammate");
+		expect(container.textContent).toContain(
+			"Could not get a helper to do part of this",
+		);
 	});
 
 	it("preserves interleaved tool activity order", async () => {
@@ -837,9 +841,9 @@ describe("ChatMessages tool disclosures", () => {
 		const labels = [...container.querySelectorAll(".cline-chat-tool")].map(
 			(row) => row.textContent ?? "",
 		);
-		expect(labels[0]).toContain("Read file before.ts");
-		expect(labels[1]).toContain("Edited file change.ts");
-		expect(labels[2]).toContain("Read file after.ts");
+		expect(labels[0]).toContain("Read before.ts");
+		expect(labels[1]).toContain("Changed change.ts");
+		expect(labels[2]).toContain("Read after.ts");
 	});
 
 	it("starts a new tool group after non-tool content", async () => {
@@ -867,8 +871,8 @@ describe("ChatMessages tool disclosures", () => {
 			tool("second", 3),
 		]);
 
-		expect(container.textContent).toContain("Read file first.ts");
-		expect(container.textContent).toContain("Read file second.ts");
+		expect(container.textContent).toContain("Read first.ts");
+		expect(container.textContent).toContain("Read second.ts");
 	});
 
 	it("normalizes payload-backed configured subagent names", async () => {
@@ -899,8 +903,8 @@ describe("ChatMessages tool disclosures", () => {
 			),
 		]);
 
-		expect(container.textContent).toContain("Ran 2 commands");
-		expect(container.textContent?.match(/Spawned agent/g)).toHaveLength(3);
+		expect(container.textContent).toContain("Ran a task on this computer");
+		expect(container.textContent?.match(/Got a helper/g)).toHaveLength(3);
 		expect(container.textContent).not.toContain("subagent_subagent");
 	});
 
@@ -917,7 +921,7 @@ describe("ChatMessages tool disclosures", () => {
 		]);
 
 		expect(
-			container.querySelector('button[aria-label="Copy assistant message"]'),
+			container.querySelector('button[aria-label="Copy answer"]'),
 		).toBeNull();
 	});
 
@@ -1055,15 +1059,15 @@ describe("ChatMessages tool disclosures", () => {
 		);
 
 		const restoreButton = container.querySelector<HTMLButtonElement>(
-			'button[aria-label="Restore checkpoint"]',
+			'button[aria-label="Go back to here"]',
 		);
 		await act(async () => restoreButton?.click());
 
 		expect(onRestoreCheckpoint).not.toHaveBeenCalled();
-		expect(document.body.textContent).toContain("Revert to this checkpoint?");
+		expect(document.body.textContent).toContain("Go back to here?");
 
 		const confirmButton = [...document.body.querySelectorAll("button")].find(
-			(button) => button.textContent === "Revert",
+			(button) => button.textContent === "Go back",
 		);
 		await act(async () => confirmButton?.click());
 
@@ -1101,12 +1105,14 @@ describe("ChatMessages tool disclosures", () => {
 		);
 
 		const editButton = container.querySelectorAll<HTMLButtonElement>(
-			'button[aria-label="Edit user message"]',
+			'button[aria-label="Change this request"]',
 		)[1];
 		await act(async () => editButton?.click());
 
 		expect(onEditMessage).not.toHaveBeenCalled();
-		expect(document.body.textContent).toContain("Edit and restart from here?");
+		expect(document.body.textContent).toContain(
+			"Change this request and start again?",
+		);
 
 		const continueButton = [...document.body.querySelectorAll("button")].find(
 			(button) => button.textContent === "Continue",
@@ -1135,7 +1141,7 @@ describe("ChatMessages tool disclosures", () => {
 		]);
 
 		const copyButton = container.querySelector<HTMLButtonElement>(
-			'button[aria-label="Copy user message"]',
+			'button[aria-label="Copy your message"]',
 		);
 		vi.useFakeTimers();
 		try {
@@ -1144,11 +1150,11 @@ describe("ChatMessages tool disclosures", () => {
 			expect(writeText).toHaveBeenCalledOnce();
 			expect(writeText).toHaveBeenCalledWith("Original prompt");
 			expect(copyButton?.getAttribute("aria-label")).toBe(
-				"Copied user message",
+				"Copied your message",
 			);
 
 			await act(async () => vi.runOnlyPendingTimers());
-			expect(copyButton?.getAttribute("aria-label")).toBe("Copy user message");
+			expect(copyButton?.getAttribute("aria-label")).toBe("Copy your message");
 		} finally {
 			vi.useRealTimers();
 		}
@@ -1282,7 +1288,7 @@ describe("ChatMessages tool disclosures", () => {
 		);
 
 		const editButton = container.querySelector<HTMLButtonElement>(
-			'button[aria-label="Edit user message"]',
+			'button[aria-label="Change this request"]',
 		);
 		await act(async () => editButton?.click());
 		const continueButton = [...document.body.querySelectorAll("button")].find(
@@ -1321,7 +1327,7 @@ describe("ChatMessages tool disclosures", () => {
 		);
 
 		const editButton = container.querySelector<HTMLButtonElement>(
-			'button[aria-label="Edit user message"]',
+			'button[aria-label="Change this request"]',
 		);
 		await act(async () => editButton?.click());
 		const continueButton = [...document.body.querySelectorAll("button")].find(
@@ -1352,7 +1358,7 @@ describe("ChatMessages tool disclosures", () => {
 		);
 
 		expect(
-			container.querySelector('button[aria-label="Edit user message"]'),
+			container.querySelector('button[aria-label="Change this request"]'),
 		).toBeNull();
 	});
 
@@ -2296,9 +2302,7 @@ describe("ChatMessages work collapse", () => {
 		const trigger = container.querySelector(
 			"button.cline-chat-work-trigger",
 		) as HTMLButtonElement | null;
-		expect(trigger?.textContent).toContain(
-			"Worked for 4s and made 2 tool calls",
-		);
+		expect(trigger?.textContent).toContain("Worked for 4 seconds");
 		expect(trigger?.getAttribute("aria-expanded")).toBe("false");
 		// Collapsed content is lazy: the tool rows do not render until opened.
 		expect(container.querySelector(".cline-chat-tool")).toBeNull();
@@ -2366,7 +2370,7 @@ describe("ChatMessages thinking indicator", () => {
 		expect(container.textContent).toContain("Previous answer");
 		expect(container.textContent).not.toContain("Thinking...");
 		expect(
-			container.querySelector('button[aria-label="Copy assistant message"]'),
+			container.querySelector('button[aria-label="Copy answer"]'),
 		).not.toBeNull();
 	});
 
@@ -2477,7 +2481,7 @@ describe("ChatMessages thinking indicator", () => {
 });
 
 describe("ChatMessages tool approvals", () => {
-	it("renders the shared card and forwards its decisions", async () => {
+	it("asks for permission in plain words and forwards the decision", async () => {
 		const onApprove = vi.fn();
 		const onReject = vi.fn();
 		await renderMessages(
@@ -2506,13 +2510,14 @@ describe("ChatMessages tool approvals", () => {
 			},
 		);
 
-		const card = container.querySelector(".cline-ui-agent-approval-card");
-		expect(card?.textContent).toContain("execute_command");
-		expect(card?.textContent).toContain('"command": "pwd"');
+		const card = container.querySelector("article");
+		expect(card?.textContent).toContain("Run a task on this computer?");
+		expect(card?.querySelector("details")?.open).toBe(true);
+		expect(card?.querySelector("pre")?.textContent).toContain("pwd");
 
 		const [approve, reject] = card?.querySelectorAll("button") ?? [];
 		await act(async () => approve?.click());
-		expect(onApprove).toHaveBeenCalledWith("req-1");
+		expect(onApprove).toHaveBeenCalledWith("req-1", false);
 
 		await act(async () => reject?.click());
 		expect(onReject).toHaveBeenCalledWith("req-1");
@@ -2722,7 +2727,7 @@ describe("ChatMessages last turn receipt", () => {
 		expect(receipts()).toHaveLength(1);
 		const text = container.textContent ?? "";
 		expect(text.indexOf("second answer")).toBeLessThan(
-			text.indexOf("Changed 1 file"),
+			text.indexOf("Made 1 file"),
 		);
 		await act(async () => {
 			receipts()[0]?.querySelector<HTMLButtonElement>("button")?.click();

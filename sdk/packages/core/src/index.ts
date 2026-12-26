@@ -672,6 +672,7 @@ export {
 	isMarketplaceSkillInstalled,
 	marketplaceEntryKey,
 	resolveMarketplaceMcpServerName,
+	resolveSkillsCliScope,
 	uninstallMarketplaceEntry,
 	uninstallMarketplaceMcpServerFromSettings,
 	uninstallMarketplacePlugin,
@@ -913,6 +914,12 @@ export {
 	projectSessionMessagesForDisplay,
 	type SessionDisplayMessage,
 } from "./session/display-messages";
+export {
+	captureFolderState,
+	findFolderCheckpointStore,
+	folderSnapshotCoverage,
+	restoreFolderSnapshot,
+} from "./session/folder-checkpoints";
 export { createForkSessionMetadata } from "./session/fork-metadata";
 export {
 	deriveSubsessionStatus,

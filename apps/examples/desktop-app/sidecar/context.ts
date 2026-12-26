@@ -31,7 +31,17 @@ import {
 	getDesktopFeatureFlagsService,
 } from "./feature-flags";
 import { recordHubActivity } from "./hub-admin";
+import { hasUndoCopy, recordJobFiles } from "./job-files";
+import {
+	type JobNote,
+	listJobNotes,
+	patchJobNote,
+	readJobNote,
+} from "./job-notes";
 import { sessionLogPath } from "./paths";
+import { findProjectByFolder } from "./projects";
+import { readWorkspacePath } from "./session-config";
+import { mayRunWithoutAsking } from "./tool-permission";
 import type {
 	LiveSession,
 	PendingAskQuestion,
@@ -43,7 +53,6 @@ import type {
 } from "./types";
 import { LOCAL_ENVIRONMENT_ID } from "./types";
 
-const ASK_QUESTION_TIMEOUT_MS = 5 * 60_000;
 const hubClientInitialization = new WeakMap<
 	SidecarContext,
 	Promise<NodeHubClient>
@@ -110,7 +119,6 @@ function clearEnvironmentSessions(ctx: SidecarContext, reason: string): void {
 		pending.resolve({ approved: false, reason });
 	ctx.pendingApprovals.clear();
 	for (const pending of ctx.pendingQuestions.values()) {
-		if (pending.timeoutId) clearTimeout(pending.timeoutId);
 		pending.reject(new Error(reason));
 	}
 	ctx.pendingQuestions.clear();
@@ -342,6 +350,7 @@ function handleAgentEvent(
 	ctx: SidecarContext,
 	sessionId: string,
 	event: AgentEvent,
+	teamRole?: "lead" | "teammate",
 ): void {
 	switch (event.type) {
 		case "content_start": {
@@ -448,11 +457,25 @@ function handleAgentEvent(
 			break;
 		}
 		case "done": {
-			cancelSidecarMistakeQuestions(ctx, sessionId, "Run ended");
-			const session = ctx.liveSessions.get(sessionId);
-			if (session) {
-				session.busy = false;
-				session.status = event.reason === "completed" ? "idle" : event.reason;
+			// Helpers report under the main job, which carries on without them.
+			if (!event.parentAgentId && teamRole !== "teammate") {
+				cancelSidecarJobRequests(ctx, sessionId, "Run ended");
+				const session = ctx.liveSessions.get(sessionId);
+				if (session) {
+					session.busy = false;
+					session.status = event.reason === "completed" ? "idle" : event.reason;
+				}
+				if (isLocalContext(ctx)) {
+					void recordJobFiles(ctx, sessionId)
+						.then((recorded) => {
+							if (recorded) sendEvent(ctx, "projects_changed", {});
+						})
+						.catch((error) =>
+							ctx.logger?.error?.("Could not note the files a job made", {
+								error,
+							}),
+						);
+				}
 			}
 			emitChunk(
 				ctx,
@@ -550,8 +573,8 @@ export function handleCoreSessionEvent(
 			break;
 		}
 		case "agent_event": {
-			const { sessionId, event: agentEvent } = event.payload;
-			handleAgentEvent(ctx, sessionId, agentEvent);
+			const { sessionId, event: agentEvent, teamRole } = event.payload;
+			handleAgentEvent(ctx, sessionId, agentEvent, teamRole);
 			break;
 		}
 		case "pending_prompts": {
@@ -586,6 +609,10 @@ export function handleCoreSessionEvent(
 				event.payload;
 			const session = ctx.liveSessions.get(sessionId);
 			markQueuedAttachmentsSubmitted(session, id);
+			// The job began just before this event arrived, unless this was added to
+			// one already running.
+			if (session && !(event.payload.delivery === "steer" && session.busy))
+				session.turnStartedAt = nowMs() - 1_000;
 			emitQueuedPromptStart(ctx, sessionId, session, {
 				promptId: id,
 				prompt,
@@ -608,7 +635,7 @@ export function handleCoreSessionEvent(
 		}
 		case "ended": {
 			const { sessionId, reason } = event.payload;
-			cancelSidecarMistakeQuestions(ctx, sessionId, "Session ended");
+			cancelSidecarJobRequests(ctx, sessionId, "Session ended");
 			const session = ctx.liveSessions.get(sessionId);
 			if (session) {
 				session.busy = false;
@@ -782,18 +809,6 @@ export function requestSidecarAskQuestion(
 
 	return new Promise<string>((resolve, reject) => {
 		const requestId = randomUUID();
-		const timeoutId = setTimeout(() => {
-			ctx.pendingQuestions.delete(requestId);
-			reject(
-				new Error(
-					`Ask question request timed out after ${ASK_QUESTION_TIMEOUT_MS}ms`,
-				),
-			);
-			sendEvent(ctx, "ask_question_cancelled", {
-				requestId,
-				reason: "timeout",
-			});
-		}, ASK_QUESTION_TIMEOUT_MS);
 		const pending: PendingAskQuestion = {
 			item: {
 				requestId,
@@ -805,9 +820,14 @@ export function requestSidecarAskQuestion(
 			},
 			resolve,
 			reject,
-			timeoutId,
 		};
 		ctx.pendingQuestions.set(requestId, pending);
+		noteOpenQuestion(ctx, sessionId, {
+			requestId,
+			question,
+			options: choices,
+			createdAt: pending.item.createdAt,
+		});
 		sendEvent(ctx, "ask_question_requested", pending.item);
 	});
 }
@@ -822,31 +842,171 @@ export function resolveSidecarAskQuestion(
 		return false;
 	}
 	ctx.pendingQuestions.delete(requestId);
-	if (pending.timeoutId) clearTimeout(pending.timeoutId);
+	forgetOpenQuestion(ctx, pending.item);
 	pending.resolve(answer);
 	return true;
 }
 
-/** Remove prompts before their session is stopped or replaced in the UI. */
-export function cancelSidecarMistakeQuestions(
+/**
+ * Remove everything a job was waiting for once it stops, ends or is replaced:
+ * nothing is listening for the answer any more. `keepNote` leaves the question
+ * saved, so it can still be answered by continuing the conversation.
+ */
+export function cancelSidecarJobRequests(
 	ctx: SidecarContext,
 	sessionId: string,
 	reason: string,
+	options: { keepNote?: boolean } = {},
 ): void {
 	for (const pending of ctx.pendingQuestions?.values() ?? []) {
-		if (
-			pending.item.sessionId !== sessionId ||
-			pending.item.context?.agentId !== "desktop-mistake-limit"
-		)
-			continue;
+		if (pending.item.sessionId !== sessionId) continue;
 		ctx.pendingQuestions.delete(pending.item.requestId);
-		if (pending.timeoutId) clearTimeout(pending.timeoutId);
+		if (!options.keepNote) forgetOpenQuestion(ctx, pending.item);
 		pending.reject(new Error(reason));
 		sendEvent(ctx, "ask_question_cancelled", {
 			requestId: pending.item.requestId,
 			reason,
 		});
 	}
+	for (const [requestId, pending] of ctx.pendingApprovals ?? []) {
+		// Cloud approvals have no owner and are settled remotely.
+		if (!pending.owner || pending.item.sessionId !== sessionId) continue;
+		ctx.pendingApprovals.delete(requestId);
+		void pending.resolve({ approved: false, reason });
+		sendEventToClient(ctx, pending.owner, "tool_approval_state", {
+			sessionId,
+			items: [],
+		});
+	}
+}
+
+function isLocalContext(ctx: SidecarContext): boolean {
+	return (
+		(ctx.activeEnvironmentId ?? LOCAL_ENVIRONMENT_ID) === LOCAL_ENVIRONMENT_ID
+	);
+}
+
+function noteOpenQuestion(
+	ctx: SidecarContext,
+	sessionId: string,
+	openQuestion: JobNote["openQuestion"],
+): void {
+	if (!isLocalContext(ctx)) return;
+	try {
+		patchJobNote(sessionId, { openQuestion });
+	} catch (error) {
+		// The question still waits; it only would not survive a restart.
+		ctx.logger?.error?.("Could not save an open question", { error });
+	}
+}
+
+function forgetOpenQuestion(
+	ctx: SidecarContext,
+	item: PendingAskQuestion["item"],
+): void {
+	if (!isLocalContext(ctx)) return;
+	if (readJobNote(item.sessionId).openQuestion?.requestId === item.requestId) {
+		noteOpenQuestion(ctx, item.sessionId, undefined);
+	}
+}
+
+export type NeedsYouItem = {
+	environmentId: string;
+	sessionId: string;
+	createdAt: string;
+} & (
+	| {
+			kind: "question";
+			requestId: string;
+			question: string;
+			options: string[];
+	  }
+	| { kind: "earlier-question"; question: string; options: string[] }
+	| {
+			kind: "permission";
+			requestId: string;
+			toolName: string;
+			input: unknown;
+	  }
+);
+
+/** Carrying on a conversation settles the question it was left with. */
+export function settleEarlierQuestion(
+	ctx: SidecarContext,
+	sessionId: string,
+): JobNote["openQuestion"] {
+	for (const { item } of ctx.pendingQuestions?.values() ?? [])
+		if (item.sessionId === sessionId) return undefined;
+	const { openQuestion } = readJobNote(sessionId);
+	if (!openQuestion) return undefined;
+	patchJobNote(sessionId, { openQuestion: undefined });
+	broadcastEvent(ctx, "ask_question_answered", { sessionId });
+	return openQuestion;
+}
+
+/** Puts back what a message cleared, because the message did not go out. */
+export function restoreJobNote(
+	ctx: SidecarContext,
+	sessionId: string,
+	cleared: JobNote,
+): void {
+	const current = readJobNote(sessionId);
+	const patch: JobNote = {};
+	if (cleared.undone && !current.undone) patch.undone = cleared.undone;
+	if (cleared.openQuestion && !current.openQuestion)
+		patch.openQuestion = cleared.openQuestion;
+	if (Object.keys(patch).length === 0) return;
+	patchJobNote(sessionId, patch);
+	if (patch.openQuestion)
+		broadcastEvent(ctx, "ask_question_requested", { sessionId });
+}
+
+/** Everything waiting for the person at `connection`, oldest first. */
+export function listNeedsYou(
+	ctx: SidecarContext,
+	connection: SidecarWebSocketClient,
+): NeedsYouItem[] {
+	const items: NeedsYouItem[] = [];
+	const asking = new Set<string>();
+	for (const scoped of getEnvironmentContexts(ctx)) {
+		const environmentId = scoped.activeEnvironmentId;
+		for (const { item } of scoped.pendingQuestions.values()) {
+			if (environmentId === LOCAL_ENVIRONMENT_ID) asking.add(item.sessionId);
+			items.push({
+				kind: "question",
+				environmentId,
+				requestId: item.requestId,
+				sessionId: item.sessionId,
+				createdAt: item.createdAt,
+				question: item.question,
+				options: item.options,
+			});
+		}
+		for (const { item, owner } of scoped.pendingApprovals.values()) {
+			if (owner && owner !== connection) continue;
+			items.push({
+				kind: "permission",
+				environmentId,
+				requestId: item.requestId,
+				sessionId: item.sessionId,
+				createdAt: item.createdAt,
+				toolName: item.toolName,
+				input: item.input,
+			});
+		}
+	}
+	for (const [sessionId, { openQuestion }] of Object.entries(listJobNotes())) {
+		if (!openQuestion || asking.has(sessionId)) continue;
+		items.push({
+			kind: "earlier-question",
+			environmentId: LOCAL_ENVIRONMENT_ID,
+			sessionId,
+			createdAt: openQuestion.createdAt,
+			question: openQuestion.question,
+			options: openQuestion.options,
+		});
+	}
+	return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 export function createSidecarRuntimeCapabilities(
@@ -861,10 +1021,59 @@ export function createSidecarRuntimeCapabilities(
 	};
 }
 
-function requestSidecarToolApproval(
+/** Conversations allowed to open web pages, until Nimble closes. */
+const webAllowed = new WeakMap<SidecarContext, Set<string>>();
+
+export function allowWebForConversation(
+	ctx: SidecarContext,
+	sessionId: string,
+): void {
+	const owner = getSidecarContextOwner(ctx);
+	const allowed = webAllowed.get(owner) ?? new Set();
+	webAllowed.set(owner, allowed.add(sessionId));
+}
+
+async function isSafeFileChange(
+	ctx: SidecarContext,
+	request: ToolApprovalRequest,
+): Promise<boolean> {
+	const session = ctx.liveSessions.get(request.sessionId);
+	const cwd = readWorkspacePath(session?.config);
+	if (!cwd || !session?.turnStartedAt || session.config.mode === "plan")
+		return false;
+	try {
+		return await mayRunWithoutAsking({
+			toolName: request.toolName,
+			input: request.input,
+			cwd,
+			project: findProjectByFolder(cwd),
+			hasUndoCopy: (targets) => hasUndoCopy(ctx, request.sessionId, targets),
+		});
+	} catch (error) {
+		ctx.logger?.error?.("Could not check a file change; asking", { error });
+		return false;
+	}
+}
+
+async function requestSidecarToolApproval(
 	ctx: SidecarContext,
 	request: ToolApprovalRequest,
 ): Promise<ToolApprovalResult> {
+	if (isLocalContext(ctx)) {
+		if (
+			request.toolName === "fetch_web_content" &&
+			webAllowed.get(getSidecarContextOwner(ctx))?.has(request.sessionId)
+		)
+			return { approved: true };
+		if (request.toolName === "editor" || request.toolName === "apply_patch") {
+			const session = ctx.liveSessions.get(request.sessionId);
+			const wasBusy = session?.busy;
+			const safe = await isSafeFileChange(ctx, request);
+			if (wasBusy && !session?.busy)
+				return { approved: false, reason: "The job was stopped" };
+			if (safe) return { approved: true };
+		}
+	}
 	const owner = [...ctx.wsClients].find(
 		(client) => client.data?.canApproveTools === true,
 	);

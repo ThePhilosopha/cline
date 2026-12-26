@@ -419,3 +419,49 @@ describe("desktopAppReducer", () => {
 		});
 	});
 });
+
+describe("project pages", () => {
+	const project = (
+		state: ReturnType<typeof createDesktopAppState<"General">>,
+		projectId?: string,
+		threadId = "spare",
+	) =>
+		desktopAppReducer(state, {
+			type: "select-environment-draft",
+			environmentId: "local",
+			threadId,
+			projectId,
+		});
+
+	it("Today does not reuse a project's draft", () => {
+		const start = createDesktopAppState("today", settingsSection, "local");
+		const inProject = project(start, "p1", "for-p1");
+		expect(inProject.navigation.current.activeThreadId).toBe("for-p1");
+		expect(inProject.threads.at(-1)?.projectId).toBe("p1");
+		const back = project(inProject);
+		expect(back.navigation.current.activeThreadId).toBe("today");
+		expect(project(back, "p1").navigation.current.activeThreadId).toBe(
+			"for-p1",
+		);
+		expect(project(back, "p2").navigation.current.activeThreadId).toBe("spare");
+	});
+
+	it("carries a reply to send once a conversation reopens", () => {
+		let state = createDesktopAppState("today", settingsSection, "local");
+		state = desktopAppReducer(state, {
+			type: "open-session",
+			session: createSession("old"),
+			environmentId: "local",
+			initialPromptDraft: "My answer: Warm",
+			sendInitialPrompt: true,
+		});
+		const threadId = state.navigation.current.activeThreadId;
+		const opened = () => state.threads.find(({ id }) => id === threadId);
+		expect(opened()?.sendInitialPrompt).toBe(true);
+		state = desktopAppReducer(state, {
+			type: "consume-initial-prompt-draft",
+			threadId,
+		});
+		expect(opened()?.sendInitialPrompt).toBeUndefined();
+	});
+});

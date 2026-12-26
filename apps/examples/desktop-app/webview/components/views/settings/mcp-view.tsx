@@ -60,7 +60,7 @@ import {
 	type MarketplaceLocalInstalledItemRenderContext,
 	MarketplaceView,
 } from "../marketplace-view";
-import { CommandBadge, PageFrame, PageHeader } from "../page-layout";
+import { PageFrame, PageHeader } from "../page-layout";
 import { subscribeToExtensionInventoryInvalidation } from "./extensions-view";
 
 type McpTransportType = "stdio" | "sse" | "streamableHttp";
@@ -726,7 +726,7 @@ export function McpServersContent({
 			</Button>
 			<Button size="sm" onClick={openCreateDialog}>
 				<Plus className="h-4 w-4" />
-				Add MCP Server
+				Add a tool
 			</Button>
 		</>
 	);
@@ -737,13 +737,12 @@ export function McpServersContent({
 				<PageHeader
 					description={
 						hasSettingsFile
-							? "Editing this list updates cline_mcp_settings.json."
-							: "No MCP settings file found yet. Add a server to create it."
+							? "Tools from other apps and services that Nimble can use."
+							: "No tools added yet."
 					}
-					title="MCP Servers"
+					title="Added tools"
 					meta={
 						<>
-							<CommandBadge>cline config mcp</CommandBadge>
 							<span className="rounded-md border border-border bg-background px-2 py-0.5 text-xs text-muted-foreground">
 								From settings file
 							</span>
@@ -755,8 +754,8 @@ export function McpServersContent({
 				<div className="mb-4 flex items-center justify-between gap-3">
 					<p className="text-sm text-muted-foreground">
 						{hasSettingsFile
-							? "Editing this list updates cline_mcp_settings.json."
-							: "No MCP settings file found yet. Add a server to create it."}
+							? "Tools from other apps and services that Nimble can use."
+							: "No tools added yet."}
 					</p>
 					<div className="flex shrink-0 items-center gap-2">
 						{headerActions}
@@ -765,7 +764,7 @@ export function McpServersContent({
 			)}
 
 			<div className="mb-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-				<span>MCP settings path:</span>
+				<span>Saved in:</span>
 				<Button
 					variant="link"
 					className="h-auto p-0 font-mono text-xs"
@@ -800,12 +799,12 @@ export function McpServersContent({
 				<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
 					<DialogHeader>
 						<DialogTitle>
-							{editorMode === "edit" ? "Edit MCP Server" : "Add MCP Server"}
+							{editorMode === "edit" ? "Edit tool" : "Add a tool"}
 						</DialogTitle>
 						<DialogDescription>
 							{editorMode === "edit"
-								? "Update the MCP server stored in "
-								: "The server is saved to "}
+								? "Change the tool saved in "
+								: "The tool is saved in "}
 							<code className="font-mono">
 								{settingsPath || "cline_mcp_settings.json"}
 							</code>
@@ -815,7 +814,7 @@ export function McpServersContent({
 
 					<div className="grid gap-4">
 						<div className="grid gap-2">
-							<Label htmlFor="mcp-name">Server name</Label>
+							<Label htmlFor="mcp-name">Name</Label>
 							<Input
 								id="mcp-name"
 								value={formState.name}
@@ -830,7 +829,7 @@ export function McpServersContent({
 						</div>
 
 						<div className="grid gap-2">
-							<Label>Server type</Label>
+							<Label>Type</Label>
 							<RadioGroup
 								className="grid gap-2"
 								value={serverTypeOf(formState.transportType)}
@@ -967,7 +966,7 @@ export function McpServersContent({
 						) : (
 							<>
 								<div className="grid gap-2">
-									<Label htmlFor="mcp-url">Server URL</Label>
+									<Label htmlFor="mcp-url">Web address</Label>
 									<Input
 										id="mcp-url"
 										value={formState.url}
@@ -1087,7 +1086,7 @@ export function McpServersContent({
 										disabled: !enabled,
 									}))
 								}
-								aria-label="Enable MCP server"
+								aria-label="Use this tool"
 							/>
 						</div>
 
@@ -1114,7 +1113,7 @@ export function McpServersContent({
 								? "Saving..."
 								: editorMode === "edit"
 									? "Save changes"
-									: "Add server"}
+									: "Add tool"}
 						</Button>
 					</DialogFooter>
 				</DialogContent>
@@ -1130,11 +1129,11 @@ export function McpServersContent({
 			>
 				<AlertDialogContent>
 					<AlertDialogHeader>
-						<AlertDialogTitle>Delete MCP Server</AlertDialogTitle>
+						<AlertDialogTitle>Remove tool</AlertDialogTitle>
 						<AlertDialogDescription>
 							{deleteTarget
-								? `Delete MCP server "${deleteTarget.name}" from settings?`
-								: "Delete this MCP server from settings?"}
+								? `Remove “${deleteTarget.name}” from Nimble?`
+								: "Remove this tool from Nimble?"}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>

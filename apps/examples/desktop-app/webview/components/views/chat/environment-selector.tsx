@@ -66,7 +66,9 @@ export function buildEnvironmentSelectorModel(
 
 	return {
 		activeKind: localSelected ? "local" : "remote",
-		activeLabel: activeRemote?.label ?? (localSelected ? "This computer" : "Another computer"),
+		activeLabel:
+			activeRemote?.label ??
+			(localSelected ? "This computer" : "Another computer"),
 		local: {
 			id: LOCAL_WORKSPACE_ENVIRONMENT_ID,
 			label: "This computer",

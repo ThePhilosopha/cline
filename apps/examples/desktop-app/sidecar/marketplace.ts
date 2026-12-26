@@ -22,6 +22,7 @@ import {
 	installPlugin as installCorePlugin,
 	type MarketplaceActionResult,
 	type MarketplaceEntryInput,
+	resolveSkillsCliScope,
 	resolveSkillsConfigSearchPaths,
 	resolveWorkflowsConfigSearchPaths,
 	SKILLS_CLI_PACKAGE,
@@ -31,6 +32,7 @@ import {
 import {
 	discoverPluginModulePaths,
 	resolveClineDir,
+	resolvePrivateAgentsHome,
 } from "@cline/shared/storage";
 import type { JsonRecord } from "./types";
 
@@ -669,12 +671,22 @@ function getSkillInstallCandidates(entry: MarketplaceInstallInput): string[] {
 function getGlobalSkillPaths(skillName: string): string[] {
 	return [
 		join(resolveClineDir(), "skills", skillName, "SKILL.md"),
-		join(resolveHomeDir(), ".agents", "skills", skillName, "SKILL.md"),
+		join(
+			resolvePrivateAgentsHome() ?? resolveHomeDir(),
+			".agents",
+			"skills",
+			skillName,
+			"SKILL.md",
+		),
 	].filter((path, index, paths) => paths.indexOf(path) === index);
 }
 
 function ensureGlobalSkillsDirWritable(): void {
-	const skillsDir = join(resolveHomeDir(), ".agents", "skills");
+	const skillsDir = join(
+		resolvePrivateAgentsHome() ?? resolveHomeDir(),
+		".agents",
+		"skills",
+	);
 	try {
 		mkdirSync(skillsDir, { recursive: true });
 		const probePath = join(
@@ -686,7 +698,7 @@ function ensureGlobalSkillsDirWritable(): void {
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
 		throw new Error(
-			`Cannot install skill globally because ~/.agents/skills is not writable: ${message}`,
+			`Cannot install skill globally because ${skillsDir} is not writable: ${message}`,
 		);
 	}
 }
@@ -787,16 +799,20 @@ async function installSkill(
 		};
 	}
 	ensureGlobalSkillsDirWritable();
-	const result = await spawnCommand("npx", [
+	const scope = resolveSkillsCliScope();
+	const commandArgs = [
 		"-y",
 		SKILLS_CLI_PACKAGE,
 		"add",
 		...(entry.install.args ?? []),
-		"-g",
+		...scope.args,
 		"-a",
 		"cline",
 		"-y",
-	]);
+	];
+	const result = await (scope.cwd
+		? spawnCommand("npx", commandArgs, { cwd: scope.cwd })
+		: spawnCommand("npx", commandArgs));
 	const output = commandOutput(result);
 	const missingGitHint = /\bspawn\s+git\s+ENOENT\b/i.test(output ?? "")
 		? "Git is required to install this skill. Install Git, make sure it is on PATH, and retry.\n"
@@ -919,8 +935,7 @@ export async function uninstallMarketplaceEntry(
 			deleteMcpServer: async (name) => {
 				mcpDetails = { ...(await requireMcpApi(options.mcp).delete(name)) };
 			},
-			spawnCommand: (command, commandArgs) =>
-				spawnCommand(command, commandArgs),
+			spawnCommand,
 		},
 	);
 	return {

@@ -31,6 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { desktopClient } from "@/lib/desktop-client";
 import type { MarketplacePrimitiveType } from "@/lib/marketplace";
+import { plainActionDetail, plainActionName } from "@/lib/plain-actions";
 import { cn } from "@/lib/utils";
 import {
 	MarketplaceEntrySetupDetails,
@@ -38,7 +39,7 @@ import {
 	type MarketplaceLocalInstalledItemRenderContext,
 	MarketplaceView,
 } from "../marketplace-view";
-import { CommandBadge, PageFrame, PageHeader } from "../page-layout";
+import { PageFrame, PageHeader } from "../page-layout";
 import { WebSearchProviderGuidance } from "./web-search-provider-guidance";
 
 export type CustomizationSection =
@@ -53,21 +54,11 @@ export type CustomizationSection =
 const sectionDescriptions: Record<CustomizationSection, string> = {
 	Rules: "Review project and global rule files that shape Nimble behavior.",
 	Hooks: "Inspect hook configuration and recent execution status.",
-	MCP: "Manage installed MCP servers and add new servers from the marketplace.",
+	MCP: "Manage added tools and find new ones in the marketplace.",
 	Skills: "Manage installed skills and add new skills from the marketplace.",
 	Agents: "Review configured agents discovered from local settings.",
 	Plugins: "Manage installed plugins and add new plugins from the marketplace.",
-	Tools: "Inspect built-in tools and tools contributed by plugins.",
-};
-
-const sectionCommands: Record<CustomizationSection, string> = {
-	Rules: "cline config rules",
-	Hooks: "cline config hooks",
-	MCP: "cline mcp install",
-	Skills: "cline skill",
-	Agents: "cline config agents",
-	Plugins: "cline plugin",
-	Tools: "cline config tools",
+	Tools: "Choose what Nimble is able to do.",
 };
 
 type RuleItem = {
@@ -155,6 +146,7 @@ function toolMatchesQuery(tool: ToolItem, normalizedQuery: string): boolean {
 	}
 	const haystacks = [
 		tool.name,
+		plainActionName(tool.name),
 		tool.description,
 		tool.pluginName,
 		tool.path,
@@ -1207,7 +1199,7 @@ export function CustomizationSectionView({
 			{ label: "Rules", items: plugin.contributions?.rules ?? [] },
 			{ label: "Hooks", items: plugin.contributions?.hooks ?? [] },
 			{ label: "Commands", items: plugin.contributions?.commands ?? [] },
-			{ label: "MCP servers", items: plugin.contributions?.mcpServers ?? [] },
+			{ label: "Added tools", items: plugin.contributions?.mcpServers ?? [] },
 			{ label: "Providers", items: plugin.contributions?.providers ?? [] },
 			{
 				label: "Capabilities",
@@ -1426,7 +1418,6 @@ export function CustomizationSectionView({
 				<PageHeader
 					description={sectionDescriptions[activeTab]}
 					title={activeTab}
-					meta={<CommandBadge>{sectionCommands[activeTab]}</CommandBadge>}
 					actions={refreshButton}
 				/>
 			) : (
@@ -1753,10 +1744,10 @@ export function CustomizationSectionView({
 					<div className="relative mb-6 block">
 						<Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 						<Input
-							aria-label="Search tools"
+							aria-label="Search actions"
 							className="h-10 pl-8"
 							onChange={(event) => setToolsSearchQuery(event.target.value)}
-							placeholder="Search tools"
+							placeholder="Search actions"
 							value={toolsSearchQuery}
 						/>
 					</div>
@@ -1764,7 +1755,7 @@ export function CustomizationSectionView({
 					<div className="mb-6 grid gap-3">
 						<div className="flex items-center justify-between gap-3">
 							<h3 className="text-base font-semibold text-foreground">
-								BuiltIn Tools{" "}
+								Built in{" "}
 								<span className="text-muted-foreground">
 									{filteredBuiltinTools.length}
 								</span>
@@ -1787,8 +1778,8 @@ export function CustomizationSectionView({
 									id="builtin-tools-toggle-all"
 									aria-label={
 										allBuiltinToolsEnabled
-											? "Disable all builtin tools"
-											: "Enable all builtin tools"
+											? "Disable all built-in actions"
+											: "Enable all built-in actions"
 									}
 								/>
 								<label
@@ -1811,7 +1802,7 @@ export function CustomizationSectionView({
 											<div className="flex min-w-0 items-center gap-2">
 												<Wrench className="h-4 w-4 shrink-0 text-primary" />
 												<h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
-													{tool.name}
+													{plainActionName(tool.name)}
 												</h3>
 												<Switch
 													checked={tool.enabled}
@@ -1819,24 +1810,19 @@ export function CustomizationSectionView({
 														void setToolEnabled(tool);
 													}}
 													disabled={isToggling}
-													aria-label={`Toggle ${tool.name}`}
+													aria-label={`Allow: ${plainActionName(tool.name)}`}
 												/>
 											</div>
 											<p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
-												{tool.description?.trim() ||
-													"No description available."}
+												{plainActionDetail(tool.id) ??
+													(tool.description?.trim() ||
+														"No description available.")}
 											</p>
 											{tool.id === "web_search" && (
 												<WebSearchProviderGuidance
 													onOpenModelProviders={onOpenModelProviders}
 												/>
 											)}
-											{!!tool.headlessToolNames?.length &&
-												tool.headlessToolNames?.length > 1 && (
-													<p className="truncate text-xs font-mono text-muted-foreground">
-														{tool.headlessToolNames.join(", ")}
-													</p>
-												)}
 										</div>
 									);
 								})(),
@@ -1844,8 +1830,8 @@ export function CustomizationSectionView({
 							{filteredBuiltinTools.length === 0 && (
 								<p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
 									{builtinTools.length === 0
-										? "No builtin tools found."
-										: "No tools match your search."}
+										? "No built-in actions found."
+										: "No actions match your search."}
 								</p>
 							)}
 						</div>
@@ -1854,7 +1840,7 @@ export function CustomizationSectionView({
 					<div className="grid gap-3">
 						<div className="flex items-center justify-between gap-3">
 							<h3 className="text-base font-semibold text-foreground">
-								Plugin Tools{" "}
+								From plugins{" "}
 								<span className="text-muted-foreground">
 									{filteredPluginTools.length}
 								</span>
@@ -1877,8 +1863,8 @@ export function CustomizationSectionView({
 									id="plugin-tools-toggle-all"
 									aria-label={
 										allPluginToolsEnabled
-											? "Disable all plugin tools"
-											: "Enable all plugin tools"
+											? "Disable all plugin actions"
+											: "Enable all plugin actions"
 									}
 								/>
 								<label
@@ -1901,7 +1887,7 @@ export function CustomizationSectionView({
 											<div className="flex min-w-0 items-center gap-2">
 												<Wrench className="h-4 w-4 shrink-0 text-primary" />
 												<h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
-													{tool.name}
+													{plainActionName(tool.name)}
 												</h3>
 												{tool.pluginName && (
 													<Badge
@@ -1918,7 +1904,7 @@ export function CustomizationSectionView({
 														void setToolEnabled(tool);
 													}}
 													disabled={isToggling}
-													aria-label={`Toggle ${tool.name}`}
+													aria-label={`Allow: ${plainActionName(tool.name)}`}
 												/>
 											</div>
 											<p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
@@ -1933,7 +1919,7 @@ export function CustomizationSectionView({
 								<p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
 									{pluginTools.length === 0
 										? "No plugin tools found."
-										: "No tools match your search."}
+										: "No actions match your search."}
 								</p>
 							)}
 						</div>

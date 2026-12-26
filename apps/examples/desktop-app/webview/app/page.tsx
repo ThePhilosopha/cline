@@ -17,6 +17,14 @@ import {
 import { AgentHeader } from "@/components/agent-header";
 import { AgentSidebar } from "@/components/agent-sidebar";
 import { ClineProviderStageNotice } from "@/components/cline-provider-stage-notice";
+import { ContinueList } from "@/components/home/continue-list";
+import { NeedsYou } from "@/components/home/needs-you";
+import { ProjectDialog } from "@/components/home/project-dialog";
+import { forProject } from "@/components/home/project-folders";
+import { ProjectHeading, ProjectPanels } from "@/components/home/project-page";
+import { ProjectPicker } from "@/components/home/project-picker";
+import { ProjectsView } from "@/components/home/projects-view";
+import { TodayHeading, TodayPanels } from "@/components/home/today";
 import { HubStartupScreen } from "@/components/hub-startup-screen";
 import { HubUpdateRequiredDialog } from "@/components/hub-update-required-dialog";
 import { NimbleBackdrop } from "@/components/nimble/nimble-backdrop";
@@ -53,6 +61,7 @@ import {
 	CloudHandoffStatus,
 } from "@/components/views/chat/cloud-handoff";
 import { EnvironmentSelector } from "@/components/views/chat/environment-selector";
+import { JOBS, StartPanelTop } from "@/components/views/chat/job-tiles";
 import { RemoteDirectoryPicker } from "@/components/views/chat/remote-directory-picker";
 import { WelcomeScreen } from "@/components/views/chat/welcome-chat";
 import { WelcomeSetupNotice } from "@/components/views/chat/welcome-setup-notice";
@@ -85,6 +94,14 @@ import { checkForUpdateAndNotify, useAppUpdate } from "@/hooks/use-app-update";
 import { useChatSession } from "@/hooks/use-chat-session";
 import { useFeatureFlags } from "@/hooks/use-feature-flags";
 import { useHubStartup } from "@/hooks/use-hub-startup";
+import { useJobUndo } from "@/hooks/use-job-undo";
+import { type NeedsYouItem, useNeedsYou } from "@/hooks/use-needs-you";
+import {
+	type Projects,
+	type ProjectSummary,
+	useProjectAttachments,
+	useProjects,
+} from "@/hooks/use-projects";
 import { PromptDraftCache, usePromptDraft } from "@/hooks/use-prompt-draft";
 import { useRemoteEnvironmentBootstrap } from "@/hooks/use-remote-environment-bootstrap";
 import { useSessionAgents } from "@/hooks/use-session-agents";
@@ -199,11 +216,8 @@ import {
 } from "@/lib/whats-new";
 import type { WhatsNewRelease } from "@/lib/whats-new-content";
 import {
-	readWorkInFromWindow,
 	startsNewThread,
 	TASK_WORKTREE_DELETE_WARNING,
-	type WorkIn,
-	writeWorkInToWindow,
 } from "@/lib/work-in-selection";
 import type { RemoteWorkspaceEnvironment } from "@/lib/workspace-environment";
 import { readWorkspacePanelWidth } from "@/lib/workspace-panel";
@@ -373,7 +387,33 @@ type OpenSessionOptions = {
 	environmentId?: string;
 	silent?: boolean;
 	expectedActiveThreadId?: string;
+	/** A reply to send once the conversation is open. */
+	reply?: string;
 };
+
+/** What Today and a project's page show around the request box. */
+type HomeContext = {
+	/** Set on a project's page. */
+	project?: ProjectSummary;
+	projects: Projects;
+	needsYou: ReturnType<typeof useNeedsYou>;
+	history: Pick<
+		ReturnType<typeof useSessionHistory>,
+		"threads" | "hasLoadedHistory" | "mayHaveMoreSessions"
+	>;
+	/** False while another screen covers this one. */
+	visible: boolean;
+	onLoadOlder: () => void;
+	onOpenThread: (threadId: string) => void;
+	onOpenItem: (item: NeedsYouItem) => void;
+	onCreateProject: () => void;
+	onShowProjects: () => void;
+};
+
+const pickLocalFolder = () =>
+	desktopClient.invoke<string | null>("pick_workspace_directory", {
+		environmentId: LOCAL_WORKSPACE_ENVIRONMENT_ID,
+	});
 
 function CloudProvisioningPane({ phase }: { phase: string }) {
 	return (
@@ -702,13 +742,17 @@ function App() {
 	const handleNewThread = useCallback(() => {
 		createThreadForEnvironment(activeEnvironmentId);
 	}, [activeEnvironmentId, createThreadForEnvironment]);
-	const selectEnvironmentDraft = useCallback((environmentId: string) => {
-		dispatchApp({
-			type: "select-environment-draft",
-			environmentId,
-			threadId: makeThreadId(),
-		});
-	}, []);
+	const selectEnvironmentDraft = useCallback(
+		(environmentId: string, projectId?: string) => {
+			dispatchApp({
+				type: "select-environment-draft",
+				environmentId,
+				threadId: makeThreadId(),
+				projectId,
+			});
+		},
+		[],
+	);
 	const handleSelectEnvironment = useCallback(
 		async (environmentId: string) => {
 			environmentSelectionRevision.current += 1;
@@ -877,6 +921,7 @@ function App() {
 			session: SessionHistoryItem,
 			initialPromptDraft?: string,
 			initialAttachments?: File[],
+			sendInitialPrompt?: boolean,
 		): Promise<HandoffOpenResult> => {
 			if (initialAttachments) {
 				const thread = threadsRef.current.find(
@@ -900,6 +945,7 @@ function App() {
 				session,
 				environmentId: session.environmentId,
 				initialPromptDraft,
+				sendInitialPrompt,
 				initialAttachments,
 			});
 			return { opened: true };
@@ -966,11 +1012,13 @@ function App() {
 		? "onboarding"
 		: view === "settings"
 			? "settings"
-			: view === "sessions"
-				? "sessions"
+			: view === "sessions" || view === "projects"
+				? view
 				: activeThread?.historySession || activeThread?.hasStarted
 					? `chat:${activeThread.id}`
-					: "chat:welcome";
+					: activeThread?.projectId
+						? `project:${activeThread.projectId}`
+						: "chat:welcome";
 	useReportNimbleScreen(nimbleScreenKey);
 	// A thread opened from history carries its session record; one started
 	// fresh in the app only has the runtime session id bound by thread-started.
@@ -986,14 +1034,19 @@ function App() {
 	const activeLocationRef = useRef(appState.navigation.current);
 	activeLocationRef.current = appState.navigation.current;
 	const handleHome = useCallback(() => {
-		if (activeThread?.historySession || activeThread?.hasStarted) {
-			selectEnvironmentDraft(activeEnvironmentId);
-			requestPromptInputFocus();
-			return;
-		}
-		navigateWith({ view: "chat" });
+		selectEnvironmentDraft(activeEnvironmentId);
 		requestPromptInputFocus();
-	}, [activeThread, activeEnvironmentId, selectEnvironmentDraft, navigateWith]);
+	}, [activeEnvironmentId, selectEnvironmentDraft]);
+	const projects = useProjects();
+	const [creatingProject, setCreatingProject] = useState(false);
+	const openProject = useCallback(
+		(projectId: string) => {
+			// Projects are folders on this computer.
+			selectEnvironmentDraft(LOCAL_WORKSPACE_ENVIRONMENT_ID, projectId);
+			requestPromptInputFocus();
+		},
+		[selectEnvironmentDraft],
+	);
 	const handleViewChange = useCallback(
 		(nextView: DesktopAppView) => {
 			navigateWith({ view: nextView });
@@ -1007,6 +1060,20 @@ function App() {
 		activeThread !== undefined &&
 		!activeThread.hasStarted &&
 		!activeThread.historySession;
+	const activeProject =
+		newTaskActive && activeThread.projectId
+			? projects.projects.find(({ id }) => id === activeThread.projectId)
+			: undefined;
+	// Going back can lead to a project that has been removed since.
+	const projectGone =
+		newTaskActive &&
+		Boolean(activeThread.projectId) &&
+		!activeProject &&
+		!projects.isLoading &&
+		!projects.error;
+	useEffect(() => {
+		if (projectGone) navigateWith({ view: "projects" });
+	}, [navigateWith, projectGone]);
 	const handleSettingsSectionChange = useCallback(
 		(section: SettingsSection) => {
 			navigateWith({ settingsSection: section, view: "settings" });
@@ -1098,8 +1165,9 @@ function App() {
 			if (cachedSession) {
 				return await handleOpenSession(
 					cachedSession,
-					options.draft?.text,
+					options.reply ?? options.draft?.text,
 					options.draft?.attachments,
+					options.reply !== undefined,
 				);
 			}
 			try {
@@ -1111,7 +1179,7 @@ function App() {
 					},
 				);
 				if (!session) {
-					throw new Error("The session for this run is no longer available.");
+					throw new Error("That conversation is no longer available.");
 				}
 				if (
 					!isExpectedHandoffSourceActive(
@@ -1132,13 +1200,14 @@ function App() {
 				}
 				return await handleOpenSession(
 					session,
-					options.draft?.text,
+					options.reply ?? options.draft?.text,
 					options.draft?.attachments,
+					options.reply !== undefined,
 				);
 			} catch (error) {
 				if (!options.silent) {
 					toast({
-						title: "Unable to open run",
+						title: "Could not open the conversation",
 						description: humanizeCloudSessionError(
 							error instanceof Error ? error.message : String(error),
 						),
@@ -1156,6 +1225,34 @@ function App() {
 		},
 		[handleOpenSessionById],
 	);
+	const continueEarlier = useCallback(
+		async (item: NeedsYouItem, message: string) => {
+			const result = await handleOpenSessionById(item.sessionId, {
+				environmentId: item.environmentId,
+				reply: message,
+				silent: true,
+			});
+			if (!result?.opened)
+				throw new Error("That conversation could not be opened.");
+		},
+		[handleOpenSessionById],
+	);
+	const needsYou = useNeedsYou({ onContinue: continueEarlier });
+	const home: HomeContext = {
+		project: activeProject,
+		projects,
+		needsYou,
+		history: sessionHistory,
+		visible: view === "chat",
+		onLoadOlder: () => void sessionHistory.loadOlderSessions(),
+		onOpenThread: sessionHistory.openThread,
+		onOpenItem: (item) =>
+			void handleOpenSessionById(item.sessionId, {
+				environmentId: item.environmentId,
+			}),
+		onCreateProject: () => setCreatingProject(true),
+		onShowProjects: () => handleViewChange("projects"),
+	};
 	const handoffLifecycleRef = useRef<HandoffLifecycle | null>(null);
 	if (handoffLifecycleRef.current === null) {
 		handoffLifecycleRef.current = createHandoffLifecycle({
@@ -1329,6 +1426,15 @@ function App() {
 						</Sidebar>
 						<SidebarInset className="min-h-0 min-w-0 overflow-hidden bg-transparent">
 							<NimbleTopBar
+								current={
+									view === "projects" ||
+									(newTaskActive && activeThread.projectId)
+										? "projects"
+										: newTaskActive
+											? "today"
+											: undefined
+								}
+								waiting={needsYou.items.length}
 								onHome={handleHome}
 								onViewChange={handleViewChange}
 								view={view}
@@ -1342,17 +1448,20 @@ function App() {
 										/>
 									) : activeThread ? (
 										<div
-											aria-hidden={view === "settings" ? true : undefined}
-											className="flex min-h-0 flex-1 flex-col"
-											inert={view === "settings" ? true : undefined}
+											// Covered, not unmounted: a running conversation goes on.
+											aria-hidden={view === "chat" ? undefined : true}
+											className={cn(
+												"flex min-h-0 flex-1 flex-col",
+												view !== "chat" && "invisible",
+											)}
+											inert={view !== "chat"}
 										>
 											<ChatThreadPane
 												key={`${activeThread.id}:${activeThread.environmentId}`}
-												recent={sessionHistory.threads.slice(0, 3)}
-												onOpenRecent={sessionHistory.openThread}
-												stageNoticeVisible={
-													view !== "settings" && !showOnboarding
-												}
+												home={home}
+												projectId={activeThread.projectId}
+												sendInitialPrompt={activeThread.sendInitialPrompt}
+												stageNoticeVisible={view === "chat" && !showOnboarding}
 												handoffUiState={handoffUiState}
 												onHandoffUiAction={dispatchHandoffUi}
 												environmentId={activeThread.environmentId}
@@ -1439,6 +1548,23 @@ function App() {
 											/>
 										</div>
 									) : null}
+									{view === "projects" ? (
+										<div className="absolute inset-0 z-20 overflow-y-auto">
+											<ProjectsView
+												error={projects.error}
+												historyComplete={
+													sessionHistory.hasLoadedHistory &&
+													!sessionHistory.mayHaveMoreSessions
+												}
+												isLoading={projects.isLoading}
+												items={needsYou.items}
+												onCreate={() => setCreatingProject(true)}
+												onOpen={openProject}
+												projects={projects.projects}
+												threads={sessionHistory.threads}
+											/>
+										</div>
+									) : null}
 									{view === "settings" ? (
 										<div className="absolute inset-0 z-30 bg-background text-foreground">
 											<SettingsView
@@ -1516,6 +1642,15 @@ function App() {
 				onOpenSession={openSessionFromNavigation}
 				open={commandBarOpen && !showOnboarding}
 			/>
+			{creatingProject ? (
+				<ProjectDialog
+					onClose={() => setCreatingProject(false)}
+					onPickFolder={pickLocalFolder}
+					onSave={async (input) =>
+						openProject((await projects.create(input)).id)
+					}
+				/>
+			) : null}
 			{remoteDirectoryPicker ? (
 				<RemoteDirectoryPicker
 					environmentId={remoteDirectoryPicker.id}
@@ -1569,11 +1704,14 @@ function ChatThreadPane({
 	handoffUiState,
 	onHandoffUiAction,
 	terminal,
-	recent,
-	onOpenRecent,
+	home,
+	projectId,
+	sendInitialPrompt,
 }: {
-	recent: ReadonlyArray<{ id: string; title: string }>;
-	onOpenRecent: (id: string) => void;
+	home: HomeContext;
+	projectId?: string;
+	/** Send the initial prompt instead of leaving it in the request box. */
+	sendInitialPrompt?: boolean;
 	threadId: string;
 	promptDrafts: PromptDraftCache;
 	environmentId: string;
@@ -1627,6 +1765,12 @@ function ChatThreadPane({
 		onHeightChange: (height: number) => void;
 	};
 }) {
+	const isLocal = environmentId === LOCAL_WORKSPACE_ENVIRONMENT_ID;
+	// Today starts in no folder and a project in its own; a reopened
+	// conversation brings its folder along.
+	const [startFolder] = useState(() =>
+		isLocal && !historySession ? (home.project?.folder ?? "") : undefined,
+	);
 	const {
 		sessionId,
 		status,
@@ -1661,7 +1805,7 @@ function ChatThreadPane({
 		reset,
 		abort,
 		hydrateSession,
-	} = useChatSession(environmentId);
+	} = useChatSession(environmentId, startFolder);
 	// Bind the runtime session to the thread so deleting it elsewhere (e.g.
 	// the sidebar) can close this pane even when it was not opened from history.
 	useEffect(() => {
@@ -1679,12 +1823,8 @@ function ChatThreadPane({
 		setPromptInput,
 		handlePromptInputChange,
 	} = usePromptDraft(promptDrafts, threadId);
-	const [workInSelection, setWorkInSelection] =
-		useState<WorkIn>(readWorkInFromWindow);
-	const setWorkIn = useCallback((next: WorkIn) => {
-		setWorkInSelection(next);
-		writeWorkInToWindow(next);
-	}, []);
+	const [job, setJob] = useState<number | null>(null);
+	const [replyToSend, setReplyToSend] = useState<string | null>(null);
 	// The Changes pane and the Files + Git panel share the right-hand column.
 	const [workspacePanel, setWorkspacePanel] = useState<
 		"changes" | "files" | null
@@ -1778,17 +1918,6 @@ function ChatThreadPane({
 	// for the local environment. The choice also only holds while the
 	// workspace is a git repo; a plain folder (or pending discovery) silently
 	// falls back to running locally.
-	const canWorkInWorktree =
-		environmentId === LOCAL_WORKSPACE_ENVIRONMENT_ID &&
-		config.executionTarget !== "cloud" &&
-		historySession?.origin !== "cloud";
-	const workIn: WorkIn =
-		canWorkInWorktree &&
-		workInSelection === "worktree" &&
-		gitBranch &&
-		gitBranch !== "no-git"
-			? "worktree"
-			: "local";
 	const [providerCredentials, setProviderCredentials] = useState<
 		Record<string, { apiKey: string; auth?: ProviderAuthInfo }>
 	>(() => readProviderCatalogSnapshot()?.credentials ?? {});
@@ -1887,28 +2016,6 @@ function ChatThreadPane({
 		terminal !== undefined &&
 		!isCloudSession &&
 		environmentId === LOCAL_WORKSPACE_ENVIRONMENT_ID;
-	const terminalTitle = terminal?.shortcut
-		? `Toggle terminal (${terminal.shortcut})`
-		: "Toggle terminal";
-	const terminalToggle =
-		terminalEnabled && terminal ? (
-			<Button
-				aria-label={terminal.open ? "Hide terminal" : "Show terminal"}
-				aria-pressed={terminal.open}
-				className={cn(
-					"inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/80 px-3 py-1.5 text-sm font-medium text-foreground hover:bg-surface-hover",
-					terminal.open && "border-primary/40 bg-primary/10",
-				)}
-				onClick={terminal.onToggle}
-				size="sm"
-				title={terminalTitle}
-				type="button"
-				variant="ghost"
-			>
-				<SquareTerminal className="size-3.5" />
-				Terminal
-			</Button>
-		) : undefined;
 	// Threads opened on Cloud have no captured Local config.
 	const localConfigRef = useRef<Pick<
 		ChatSessionConfig,
@@ -2348,13 +2455,16 @@ function ChatThreadPane({
 		const hasInitialComposerState =
 			initialPromptDraft !== undefined || initialAttachments !== undefined;
 		if (hasInitialComposerState) {
+			if (sendInitialPrompt && initialPromptDraft)
+				setReplyToSend(initialPromptDraft);
+			// A reply is sent on its own and leaves the request box alone.
 			const preserveComposer =
-				historySession.origin === "cloud" &&
+				(sendInitialPrompt || historySession.origin === "cloud") &&
 				Boolean(
 					draftRef.current.text.trim() || draftRef.current.attachments.length,
 				);
 			if (!preserveComposer) {
-				setPromptInput(initialPromptDraft ?? "");
+				setPromptInput(sendInitialPrompt ? "" : (initialPromptDraft ?? ""));
 				setPendingAttachments(
 					initialAttachments ? [...initialAttachments] : [],
 				);
@@ -2379,11 +2489,34 @@ function ChatThreadPane({
 		initialAttachments,
 		initialPromptDraft,
 		onInitialPromptDraftConsumed,
+		sendInitialPrompt,
 		sessionId,
 		setPendingAttachments,
 		setPromptInput,
 		threadId,
 	]);
+	const canSendReply =
+		replyToSend !== null &&
+		!isHydratingSession &&
+		sessionId === historySession?.sessionId &&
+		chatTransportState === "connected" &&
+		workspaceTrust.status === "trusted";
+	useEffect(() => {
+		if (!canSendReply || replyToSend === null) return;
+		setReplyToSend(null);
+		void sendPrompt(replyToSend, []).then((taken) => {
+			if (taken) return;
+			// Hand the reply back beside anything already being written.
+			const written = draftRef.current.text.trim();
+			setPromptInput(written ? `${written}\n\n${replyToSend}` : replyToSend);
+		});
+	}, [canSendReply, draftRef, replyToSend, sendPrompt, setPromptInput]);
+
+	const projectFolder = home.project?.folder;
+	useEffect(() => {
+		// "Find the folder" moves the page to the project's new place.
+		if (projectFolder) setWorkspacePath(projectFolder);
+	}, [projectFolder, setWorkspacePath]);
 
 	const isNewThread = startsNewThread(sessionId, messages);
 
@@ -2687,6 +2820,10 @@ function ChatThreadPane({
 		],
 	);
 
+	const handleAddFiles = useProjectAttachments(
+		home.project?.folderFound ? home.project.id : undefined,
+		handleAttachFiles,
+	);
 	const handleSend = useCallback(
 		async (prompt: string) => {
 			const trimmed = prompt.trim();
@@ -2708,9 +2845,7 @@ function ChatThreadPane({
 			const toSend = [...pendingAttachments];
 			setPendingAttachments([]);
 			const restorePrompt = clearPromptForSend();
-			const promptTaken = await sendPrompt(trimmed, toSend, {
-				inNewWorktree: workIn === "worktree" && isNewThread,
-			});
+			const promptTaken = await sendPrompt(trimmed, toSend);
 			// The prompt never reached the runtime (e.g. the provider connection
 			// failed): hand it back so the user can fix the provider and resend
 			// without retyping, but only if this pane still owns the unchanged draft.
@@ -2723,7 +2858,6 @@ function ChatThreadPane({
 			config.repoUrl,
 			handleAttachFiles,
 			isCloudSession,
-			isNewThread,
 			onThreadStarted,
 			pendingAttachments,
 			prepareHandoff,
@@ -2732,7 +2866,6 @@ function ChatThreadPane({
 			setPendingAttachments,
 			threadId,
 			cloudAgentsEnabled,
-			workIn,
 		],
 	);
 
@@ -2763,8 +2896,8 @@ function ChatThreadPane({
 		[removePromptInQueue],
 	);
 	const handleApproveToolApproval = useCallback(
-		(requestId: string) => {
-			void approveToolApproval(requestId);
+		(requestId: string, forConversation: boolean) => {
+			void approveToolApproval(requestId, forConversation);
 		},
 		[approveToolApproval],
 	);
@@ -2776,7 +2909,7 @@ function ChatThreadPane({
 	);
 	const handleAnswerAskQuestion = useCallback(
 		(requestId: string, answer: string) => {
-			void answerAskQuestion(requestId, answer);
+			return answerAskQuestion(requestId, answer);
 		},
 		[answerAskQuestion],
 	);
@@ -3036,6 +3169,7 @@ function ChatThreadPane({
 				id: `${file.name}:${file.size}:${file.lastModified}:${index}`,
 				name: file.name,
 				isImage: imageAttachmentMediaType(file) !== undefined,
+				size: file.size,
 			})),
 		[pendingAttachments],
 	);
@@ -3303,6 +3437,12 @@ function ChatThreadPane({
 		}
 		return `${users}:${tools}`;
 	}, [messages]);
+	const jobUndo = useJobUndo({
+		enabled: mayBrowseFiles && !isSessionActive,
+		environmentId,
+		sessionId,
+		refreshKey: `${status}:${activityKey}`,
+	});
 	const { changes: sessionChanges, current: sessionChangesCurrent } =
 		useSessionChanges({
 			enabled: mayBrowseFiles,
@@ -3311,7 +3451,7 @@ function ChatThreadPane({
 			cwd: config.cwd || resolvedWorkspaceRoot,
 			// Tool calls and turn boundaries both move the working tree; the tool-event
 			// diff only refreshes when a turn ends, so it can't drive this.
-			refreshKey: `${status}:${activityKey}`,
+			refreshKey: `${status}:${activityKey}:${jobUndo.state?.state ?? ""}`,
 		});
 	// Git checkpoints when the workspace has them, otherwise the tool-event
 	// reconstruction.
@@ -3353,7 +3493,11 @@ function ChatThreadPane({
 		return (
 			<WorkspaceTrustGate
 				onDecline={
-					sessionId || historySession ? undefined : () => void selectChat()
+					sessionId || historySession
+						? undefined
+						: projectId
+							? home.onShowProjects
+							: () => void selectChat()
 				}
 				onTrust={workspaceTrust.trust}
 				path={activeWorkspaceCwd}
@@ -3361,16 +3505,63 @@ function ChatThreadPane({
 		);
 	}
 
+	const project = home.project;
+	// Folder, repository and branch controls remain for other computers.
+	const isHome = isWelcomeState && isLocal && !isCloudSession;
+	const chooseProjectFolder = (folder: string) => {
+		if (!folder) return void selectChat();
+		void switchWorkspace(folder).then((found) => {
+			if (!found)
+				toast({
+					title: "Nimble could not find that folder",
+					description: "It may have been moved, renamed or disconnected.",
+					variant: "destructive",
+				});
+		});
+	};
+	const writeExample = (request: string) => {
+		const written = draftRef.current.text.trim();
+		const replace =
+			!written || JOBS.some(({ examples }) => examples.includes(written));
+		setPromptInput(replace ? request : `${written}\n${request}`);
+		requestPromptInputFocus();
+	};
 	const chatComposer = (
 		<ChatInputBar
 			sessionId={sessionId}
-			readOnly={isCloudSessionExpired || showingHistoryPreview}
+			acceptDrops={home.visible}
+			readOnly={
+				isCloudSessionExpired ||
+				showingHistoryPreview ||
+				project?.folderFound === false
+			}
+			startControl={
+				isHome && !project ? (
+					<ProjectPicker
+						folder={resolvedWorkspaceRoot}
+						onChange={chooseProjectFolder}
+						onChooseFolder={() =>
+							void pickWorkspaceDirectory()
+								.then((folder) => folder && chooseProjectFolder(folder))
+								.catch((cause) =>
+									toast({
+										title: "Nimble could not open your folders",
+										description:
+											cause instanceof Error ? cause.message : String(cause),
+										variant: "destructive",
+									}),
+								)
+						}
+						projects={home.projects.projects}
+					/>
+				) : undefined
+			}
 			attachments={attachmentList}
 			cloudHandoffAvailable={cloudAgentsEnabled}
 			environmentId={environmentId}
 			hasRunningAgents={agentActivity.running > 0}
 			onAbort={handleAbort}
-			onAttachFiles={handleAttachFiles}
+			onAttachFiles={handleAddFiles}
 			onListGitBranches={listGitBranches}
 			onRemoveAttachment={handleRemoveAttachment}
 			onSwitchGitBranch={switchGitBranch}
@@ -3398,7 +3589,17 @@ function ChatThreadPane({
 			provider={config.provider}
 			reasoningEffort={config.reasoningEffort}
 			status={status}
-			placeholder={showingHistoryPreview ? "Getting session ready…" : undefined}
+			placeholder={
+				showingHistoryPreview
+					? "Opening the conversation…"
+					: !isWelcomeState
+						? undefined
+						: project
+							? `Ask for the next thing on ${project.name}`
+							: job === null
+								? "Ask for anything, or drop a file anywhere in this window"
+								: JOBS[job]?.placeholder
+			}
 			isCompacting={isCompacting}
 			summary={summary}
 			thinking={config.thinking}
@@ -3418,9 +3619,102 @@ function ChatThreadPane({
 					}
 				/>
 			)}
-			{chatComposer}
+			{/* Always wrapped, so the request box is never remounted. */}
+			<div className={isWelcomeState ? "n-start" : undefined}>
+				{isWelcomeState ? (
+					<StartPanelTop
+						hasFiles={pendingAttachments.length > 0}
+						job={job}
+						onExample={writeExample}
+						onSelectJob={setJob}
+						showJobs={!project}
+					/>
+				) : null}
+				{chatComposer}
+			</div>
 		</div>
 	);
+
+	const { history, needsYou } = home;
+	const historyReady = history.hasLoadedHistory && !home.projects.isLoading;
+	const firstDay =
+		historyReady &&
+		history.threads.length === 0 &&
+		home.projects.projects.length === 0 &&
+		!home.projects.error;
+	const scoped = project
+		? forProject(project, history.threads, needsYou.items)
+		: { threads: history.threads, items: needsYou.items };
+	const waiting = (
+		<NeedsYou
+			emptyText={
+				project ? undefined : "When Nimble needs a decision, it appears here."
+			}
+			error={needsYou.error}
+			items={scoped.items}
+			onAllow={needsYou.allow}
+			onAnswer={needsYou.answer}
+			onDismiss={needsYou.dismiss}
+			onOpen={home.onOpenItem}
+			projects={project ? undefined : home.projects.projects}
+			threads={history.threads}
+		/>
+	);
+	const heading = project ? (
+		<>
+			<ProjectHeading
+				onBack={home.onShowProjects}
+				onPickFolder={pickLocalFolder}
+				onUpdate={(patch) => home.projects.update(project.id, patch)}
+				project={project}
+			/>
+			{scoped.items.length > 0 || needsYou.error ? (
+				<div className="mt-7">{waiting}</div>
+			) : null}
+		</>
+	) : (
+		<TodayHeading firstDay={firstDay} waiting={needsYou.items.length} />
+	);
+	const panels = project ? (
+		<ProjectPanels
+			key={project.id}
+			mayHaveOlder={history.mayHaveMoreSessions}
+			onLoadOlder={home.onLoadOlder}
+			onOpenThread={home.onOpenThread}
+			onRemove={() => home.projects.remove(project.id)}
+			onUpdate={(patch) => home.projects.update(project.id, patch)}
+			project={project}
+			threads={scoped.threads}
+			waiting={scoped.items}
+		/>
+	) : historyReady ? (
+		<>
+			{home.projects.error ? (
+				<p className="mt-6 text-sm text-destructive" role="alert">
+					{home.projects.error}
+				</p>
+			) : null}
+			<TodayPanels
+				continueList={
+					history.threads.length > 0 ? (
+						<ContinueList
+							onOpen={home.onOpenThread}
+							projects={home.projects.projects}
+							threads={history.threads}
+							waiting={home.needsYou.items}
+						/>
+					) : (
+						<p className="text-sm text-muted-foreground">
+							Conversations you start appear here.
+						</p>
+					)
+				}
+				firstDay={firstDay}
+				needsYou={waiting}
+				onCreateProject={home.onCreateProject}
+			/>
+		</>
+	) : null;
 
 	const cloudConnectUrl =
 		cloudSessionError?.code === "github_not_connected"
@@ -3450,13 +3744,18 @@ function ChatThreadPane({
 								"grid h-full min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)_auto] overflow-hidden"
 							: "grid h-full min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] overflow-hidden"
 				}
-				disabled={isCloudSessionExpired || showingHistoryPreview}
+				disabled={
+					isCloudSessionExpired ||
+					showingHistoryPreview ||
+					!home.visible ||
+					project?.folderFound === false
+				}
 				description={
 					isCloudSession
 						? "Images will be added to your next message"
 						: undefined
 				}
-				onAttachFiles={handleAttachFiles}
+				onAttachFiles={handleAddFiles}
 			>
 				{!isWelcomeState ? (
 					<WindowTitleBarContent>
@@ -3545,6 +3844,7 @@ function ChatThreadPane({
 										? sessionChanges?.lastTurn
 										: undefined
 								}
+								jobUndo={jobUndo}
 								onReviewLastTurn={canBrowseFiles ? reviewLastTurn : undefined}
 								pendingToolApprovals={pendingToolApprovals}
 								pendingAskQuestions={pendingAskQuestions}
@@ -3561,17 +3861,23 @@ function ChatThreadPane({
 						)
 					}
 					composer={composer}
+					heading={heading}
+					panels={panels}
+					showFolderControls={!isHome}
 					environmentSelector={
-						<EnvironmentSelector
-							activeEnvironmentId={environmentId}
-							cloudEnabled={cloudAgentsEnabled}
-							executionTarget={isCloudSession ? "cloud" : "local"}
-							onSelectExecutionTarget={handleSelectExecutionTarget}
-							loading={environmentProfilesLoading}
-							onAddSshHost={onAddSshHost}
-							onSelectEnvironment={onSelectEnvironment}
-							profiles={environmentProfiles}
-						/>
+						project ||
+						(isHome && environmentProfiles.length === 0) ? undefined : (
+							<EnvironmentSelector
+								activeEnvironmentId={environmentId}
+								cloudEnabled={cloudAgentsEnabled}
+								executionTarget={isCloudSession ? "cloud" : "local"}
+								onSelectExecutionTarget={handleSelectExecutionTarget}
+								loading={environmentProfilesLoading}
+								onAddSshHost={onAddSshHost}
+								onSelectEnvironment={onSelectEnvironment}
+								profiles={environmentProfiles}
+							/>
+						)
 					}
 					gitBranch={gitBranch}
 					notice={
@@ -3594,12 +3900,6 @@ function ChatThreadPane({
 							: undefined
 					}
 					onSwitchGitBranch={switchGitBranch}
-					onPickJob={(prompt) => {
-						setPromptInput(prompt);
-						requestPromptInputFocus();
-					}}
-					onOpenRecent={onOpenRecent}
-					recent={recent}
 					executionTarget={isCloudSession ? "cloud" : "local"}
 					repoUrl={config.repoUrl ?? ""}
 					cloudBranch={config.branch ?? ""}
@@ -3610,9 +3910,6 @@ function ChatThreadPane({
 						(cloudAgentsFlagEnabled === null &&
 							config.executionTarget === "cloud")
 					}
-					onWorkInChange={canWorkInWorktree ? setWorkIn : undefined}
-					workIn={workIn}
-					terminalToggle={terminalToggle}
 					bottomInset={terminalEnabled && terminal?.open ? terminal.height : 0}
 				/>
 				{changesPanelVisible ? (
@@ -3661,11 +3958,11 @@ function ChatThreadPane({
 			>
 				<AlertDialogContent>
 					<AlertDialogHeader>
-						<AlertDialogTitle>Delete Session?</AlertDialogTitle>
+						<AlertDialogTitle>Delete this conversation?</AlertDialogTitle>
 						<AlertDialogDescription>
 							{isCloudSession
-								? "This cloud session and its workspace will be deleted."
-								: "This session will be removed from local history."}
+								? "This online conversation and its files will be deleted."
+								: "It will be removed from History. Files it made stay where they are."}
 							{!isCloudSession &&
 							isTaskWorktreePath(config.workspaceRoot || config.cwd || "")
 								? ` ${TASK_WORKTREE_DELETE_WARNING}`

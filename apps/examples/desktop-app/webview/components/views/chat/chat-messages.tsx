@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useFeatureFlags } from "@/hooks/use-feature-flags";
+import type { JobUndo } from "@/hooks/use-job-undo";
 import { toast } from "@/hooks/use-toast";
 import type {
 	ChatMessage,
@@ -30,6 +31,7 @@ import type {
 	ChatSessionStatus,
 } from "@/lib/chat-schema";
 import { formatRunError, withoutClinePassOffer } from "@/lib/run-error";
+import { buildJobReceipt, receiptLine } from "@/lib/job-receipt";
 import type { SessionChangeSet } from "@/lib/session-changes";
 import type { SessionImportTool } from "@/lib/session-import";
 import { cn } from "@/lib/utils";
@@ -73,7 +75,10 @@ type ChatMessagesProps = {
 	streamingMessageId?: string | null;
 	pendingToolApprovals: ToolApprovalRequestItem[];
 	pendingAskQuestions: AskQuestionRequestItem[];
-	onApproveToolApproval: (requestId: string) => void | Promise<void>;
+	onApproveToolApproval: (
+		requestId: string,
+		forConversation: boolean,
+	) => void | Promise<void>;
 	onRejectToolApproval: (requestId: string) => void | Promise<void>;
 	onAnswerAskQuestion: (
 		requestId: string,
@@ -101,6 +106,8 @@ type ChatMessagesProps = {
 	 */
 	lastTurnChanges?: SessionChangeSet;
 	onReviewLastTurn?: (path?: string) => void;
+	/** Undo state of the last job, when the folder can be put back. */
+	jobUndo?: JobUndo;
 };
 
 type AskQuestionRequestItem = {
@@ -141,6 +148,7 @@ function ChatMessagesImpl({
 	onFixCredentials,
 	lastTurnChanges,
 	onReviewLastTurn,
+	jobUndo,
 }: ChatMessagesProps) {
 	const { canPurchase } = useFeatureFlags().capabilities;
 	const hasMessages = messages.length > 0;
@@ -289,11 +297,15 @@ function ChatMessagesImpl({
 		() => buildUserRunCountMap(messages),
 		[messages],
 	);
+	const jobReceipt = useMemo(
+		() => buildJobReceipt(messages, lastTurnChanges),
+		[messages, lastTurnChanges],
+	);
 	// Shown only once the latest turn finishes; sending the next message
 	// starts a new turn, which hides it until that turn's changes arrive.
 	const showLastTurnReceipt =
 		Boolean(onReviewLastTurn) &&
-		(lastTurnChanges?.files.length ?? 0) > 0 &&
+		(receiptLine(jobReceipt) !== "" || jobUndo?.state?.state === "undone") &&
 		status !== "starting" &&
 		status !== "running" &&
 		status !== "stopping";
@@ -365,7 +377,9 @@ function ChatMessagesImpl({
 				await Promise.resolve(fn(requestId));
 			} catch (err) {
 				const message =
-					err instanceof Error ? err.message : "Could not submit decision.";
+					err instanceof Error
+						? err.message
+						: "Nimble could not send your answer. Try again.";
 				setToolApprovalErrors((prev) => ({ ...prev, [requestId]: message }));
 			} finally {
 				setToolApprovalActions((prev) => {
@@ -394,7 +408,9 @@ function ChatMessagesImpl({
 				await Promise.resolve(onAnswerAskQuestion(requestId, answer));
 			} catch (err) {
 				const message =
-					err instanceof Error ? err.message : "Could not submit answer.";
+					err instanceof Error
+						? err.message
+						: "Nimble could not send your answer. Try again.";
 				setAskQuestionErrors((prev) => ({ ...prev, [requestId]: message }));
 			} finally {
 				setAskQuestionActions((prev) => {
@@ -447,7 +463,9 @@ function ChatMessagesImpl({
 				await Promise.resolve(onRestoreCheckpoint(runCount));
 			} catch (err) {
 				const message =
-					err instanceof Error ? err.message : "Could not restore checkpoint.";
+					err instanceof Error
+						? err.message
+						: "Could not go back to this point.";
 				setCheckpointErrors((prev) => ({ ...prev, [messageId]: message }));
 			} finally {
 				setCheckpointActions((prev) => {
@@ -483,7 +501,7 @@ function ChatMessagesImpl({
 				const message =
 					err instanceof Error
 						? err.message
-						: "Could not restart from this message.";
+						: "Could not start again from this request.";
 				setEditErrors((prev) => ({ ...prev, [messageId]: message }));
 			} finally {
 				setEditingMessageId((current) =>
@@ -557,7 +575,9 @@ function ChatMessagesImpl({
 				await Promise.resolve(onForkSession());
 			} catch (err) {
 				const message =
-					err instanceof Error ? err.message : "Could not fork session.";
+					err instanceof Error
+						? err.message
+						: "Could not make a copy of this conversation.";
 				setForkErrors((prev) => ({ ...prev, [messageId]: message }));
 			} finally {
 				setForkingMessageId((current) =>
@@ -577,7 +597,7 @@ function ChatMessagesImpl({
 		>
 			<MessageScroller className="isolate h-full min-h-0 min-w-0">
 				<MessageScrollerViewport
-					aria-label="Agent conversation"
+					aria-label="Conversation"
 					className="h-full min-h-0 min-w-0"
 				>
 					<MessageScrollerContent
@@ -666,7 +686,6 @@ function ChatMessagesImpl({
 												<WorkBlock
 													durationMilliseconds={item.durationMilliseconds}
 													key={`work_${item.id}`}
-													toolCallCount={item.toolCallCount}
 												>
 													{item.items.map(renderWorkingRow)}
 												</WorkBlock>
@@ -753,7 +772,7 @@ function ChatMessagesImpl({
 										</MessageScrollerItem>
 									);
 								})}
-								{showLastTurnReceipt && lastTurnChanges && onReviewLastTurn ? (
+								{showLastTurnReceipt && onReviewLastTurn ? (
 									<MessageScrollerItem
 										// The turn's last message floats its timestamp and
 										// actions over whatever follows; the receipt sits
@@ -765,6 +784,8 @@ function ChatMessagesImpl({
 										<TurnReceipt
 											changes={lastTurnChanges}
 											onReview={onReviewLastTurn}
+											receipt={jobReceipt}
+											undo={jobUndo}
 										/>
 									</MessageScrollerItem>
 								) : null}
@@ -792,11 +813,11 @@ function ChatMessagesImpl({
 									<MessageScrollerItem messageId="tool-approvals">
 										<ToolApprovalPanel
 											items={pendingToolApprovals}
-											onApprove={(requestId) =>
+											onApprove={(requestId, forConversation) =>
 												handleToolApprovalDecision(
 													requestId,
 													"approving",
-													onApproveToolApproval,
+													(id) => onApproveToolApproval(id, forConversation),
 												)
 											}
 											onReject={(requestId) =>
@@ -832,14 +853,14 @@ function ChatMessagesImpl({
 										<div className="pointer-events-none absolute right-6 top-6 z-20 rounded-full border border-border/70 bg-background/90 px-3 py-1.5 text-xs text-muted-foreground shadow-sm backdrop-blur-[1px]">
 											<div className="flex items-center gap-1.5">
 												<Loader2 className="h-3.5 w-3.5 animate-spin" />
-												Switching session...
+												Opening conversation...
 											</div>
 										</div>
 									) : (
 										<div className="rounded-xl border border-border/70 bg-card p-4">
 											<div className="mb-3 flex items-center gap-2 text-sm text-muted-foreground">
 												<Loader2 className="h-4 w-4 animate-spin" />
-												Loading session...
+												Opening conversation...
 											</div>
 											<div className="space-y-3">
 												<div className="h-4 w-2/5 animate-pulse rounded bg-muted/70" />
@@ -854,10 +875,10 @@ function ChatMessagesImpl({
 									<div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
 										<Loader2 className="h-3.5 w-3.5 animate-spin" />
 										{chatTransportState === "reconnecting"
-											? "Reconnecting chat..."
+											? "Reconnecting..."
 											: chatTransportState === "unavailable"
-												? "Chat backend unavailable"
-												: "Connecting chat..."}
+												? "Nimble is not responding. Quit it and open it again."
+												: "Connecting..."}
 									</div>
 								) : null}
 								{shouldShowErrorBanner ? (
@@ -899,10 +920,11 @@ function ChatMessagesImpl({
 				>
 					<AlertDialogContent>
 						<AlertDialogHeader>
-							<AlertDialogTitle>Revert to this checkpoint?</AlertDialogTitle>
+							<AlertDialogTitle>Go back to here?</AlertDialogTitle>
 							<AlertDialogDescription>
-								Workspace files and conversation history after this point will
-								be discarded. This cannot be undone.
+								Files and conversation go back to this point. Anything changed
+								in the folder since then is removed, including your own changes
+								and those from other conversations. This cannot be undone.
 							</AlertDialogDescription>
 						</AlertDialogHeader>
 						<AlertDialogFooter>
@@ -920,7 +942,7 @@ function ChatMessagesImpl({
 									}
 								}}
 							>
-								Revert
+								Go back
 							</AlertDialogAction>
 						</AlertDialogFooter>
 					</AlertDialogContent>
@@ -935,12 +957,13 @@ function ChatMessagesImpl({
 				>
 					<AlertDialogContent>
 						<AlertDialogHeader>
-							<AlertDialogTitle>Edit and restart from here?</AlertDialogTitle>
+							<AlertDialogTitle>
+								Change this request and start again?
+							</AlertDialogTitle>
 							<AlertDialogDescription>
-								This creates a new session and restores the workspace to its
-								checkpoint before placing this message in the composer.
-								Workspace and conversation changes after this point will be
-								discarded.
+								This opens a copy of the conversation up to here, with your
+								request ready to change. The files in this folder go back to how
+								they were at this point, and later changes to them are removed.
 							</AlertDialogDescription>
 						</AlertDialogHeader>
 						<AlertDialogFooter>

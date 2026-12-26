@@ -5,6 +5,11 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import type { AgentHooks, BasicLogger, ITelemetryService } from "@cline/shared";
 import { resolveClineDataDir } from "@cline/shared/storage";
+import {
+	checkpointGitArgs,
+	cleanUpFolderStore,
+	createFolderSnapshot,
+} from "../session/folder-checkpoints";
 import { countUserRunMessages } from "../session/user-run-messages";
 
 const execFile = promisify(execFileCallback);
@@ -448,15 +453,22 @@ export async function deleteCheckpointRefs(
 	}).catch(() => undefined);
 	const prefix = `refs/cline/checkpoints/${sessionId}/`;
 	try {
-		const { stdout } = await runGit(cwd, [
-			"for-each-ref",
-			"--format=%(refname)",
-			prefix,
-		]);
+		const gitArgs = await checkpointGitArgs(cwd);
+		const { stdout } = await execFile(
+			"git",
+			[...gitArgs, "for-each-ref", "--format=%(refname)", prefix],
+			{ windowsHide: true },
+		);
 		const refs = stdout.trim().split("\n").filter(Boolean);
 		await Promise.allSettled(
-			refs.map((ref) => runGit(cwd, ["update-ref", "-d", ref])),
+			refs.map((ref) =>
+				execFile("git", [...gitArgs, "update-ref", "-d", ref], {
+					windowsHide: true,
+				}),
+			),
 		);
+		// Compacting can take a while and nothing waits for the space.
+		if (refs.length > 0) void cleanUpFolderStore(cwd).catch(() => undefined);
 	} catch {
 		// Not a git repo or git not available - ignore.
 	}
@@ -468,13 +480,19 @@ export async function retainCheckpointRefs(
 	checkpoints: readonly CheckpointEntry[],
 ): Promise<void> {
 	if (!cwd || checkpoints.length === 0) return;
+	const gitArgs = await checkpointGitArgs(cwd);
 	await Promise.allSettled(
 		checkpoints.map((entry) =>
-			runGit(cwd, [
-				"update-ref",
-				`refs/cline/checkpoints/${sessionId}/${entry.runCount}`,
-				entry.ref,
-			]),
+			execFile(
+				"git",
+				[
+					...gitArgs,
+					"update-ref",
+					`refs/cline/checkpoints/${sessionId}/${entry.runCount}`,
+					entry.ref,
+				],
+				{ windowsHide: true },
+			),
 		),
 	);
 }
@@ -543,11 +561,26 @@ export function createCheckpointHooks(
 			});
 		}
 
+		const startedAt = Date.now();
 		if (!(await ensureGitRepository())) {
-			return undefined;
+			try {
+				const ref = await createFolderSnapshot(
+					options.cwd,
+					options.sessionId,
+					runCount,
+				);
+				return ref
+					? { ref, createdAt: Date.now(), runCount, kind: "commit" }
+					: undefined;
+			} catch (error) {
+				warn(
+					options.logger,
+					`Folder snapshot failed after ${Date.now() - startedAt}ms: ${error instanceof Error ? error.message : String(error)}`,
+				);
+				return undefined;
+			}
 		}
 
-		const startedAt = Date.now();
 		// One event per built-in snapshot attempt. Outcomes: "stash" (full
 		// snapshot), "head_clean" (clean worktree, HEAD entry is the normal
 		// result), "head_fallback" (degraded to HEAD after a failure), and

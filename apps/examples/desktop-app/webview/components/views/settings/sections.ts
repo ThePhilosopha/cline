@@ -79,14 +79,31 @@ export type SettingsSection =
 
 // Hidden from the sidebar; the views and routes still exist. "Account" is the
 // Cline account page, which Nimble does not use. "Channels" is temporary.
+// "Import" brings in other assistants' conversations.
 const HIDDEN_SECTIONS: ReadonlySet<SettingsSection> = new Set([
 	"Account",
 	"Channels",
+	"Import",
 ]);
 
 export const SETTINGS_SECTIONS = ALL_SETTINGS_SECTIONS.filter(
 	(section) => !HIDDEN_SECTIONS.has(section),
 );
+
+/** Routines and Another computer appear only while they hold something. */
+export function visibleSettingsSections({
+	hasRoutines,
+	hasOtherComputers,
+}: {
+	hasRoutines: boolean;
+	hasOtherComputers: boolean;
+}): SettingsSection[] {
+	return SETTINGS_SECTIONS.filter(
+		(section) =>
+			(section !== "Schedules" || hasRoutines) &&
+			(section !== "Remote" || hasOtherComputers),
+	);
+}
 
 export const VISIBLE_PROVIDER_SECTIONS = PROVIDER_SECTIONS.filter(
 	(section) => !HIDDEN_SECTIONS.has(section),

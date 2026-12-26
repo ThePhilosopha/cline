@@ -26,7 +26,10 @@ export function NimbleThemeSwatches({ className }: { className?: string }) {
 				className,
 			)}
 			role="group"
-			style={{ backgroundColor: "var(--n-glass)", boxShadow: "inset 0 1px 0 var(--n-hi)" }}
+			style={{
+				backgroundColor: "var(--n-glass)",
+				boxShadow: "inset 0 1px 0 var(--n-hi)",
+			}}
 		>
 			{NIMBLE_THEMES.map((option) => (
 				<button
@@ -70,7 +73,10 @@ export function NimbleThemeCard() {
 			aria-label="Theme"
 			className="grid grid-cols-[repeat(auto-fit,minmax(128px,1fr))] gap-2 rounded-[15px] border border-border p-3"
 			role="group"
-			style={{ backgroundColor: "var(--n-glass)", boxShadow: "inset 0 1px 0 var(--n-hi)" }}
+			style={{
+				backgroundColor: "var(--n-glass)",
+				boxShadow: "inset 0 1px 0 var(--n-hi)",
+			}}
 		>
 			{NIMBLE_THEMES.map((option) => (
 				<button

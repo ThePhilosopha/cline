@@ -17,20 +17,20 @@ const EVENT_COPY: Record<
 	{ label: string; description: string }
 > = {
 	taskCompletion: {
-		label: "Task completed",
-		description: "When Nimble finishes a task or turn.",
+		label: "Finished",
+		description: "When Nimble finishes a job.",
 	},
 	approvalNeeded: {
-		label: "Approval needed",
-		description: "When a tool is waiting for your approval.",
+		label: "Permission needed",
+		description: "When Nimble is waiting for you to allow something.",
 	},
 	questionAsked: {
 		label: "Question asked",
 		description: "When Nimble needs an answer before continuing.",
 	},
 	sessionError: {
-		label: "Session error",
-		description: "When a task stops because of an error.",
+		label: "Something went wrong",
+		description: "When a job stops because of a problem.",
 	},
 };
 
@@ -110,7 +110,7 @@ export function NotificationSettings() {
 					</p>
 					<p className="text-sm text-muted-foreground">
 						Notify only while the Nimble window is in the background. Clicking a
-						notification opens its session.
+						notification opens its conversation.
 					</p>
 					{permission === "denied" ? (
 						<p className="mt-1 text-xs text-destructive">

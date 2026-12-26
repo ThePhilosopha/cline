@@ -343,7 +343,7 @@ export const MessageBubble = memo(function MessageBubble({
 					<MessageActions side="end" visible={keepUserActionsVisible}>
 						{onCopyMessage ? (
 							<MessageAction
-								label={wasCopied ? "Copied user message" : "Copy user message"}
+								label={wasCopied ? "Copied your message" : "Copy your message"}
 								onClick={() => void onCopyMessage(message.id, displayContent)}
 								title={wasCopied ? "Copied" : "Copy message"}
 							>
@@ -357,11 +357,11 @@ export const MessageBubble = memo(function MessageBubble({
 						{onEditMessage && runCount && displayContent.trim() ? (
 							<MessageAction
 								disabled={editDisabled || editPending}
-								label="Edit user message"
+								label="Change this request"
 								onClick={() =>
 									void onEditMessage(message.id, displayContent, runCount)
 								}
-								title="Edit message and restart from this point"
+								title="Change this request and start again"
 							>
 								{editPending ? (
 									<Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -373,11 +373,11 @@ export const MessageBubble = memo(function MessageBubble({
 						{checkpoint ? (
 							<MessageAction
 								disabled={restoreDisabled || restorePending}
-								label="Restore checkpoint"
+								label="Go back to here"
 								onClick={() =>
 									void onRestoreCheckpoint?.(message.id, checkpoint.runCount)
 								}
-								title="Restore checkpoint"
+								title="Go back to here"
 							>
 								{restorePending ? (
 									<Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -405,13 +405,9 @@ export const MessageBubble = memo(function MessageBubble({
 				<MessageActions side="start" visible={keepAssistantActionsVisible}>
 					{onCopyMessage ? (
 						<MessageAction
-							label={
-								wasCopied
-									? "Copied assistant message"
-									: "Copy assistant message"
-							}
+							label={wasCopied ? "Copied answer" : "Copy answer"}
 							onClick={() => void onCopyMessage(message.id, message.content)}
-							title={wasCopied ? "Copied" : "Copy raw assistant output"}
+							title={wasCopied ? "Copied" : "Copy answer"}
 						>
 							{wasCopied ? (
 								<Check className="h-3 w-3" />
@@ -423,9 +419,9 @@ export const MessageBubble = memo(function MessageBubble({
 					{onForkSession ? (
 						<MessageAction
 							disabled={forkDisabled || forkPending}
-							label="Fork session"
+							label="Copy conversation"
 							onClick={() => void onForkSession(message.id)}
-							title="Fork session - copy full message history into a new session"
+							title="Continue in a copy of this conversation"
 						>
 							{forkPending ? (
 								<Loader2 className="h-3 w-3 animate-spin" />

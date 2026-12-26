@@ -30,7 +30,10 @@ import {
 	readStoredAppIcon,
 	setStoredAppIcon,
 } from "@/lib/app-icon";
-import { isClineManagedProvider } from "@/lib/cline-provider-stage";
+import {
+	isClineManagedProvider,
+	isPausedProvider,
+} from "@/lib/cline-provider-stage";
 import { desktopClient } from "@/lib/desktop-client";
 import { readModelSelectionStorageFromWindow } from "@/lib/model-selection";
 import { resetOnboarding } from "@/lib/onboarding";
@@ -446,9 +449,12 @@ export function SettingsView({
 
 	// Hidden only from the list; saved settings and credentials stay untouched.
 	const { capabilities } = useFeatureFlags();
-	const visibleProviders = capabilities.canUseClineProvider
-		? providers
-		: providers.filter((provider) => !isClineManagedProvider(provider.id));
+	const visibleProviders = providers.filter(
+		(provider) =>
+			!isPausedProvider(provider.id) &&
+			(capabilities.canUseClineProvider ||
+				!isClineManagedProvider(provider.id)),
+	);
 	// The detail panel is always open: with no explicit selection, default to
 	// the provider the chat uses, then the first connected one, then the first.
 	const effectiveSelectedProviderId =
@@ -817,7 +823,7 @@ function GeneralSettingsContent() {
 	return (
 		<PageFrame>
 			<PageHeader
-				description="Manage desktop preferences for this browser and CLI environment."
+				description="Choose how Nimble looks, tells you things and works."
 				title="Settings"
 			/>
 			<section className="max-w-344">
@@ -942,21 +948,20 @@ function GeneralSettingsContent() {
 				<div className="flex py-4 items-center justify-between gap-5 border-b max-[720px]:flex-col max-[720px]:items-stretch max-[720px]:py-4">
 					<div className="flex flex-col gap-1">
 						<p className="text-base font-semibold text-foreground">
-							Keep CLI up to date
+							Keep the terminal command up to date
 						</p>
 						<p className="text-sm text-muted-foreground">
-							Automatically update the cline terminal command, which shares your
-							sessions and settings with this app. The app itself updates
-							separately.
+							Only matters if you also use the cline command in a terminal. The
+							app itself updates separately.
 						</p>
 						{autoUpdateError ? (
 							<p className="mt-2 text-xs text-destructive" role="alert">
-								Failed to update CLI auto-update setting: {autoUpdateError}
+								Could not save this setting: {autoUpdateError}
 							</p>
 						) : null}
 					</div>
 					<Switch
-						aria-label="Keep CLI up to date"
+						aria-label="Keep the terminal command up to date"
 						checked={autoUpdateEnabled}
 						disabled={autoUpdateLoading || autoUpdateSaving}
 						onCheckedChange={(checked) => void updateAutoUpdateEnabled(checked)}
@@ -987,8 +992,8 @@ function GeneralSettingsContent() {
 							New user experience
 						</p>
 						<p className="text-sm text-muted-foreground">
-							Replay the first-run experience new users see when they open Nimble
-							for the first time.
+							Replay the first-run experience new users see when they open
+							Nimble for the first time.
 						</p>
 					</div>
 					<Button

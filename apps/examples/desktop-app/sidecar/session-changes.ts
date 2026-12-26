@@ -52,13 +52,13 @@ export type SessionChangeContents = {
 
 type Git = (args: string[], env?: Record<string, string>) => Promise<string>;
 
-export function localGit(root: string): Git {
+export function localGit(root: string, gitDir?: string): Git {
 	return async (args, env) =>
 		(
 			await execFileAsync("git", args, {
 				cwd: root,
 				encoding: "utf8",
-				env: { ...process.env, ...env },
+				env: { ...process.env, ...(gitDir ? { GIT_DIR: gitDir } : {}), ...env },
 				maxBuffer: 64 * 1024 * 1024,
 				windowsHide: true,
 			})

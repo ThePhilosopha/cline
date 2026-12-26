@@ -33,7 +33,15 @@ import {
 	Plus,
 	X,
 } from "lucide-react";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	memo,
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { SpeechInput } from "@/components/ai-elements/speech-input";
 import {
 	Select,
@@ -46,9 +54,13 @@ import { Spinner } from "@/components/ui/spinner";
 import { useWorkspace } from "@/contexts/workspace-context";
 import type { PromptInQueue } from "@/hooks/chat-session/types";
 import { useFeatureFlags } from "@/hooks/use-feature-flags";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import { toast } from "@/hooks/use-toast";
 import type { ChatSessionConfig, ChatSessionStatus } from "@/lib/chat-schema";
-import { isClineManagedProvider } from "@/lib/cline-provider-stage";
+import {
+	isClineManagedProvider,
+	isPausedProvider,
+} from "@/lib/cline-provider-stage";
 import { imageFilesFromClipboard } from "@/lib/clipboard-images";
 import { cloudRepositoryLabel } from "@/lib/cloud-repositories";
 import {
@@ -87,6 +99,7 @@ import {
 import type { ProviderModel } from "@/lib/provider-schema";
 import { startStreamingTranscription } from "@/lib/streaming-transcription";
 import { cn } from "@/lib/utils";
+import { MAX_ATTACHMENTS_BYTES } from "@/lib/voice-input-limits";
 import { LOCAL_WORKSPACE_ENVIRONMENT_ID } from "@/lib/workspace-paths";
 import { LocalModelIndicator } from "./local-model-indicator";
 import { TokenUsageRing } from "./token-usage-ring";
@@ -328,6 +341,10 @@ type ChatInputBarProps = {
 	environmentId: string;
 	variant?: "conversation" | "welcome";
 	readOnly?: boolean;
+	/** False while another screen covers the box, so a drop never lands unseen. */
+	acceptDrops?: boolean;
+	/** Shown at the end of the settings row before a conversation starts. */
+	startControl?: ReactNode;
 	cloudHandoffAvailable?: boolean;
 	status: ChatSessionStatus;
 	placeholder?: string;
@@ -358,7 +375,12 @@ type ChatInputBarProps = {
 	onSend: (prompt: string) => void;
 	onAbort: () => void;
 	promptsInQueue: PromptInQueue[];
-	attachments: Array<{ id: string; name: string; isImage: boolean }>;
+	attachments: Array<{
+		id: string;
+		name: string;
+		isImage: boolean;
+		size?: number;
+	}>;
 	onAttachFiles: (files: File[]) => void;
 	onRemoveAttachment: (id: string) => void;
 	onSteerPromptInQueue: (promptId?: string) => Promise<void> | void;
@@ -388,6 +410,8 @@ function ChatInputBarImpl({
 	environmentId,
 	variant = "conversation",
 	readOnly = false,
+	acceptDrops = true,
+	startControl,
 	cloudHandoffAvailable = false,
 	status,
 	placeholder,
@@ -578,15 +602,39 @@ function ChatInputBarImpl({
 				? supportedFiles.filter((file) => !imageAttachmentMediaType(file))
 				: supportedFiles;
 			if (allowed.length !== supportedFiles.length) reportUnsupportedImages();
+			const totalBytes = [...attachments, ...allowed].reduce(
+				(total, file) => total + (file.size ?? 0),
+				0,
+			);
+			if (totalBytes > MAX_ATTACHMENTS_BYTES) {
+				toast({
+					title: "These files are too large to attach",
+					description:
+						"One message can carry up to 24 MB of files. Remove some, or open the folder they are in and ask about them there.",
+				});
+				return;
+			}
 			if (allowed.length > 0) onAttachFiles(allowed);
 		},
 		[
+			attachments,
 			executionTarget,
 			imagesUnsupported,
 			onAttachFiles,
 			reportUnsupportedImages,
 		],
 	);
+	const canDrop = acceptDrops && !readOnly;
+	const draggingFiles = useFileDrop((files, skippedFolders) => {
+		if (!canDrop) return;
+		if (skippedFolders) {
+			toast({
+				title: "Folders can’t be attached",
+				description: "Drop the files themselves, or open the folder instead.",
+			});
+		}
+		if (files.length > 0) handleAttachFiles(files);
+	});
 	const unsupportedDraftImageCount = imagesUnsupported
 		? attachments.filter((attachment) => attachment.isImage).length
 		: 0;
@@ -1259,11 +1307,16 @@ function ChatInputBarImpl({
 	return (
 		<AgentComposer
 			data-nimble-composer
-			className="group/composer"
+			className="group/composer relative"
 			data-compact={compact || undefined}
 			ref={composerRef}
 			variant={variant}
 		>
+			{draggingFiles && canDrop && (
+				<output className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center rounded-[inherit] border border-dashed border-primary bg-popover text-sm text-foreground">
+					Drop to attach
+				</output>
+			)}
 			{/* Input area */}
 			<AgentComposerBody variant={variant} hasQueue={promptsInQueue.length > 0}>
 				<AgentPromptQueue
@@ -1593,7 +1646,12 @@ function ChatInputBarImpl({
 							) : null}
 							{(!isBusy || canSend) && (
 								<AgentComposerSendButton
-									aria-label="Send message"
+									aria-label={variant === "welcome" ? "Start" : "Send message"}
+									className={
+										variant === "welcome"
+											? "px-3.5 text-[13px] font-semibold"
+											: undefined
+									}
 									variant={variant}
 									disabled={!canSend}
 									onClick={handleSend}
@@ -1604,7 +1662,11 @@ function ChatInputBarImpl({
 									}
 									type="button"
 								>
-									<ArrowUp className="size-3" />
+									{variant === "welcome" ? (
+										"Start"
+									) : (
+										<ArrowUp className="size-3" />
+									)}
 								</AgentComposerSendButton>
 							)}
 						</AgentComposerActions>
@@ -1768,6 +1830,7 @@ function ChatInputBarImpl({
 				{/* Reserve room for the model and thinking controls so a long
 				    branch name can't squeeze the model name out entirely. */}
 				<AgentComposerSettingsEnd className="max-w-[calc(100%-22rem)] group-data-[compact]/composer:max-w-none">
+					{variant === "welcome" ? startControl : null}
 					{variant === "conversation" ? (
 						<div className="flex min-w-0 items-center gap-0">
 							<div className="min-w-0 overflow-visible">
@@ -1954,10 +2017,11 @@ const ModelSelector = memo(function ModelSelector({
 				continue;
 			}
 			if (
-				clineRemoved &&
-				!includeCloudModels &&
-				isClineManagedProvider(providerId) &&
-				// Keep a saved Cline choice so its send fails visibly instead of switching.
+				(isPausedProvider(providerId) ||
+					(clineRemoved &&
+						!includeCloudModels &&
+						isClineManagedProvider(providerId))) &&
+				// Keep a saved choice so its send fails visibly instead of switching.
 				providerId !== normalizedProvider
 			) {
 				continue;

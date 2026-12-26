@@ -186,6 +186,8 @@ export type ChatSessionHookEvent = SessionHookEvent & {
 export type SerializedAttachmentFile = {
 	name: string;
 	content: string;
+	/** Set when content holds the file's bytes instead of its text. */
+	encoding?: "base64";
 };
 
 export type SerializedAttachments = {

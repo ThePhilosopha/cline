@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 	eventHandlers: new Map<string, Set<EventHandler>>(),
 	focused: false,
 	invoke: vi.fn(),
-	isPermissionGranted: vi.fn(),
+	permissionStatus: vi.fn(),
 	requestPermission: vi.fn(),
 }));
 
@@ -25,15 +25,10 @@ vi.mock("@/lib/desktop-client", () => ({
 	isTauriAvailable: () => true,
 }));
 
-vi.mock("@tauri-apps/api/window", () => ({
-	getCurrentWindow: () => ({
-		isFocused: async () => mocks.focused,
-	}),
-}));
-
-vi.mock("@tauri-apps/plugin-notification", () => ({
-	isPermissionGranted: mocks.isPermissionGranted,
-	requestPermission: mocks.requestPermission,
+vi.mock("@/lib/native-bridge", () => ({
+	isWindowFocused: async () => mocks.focused,
+	notificationPermissionStatus: mocks.permissionStatus,
+	requestNotificationPermissionNative: mocks.requestPermission,
 }));
 
 function emit(eventName: string, payload: unknown): void {
@@ -52,7 +47,7 @@ beforeEach(() => {
 	mocks.eventHandlers.clear();
 	mocks.focused = false;
 	mocks.invoke.mockReset().mockResolvedValue(undefined);
-	mocks.isPermissionGranted.mockReset().mockResolvedValue(true);
+	mocks.permissionStatus.mockReset().mockResolvedValue("granted");
 	mocks.requestPermission.mockReset().mockResolvedValue("granted");
 });
 
@@ -81,7 +76,7 @@ describe("desktop notifications", () => {
 		stop();
 	});
 
-	it("notifies once when a background approval remains in state snapshots", async () => {
+	it("never names a tool, and notifies once when a background approval remains in state snapshots", async () => {
 		const { watchDesktopNotifications } = await importFresh();
 		const stop = watchDesktopNotifications();
 		const payload = {
@@ -99,8 +94,8 @@ describe("desktop notifications", () => {
 
 		await vi.waitFor(() => expect(mocks.invoke).toHaveBeenCalledOnce());
 		expect(mocks.invoke).toHaveBeenCalledWith("show_session_notification", {
-			title: "Approval needed",
-			body: "run_commands is waiting for your approval.",
+			title: "Nimble needs your permission",
+			body: "Open Nimble to allow it or say not now.",
 			sessionId: "session-1",
 			sound: undefined,
 		});
@@ -125,7 +120,7 @@ describe("desktop notifications", () => {
 		expect(mocks.invoke).toHaveBeenCalledWith(
 			"show_session_notification",
 			expect.objectContaining({
-				title: "Task completed",
+				title: "Finished",
 				sessionId: "session-2",
 			}),
 		);
@@ -171,7 +166,7 @@ describe("desktop notifications", () => {
 
 		await vi.waitFor(() =>
 			expect(mocks.invoke).toHaveBeenCalledWith("show_session_notification", {
-				title: "Cline has a question",
+				title: "Nimble has a question",
 				body: "Which branch should I use?",
 				sessionId: "session-4",
 				sound: "Default",
@@ -181,7 +176,7 @@ describe("desktop notifications", () => {
 	});
 
 	it("reports the default permission state when native permission is undecided", async () => {
-		mocks.isPermissionGranted.mockResolvedValue(false);
+		mocks.permissionStatus.mockResolvedValue("default");
 		vi.stubGlobal("Notification", undefined);
 		const { getDesktopNotificationPermission } = await importFresh();
 
@@ -209,7 +204,7 @@ describe("desktop notifications", () => {
 		expect(mocks.invoke).toHaveBeenCalledWith(
 			"show_session_notification",
 			expect.objectContaining({
-				title: "Task failed",
+				title: "Something went wrong",
 				body: "The provider is unavailable.",
 				sessionId: "session-5",
 			}),

@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	AGENT_CONFIG_DIRECTORY_NAME,
 	CLINE_CHAT_WORKSPACE_DIRECTORY_NAME,
@@ -31,6 +31,7 @@ import {
 	resolveProviderSettingsPath,
 	resolveRulesConfigSearchPaths,
 	resolveSessionDataDir,
+	resolveSkillsConfigSearchPaths,
 	resolveTeamDataDir,
 	resolveWorkflowsConfigSearchPaths,
 	resolveWorkspaceRulesConfigPaths,
@@ -98,6 +99,24 @@ describe("storage path resolution", () => {
 		} finally {
 			setHomeDir(previousHome);
 			rmSync(homeRoot, { recursive: true, force: true });
+		}
+	});
+
+	it("keeps skills and plugins private when CLINE_AGENTS_HOME is set", () => {
+		vi.stubEnv("CLINE_AGENTS_HOME", "/nimble");
+		vi.stubEnv("CLINE_DIR", "/nimble");
+		try {
+			expect(resolveSkillsConfigSearchPaths("/work")).toEqual([
+				join("/work", ".clinerules", "skills"),
+				join("/work", ".cline", "skills"),
+				join("/nimble", "skills"),
+				join("/nimble", ".agents", "skills"),
+			]);
+			expect(resolveAgentPluginSearchPaths()).toEqual([
+				join("/nimble", ".agents", "plugins"),
+			]);
+		} finally {
+			vi.unstubAllEnvs();
 		}
 	});
 

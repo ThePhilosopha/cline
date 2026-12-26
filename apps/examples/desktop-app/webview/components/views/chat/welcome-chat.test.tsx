@@ -571,10 +571,6 @@ describe("WelcomeScreen", () => {
 			workspaces,
 		});
 
-		const heading = container.querySelector("h1");
-		expect(heading?.textContent).toBe("What needs doing?");
-		expect(container.querySelector("[data-nimble-orb]")).not.toBeNull();
-		expect(container.querySelector("[data-welcome-hero]")).toBeNull();
 		await clickButton("project-1");
 
 		for (let index = 1; index <= workspaces.length; index += 1) {

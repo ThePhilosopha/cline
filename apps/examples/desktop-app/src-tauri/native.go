@@ -90,13 +90,32 @@ const nimbleHubPort = "25467"
 // and the Hub at Nimble's own directories and port. Each subdirectory lives
 // under the single Nimble support directory.
 func isolationEnv(dataDir string) []string {
-	return []string{
+	return append(hubBuildEnv(buildEpochMs), []string{
 		"CLINE_DIR=" + filepath.Join(dataDir, "cline"),
+		"CLINE_AGENTS_HOME=" + filepath.Join(dataDir, "cline"),
 		"CLINE_DATA_DIR=" + filepath.Join(dataDir, "cline", "data"),
 		"CLINE_SESSION_DATA_DIR=" + filepath.Join(dataDir, "cline", "data", "sessions"),
 		"CLINE_KANBAN_DATA_DIR=" + filepath.Join(dataDir, "kanban"),
 		"CLINE_HUB_DISCOVERY_PATH=" + filepath.Join(dataDir, "cline", "data", "locks", "hub", "production.json"),
 		"CLINE_HUB_PORT=" + nimbleHubPort,
+	}...)
+}
+
+// buildEpochMs is when this app was packaged, set by package-nimble.ts through
+// -ldflags. Empty in development builds.
+var buildEpochMs string
+
+// hubBuildEnv identifies this build to the Hub, which outlives the app. Nimble
+// bundles the SDK from source, so without this every build looks the same and
+// a new app would keep using the previous version's Hub. The id sorts after
+// "source-<version>", the id of Hubs started before builds carried a time.
+func hubBuildEnv(epochMs string) []string {
+	if epochMs == "" {
+		return nil
+	}
+	return []string{
+		"CLINE_HUB_BUILD_ID=source-nimble-" + epochMs,
+		"CLINE_HUB_BUILD_EPOCH_MS=" + epochMs,
 	}
 }
 

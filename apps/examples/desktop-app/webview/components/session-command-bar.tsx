@@ -125,7 +125,7 @@ export function SessionCommandBar({
 	return (
 		<CommandDialog
 			className="h-[min(38rem,calc(100vh-2rem))] w-[min(56rem,calc(100vw-2rem))] max-w-none sm:max-w-none"
-			description="Search messages across all Nimble sessions"
+			description="Search the messages in all your conversations"
 			onOpenChange={onOpenChange}
 			open={open}
 			// Hits arrive filtered and ranked by the FTS index; letting cmdk
@@ -133,11 +133,11 @@ export function SessionCommandBar({
 			// text lives outside the truncated snippet.
 			shouldFilter={false}
 			showCloseButton={false}
-			title="Search session history"
+			title="Search conversations"
 		>
 			<CommandInput
 				onValueChange={handleQueryChange}
-				placeholder="Search all session history…"
+				placeholder="Search all conversations…"
 				value={query}
 			/>
 			<CommandList
@@ -147,14 +147,14 @@ export function SessionCommandBar({
 				{searching ? (
 					<div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
 						<Loader2 className="size-4 animate-spin" />
-						Searching sessions…
+						Searching…
 					</div>
 				) : null}
 				{!searching && query.trim() ? (
-					<CommandEmpty>No matching session history.</CommandEmpty>
+					<CommandEmpty>No matching conversations.</CommandEmpty>
 				) : null}
 				{!searching && hits.length > 0 ? (
-					<CommandGroup heading="Session history">
+					<CommandGroup heading="Conversations">
 						{visibleHits.map((hit) => (
 							<CommandItem
 								className="items-start py-3"

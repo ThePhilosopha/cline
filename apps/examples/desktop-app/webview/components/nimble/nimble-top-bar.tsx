@@ -14,10 +14,16 @@ import { cn } from "@/lib/utils";
 /** The one row of navigation; the former sidebar is a drawer behind History. */
 export function NimbleTopBar({
 	view,
+	current,
+	waiting,
 	onHome,
 	onViewChange,
 }: {
 	view: DesktopAppView;
+	/** The main screen on show, if it is one of the two. */
+	current?: "today" | "projects";
+	/** How many questions and permissions need the person. */
+	waiting: number;
 	onHome: () => void;
 	onViewChange: (view: DesktopAppView) => void;
 }) {
@@ -38,21 +44,53 @@ export function NimbleTopBar({
 		<div className="flex shrink-0 items-start" data-slot="nimble-top-bar">
 			<div className="flex h-(--window-title-bar-height) items-center">
 				<Button
-					aria-label="New conversation"
+					aria-label="Nimble, go to Today"
 					// The macOS window buttons sit here unless the drawer covers them.
 					className={cn(
-						"gap-2 px-2 font-semibold",
+						"gap-2 px-2 font-semibold max-sm:hidden",
 						isMobile || !open ? "ml-20" : "ml-2",
 					)}
 					onClick={onHome}
 					size="sm"
-					title="New conversation"
+					title="Today"
 					type="button"
 					variant="ghost"
 				>
 					<NimbleMark className="size-5 rounded-[6px]" />
 					Nimble
 				</Button>
+				<nav
+					aria-label="Main"
+					className={cn(
+						"flex gap-0.5",
+						isMobile || !open ? "max-sm:ml-20" : "max-sm:ml-2",
+					)}
+				>
+					{(["today", "projects"] as const).map((screen) => (
+						<Button
+							aria-current={current === screen ? "page" : undefined}
+							className="gap-1.5 px-2.5 text-muted-foreground aria-[current=page]:bg-white/15 aria-[current=page]:text-foreground"
+							key={screen}
+							onClick={() =>
+								screen === "today" ? onHome() : onViewChange("projects")
+							}
+							size="sm"
+							type="button"
+							variant="ghost"
+						>
+							{screen === "today" ? "Today" : "Projects"}
+							{screen === "today" && waiting > 0 ? (
+								<span
+									aria-label={`${waiting} waiting`}
+									className="font-bold tabular-nums text-foreground"
+									role="img"
+								>
+									{waiting}
+								</span>
+							) : null}
+						</Button>
+					))}
+				</nav>
 			</div>
 			<div className="min-w-0 flex-1">
 				<WindowTitleBar />
@@ -64,12 +102,12 @@ export function NimbleTopBar({
 					className="gap-1.5 px-2"
 					onClick={toggleHistory}
 					size="sm"
-					title="History and projects"
+					title="History"
 					type="button"
 					variant="ghost"
 				>
 					<History aria-hidden="true" className="size-4" />
-					History
+					<span className="max-md:sr-only">History</span>
 				</Button>
 				<Button
 					aria-pressed={view === "settings"}
@@ -83,7 +121,7 @@ export function NimbleTopBar({
 					variant="ghost"
 				>
 					<Settings aria-hidden="true" className="size-4" />
-					Settings
+					<span className="max-md:sr-only">Settings</span>
 				</Button>
 				<NimbleThemeSwatches className="ml-2 max-md:hidden" />
 			</div>

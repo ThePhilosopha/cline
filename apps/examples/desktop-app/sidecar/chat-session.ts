@@ -61,25 +61,30 @@ import {
 	isCloudOuterSessionId,
 } from "./cloud-sessions";
 import {
-	cancelSidecarMistakeQuestions,
+	cancelSidecarJobRequests,
 	emitChunk,
 	findSessionRuntimeBinding,
 	getEnvironmentContext,
 	getSessionRuntimeBinding,
 	nowMs,
 	requestSidecarAskQuestion,
+	restoreJobNote,
 	sendEvent,
+	settleEarlierQuestion,
 } from "./context";
 import {
 	isCloudAgentsEnabled,
 	refreshDesktopFeatureFlags,
 } from "./feature-flags";
+import { type JobNote, patchJobNote, readJobNote } from "./job-notes";
 import { readSessionManifest, sharedSessionDataDir } from "./paths";
 import { runPluginSlashCommand } from "./plugin-commands";
+import { findProjectByFolder, nimbleInstructions } from "./projects";
 import {
 	readReasoningEffort,
 	readWorkspacePath,
 	workspacePathKey,
+	workspacePathsOverlap,
 } from "./session-config";
 import { derivePromptFromMessages } from "./session-data/common";
 import { persistSessionMessages } from "./session-data/messages";
@@ -128,9 +133,9 @@ const ACTIVE_WORKSPACE_SESSION_STATUSES = new Set([
 	"stopping",
 ]);
 const WORKSPACE_RESTORE_SEND_ERROR =
-	"Cannot send a prompt while the session workspace is being restored";
+	"Nimble is still putting files back. Try again in a moment.";
 const WORKSPACE_RESTORE_BUSY_ERROR =
-	"Wait for all turns in this workspace to finish before restoring it";
+	"Another job is still working in this folder.";
 
 /**
  * Built-in webview slash commands (chat-input-bar.tsx) keep their literal
@@ -342,19 +347,28 @@ function hasActiveWorkspaceTurn(session: LiveSession): boolean {
 	);
 }
 
-async function withWorkspaceRestoreLock<T>(
+/** Whether files are being put back in this folder, inside it or around it. */
+function isBeingRestored(ctx: SidecarContext, path: string): boolean {
+	return [...ctx.restoringWorkspacePaths].some((locked) =>
+		workspacePathsOverlap(path, locked),
+	);
+}
+
+export async function withWorkspaceRestoreLock<T>(
 	ctx: SidecarContext,
 	workspacePath: string,
 	work: () => Promise<T>,
 ): Promise<T> {
 	const key = resolve(workspacePath);
-	if (ctx.restoringWorkspacePaths.has(key)) {
+	if (isBeingRestored(ctx, key)) {
 		throw new Error(WORKSPACE_RESTORE_BUSY_ERROR);
 	}
 	for (const session of ctx.liveSessions.values()) {
+		const other = workspacePathKey(session.config);
 		if (
-			workspacePathKey(session.config) === key &&
-			hasActiveWorkspaceTurn(session)
+			other &&
+			hasActiveWorkspaceTurn(session) &&
+			workspacePathsOverlap(other, key)
 		) {
 			throw new Error(WORKSPACE_RESTORE_BUSY_ERROR);
 		}
@@ -508,7 +522,7 @@ type MistakeLimitDecider = (
 ) => Promise<ConsecutiveMistakeLimitDecision>;
 
 const MISTAKE_LIMIT_CONTINUE_OPTION = "Try a different approach";
-const MISTAKE_LIMIT_STOP_OPTION = "Stop this run";
+const MISTAKE_LIMIT_STOP_OPTION = "Stop this job";
 const MISTAKE_LIMIT_DETAIL_MAX_CHARS = 600;
 
 /**
@@ -547,13 +561,8 @@ export function createDesktopMistakeLimitPrompt(
 			detail.length > MISTAKE_LIMIT_DETAIL_MAX_CHARS
 				? `${detail.slice(0, MISTAKE_LIMIT_DETAIL_MAX_CHARS)}…`
 				: detail;
-		const question = [
-			"Cline detected repeated mistakes or tool calls and needs your guidance.",
-			truncatedDetail ? `Latest: ${truncatedDetail}` : "",
-			"How should Cline continue?",
-		]
-			.filter((line) => line.length > 0)
-			.join("\n");
+		const question =
+			"Nimble has tried this a few times without success. How should it carry on?";
 
 		let answer: string;
 		try {
@@ -568,7 +577,7 @@ export function createDesktopMistakeLimitPrompt(
 				},
 			);
 		} catch (error) {
-			// Prompt timed out or the session was torn down: fall back to the
+			// The session was torn down before an answer came: fall back to the
 			// core's default decision, but keep the reason so the stop is
 			// attributable.
 			ctx.logger?.log("Mistake-limit prompt unanswered; stopping run", {
@@ -582,7 +591,7 @@ export function createDesktopMistakeLimitPrompt(
 		}
 
 		const normalized = answer.trim().toLowerCase();
-		if (["2", "stop this run", "stop", "n", "no"].includes(normalized)) {
+		if (["2", "stop this job", "stop", "n", "no"].includes(normalized)) {
 			return {
 				action: "stop",
 				reason: "stopped after mistake_limit_reached prompt",
@@ -836,7 +845,17 @@ export function hasProviderChanged(
 	return nextProviderId !== undefined && currentProviderId !== nextProviderId;
 }
 
-async function resolveSystemPrompt(config: JsonRecord): Promise<string> {
+function resolveNimbleInstructions(cwd: string): string {
+	try {
+		return nimbleInstructions(findProjectByFolder(cwd));
+	} catch (error) {
+		// A damaged project list must not stop a conversation from starting.
+		console.error("Project details were not added to the conversation", error);
+		return nimbleInstructions();
+	}
+}
+
+export async function resolveSystemPrompt(config: JsonRecord): Promise<string> {
 	const cwd = String(
 		config.cwd ?? config.workspaceRoot ?? config.workspace_root ?? "",
 	).trim();
@@ -855,7 +874,11 @@ async function resolveSystemPrompt(config: JsonRecord): Promise<string> {
 		workspaceRoot: cwd,
 		workspaceName: basename(cwd),
 		metadata,
-		rules: inlineRules,
+		// The prompt template is filled with String.replace, where "$" is special.
+		rules: [inlineRules, resolveNimbleInstructions(cwd)]
+			.filter(Boolean)
+			.join("\n\n")
+			.replaceAll("$", "$$$$"),
 		mode,
 		providerId: providerId || undefined,
 		overridePrompt:
@@ -1356,7 +1379,7 @@ async function rebuildSessionForProviderChange(
 				: resolveSystemPrompt(effectiveNextConfig),
 		]);
 
-	cancelSidecarMistakeQuestions(ctx, sessionId, "Session provider changed");
+	cancelSidecarJobRequests(ctx, sessionId, "Session provider changed");
 	await manager.stop(sessionId);
 	let replacementStarted = false;
 	try {
@@ -1686,10 +1709,7 @@ async function handleSendOnce(
 	const lockedWorkspaceKey = workspacePathKey(
 		session?.config ?? request.config,
 	);
-	if (
-		lockedWorkspaceKey &&
-		ctx.restoringWorkspacePaths.has(lockedWorkspaceKey)
-	) {
+	if (lockedWorkspaceKey && isBeingRestored(ctx, lockedWorkspaceKey)) {
 		throw new Error(WORKSPACE_RESTORE_SEND_ERROR);
 	}
 	if (session?.transitioningProvider) {
@@ -1760,7 +1780,14 @@ async function handleSendOnce(
 	}
 	// Dispatch the expanded or rewritten instructions, but keep the raw
 	// `/command` token as the session's display prompt.
-	const runtimePrompt =
+	const cleared: JobNote = {
+		undone:
+			binding.kind === "local" ? readJobNote(sessionId).undone : undefined,
+	};
+	const undoneNotice = cleared.undone
+		? "\n\n(I undid the file changes from your last job.)"
+		: "";
+	const runtimePrompt = `${
 		pluginCommand?.submitPrompt ??
 		(binding.kind === "ssh"
 			? prompt
@@ -1769,7 +1796,8 @@ async function handleSendOnce(
 					workspacePath,
 					prompt,
 					request.config?.mode ?? session?.config?.mode,
-				));
+				))
+	}${undoneNotice}`;
 	let delivery = request.delivery;
 	if (!delivery && session?.busy) {
 		delivery = "queue";
@@ -1788,11 +1816,18 @@ async function handleSendOnce(
 	const ownsBusyState = Boolean(
 		session && delivery !== "queue" && delivery !== "steer",
 	);
+	if (binding.kind === "local" && delivery !== "queue") {
+		cleared.openQuestion = settleEarlierQuestion(ctx, sessionId);
+	}
+	if (cleared.undone) patchJobNote(sessionId, { undone: undefined });
+	const recoveryBefore = session?.mistakeRecovery;
+	const startedBefore = session?.turnStartedAt;
 	if (session) {
 		if (ownsBusyState) {
 			session.prompt = prompt;
 			session.busy = true;
 			session.status = "running";
+			session.turnStartedAt = nowMs();
 		}
 		if (providerChanged) {
 			session.transitioningProvider = true;
@@ -1953,6 +1988,11 @@ async function handleSendOnce(
 			// The hub died mid-turn and the session is back on a fresh hub. End
 			// the turn as interrupted rather than failed; the user re-sends.
 			if (session && ownsBusyState) session.status = "idle";
+			// Nothing on the new hub listens for these, but the question is worth
+			// keeping: answering it continues the conversation.
+			cancelSidecarJobRequests(ctx, sessionId, "Hub restarted", {
+				keepNote: true,
+			});
 			return {
 				sessionId,
 				ok: true,
@@ -2002,6 +2042,12 @@ async function handleSendOnce(
 		};
 	} catch (error) {
 		ctx.logger?.error?.("Desktop chat prompt failed", { sessionId, error });
+		// The first step of a run replaces this record, so it is untouched when
+		// the message never reached the assistant.
+		if (session?.mistakeRecovery === recoveryBefore) {
+			restoreJobNote(ctx, sessionId, cleared);
+			if (session && ownsBusyState) session.turnStartedAt = startedBefore;
+		}
 		if (session && ownsBusyState) {
 			session.status = "error";
 		}
@@ -2042,7 +2088,7 @@ async function handleStop(
 	if (!sessionId) throw new Error("sessionId is required");
 	cancelHubReconnect(sessionId);
 	manualCompactions.get(sessionId)?.abort();
-	cancelSidecarMistakeQuestions(ctx, sessionId, "Session stopped");
+	cancelSidecarJobRequests(ctx, sessionId, "Session stopped");
 	await getSessionManager(ctx, sessionId, request.config).stop(sessionId);
 	const session = ctx.liveSessions.get(sessionId);
 	if (session) {
@@ -2064,7 +2110,7 @@ async function handleAbort(
 		compaction.abort();
 		return { sessionId, ok: true };
 	}
-	cancelSidecarMistakeQuestions(ctx, sessionId, "Run aborted");
+	cancelSidecarJobRequests(ctx, sessionId, "Run aborted");
 	await getSessionManager(ctx, sessionId, request.config).abort(
 		sessionId,
 		"user_abort",
@@ -2298,11 +2344,7 @@ async function handleForkUnlocked(
 		sourceSessionId,
 		ctx.liveSessions.get(sourceSessionId),
 	);
-	cancelSidecarMistakeQuestions(
-		ctx,
-		sourceSessionId,
-		"Session replaced by fork",
-	);
+	cancelSidecarJobRequests(ctx, sourceSessionId, "Session replaced by fork");
 	ctx.liveSessions.delete(sourceSessionId);
 	ctx.liveSessions.set(
 		newSessionId,
@@ -2336,7 +2378,7 @@ async function handleReset(
 	if (sessionId) {
 		cancelHubReconnect(sessionId);
 		manualCompactions.get(sessionId)?.abort();
-		cancelSidecarMistakeQuestions(ctx, sessionId, "Session reset");
+		cancelSidecarJobRequests(ctx, sessionId, "Session reset");
 		const session = ctx.liveSessions.get(sessionId);
 		if (
 			session?.busy ||
@@ -2421,11 +2463,15 @@ async function handleRestoreCheckpoint(
 			throw new Error("Checkpoint restore did not return a new session");
 		}
 		restoredSessionId = sessionId;
+		patchJobNote(sourceSessionId, {
+			openQuestion: undefined,
+			undone: undefined,
+		});
 		discardAllTrackedAttachments(
 			sourceSessionId,
 			ctx.liveSessions.get(sourceSessionId),
 		);
-		cancelSidecarMistakeQuestions(
+		cancelSidecarJobRequests(
 			ctx,
 			sourceSessionId,
 			"Session checkpoint restored",

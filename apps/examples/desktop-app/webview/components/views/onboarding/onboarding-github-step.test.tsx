@@ -242,7 +242,9 @@ describe("GitHubConnectStep", () => {
 
 		// Back to the actionable connect state, not a permanent spinner.
 		expect(container.textContent).not.toContain("Finish installing");
-		expect(container.textContent).toContain("Your Nimble account session ended");
+		expect(container.textContent).toContain(
+			"Your Nimble account session ended",
+		);
 		expect(buttonByText("Connect GitHub")).toBeDefined();
 
 		const callsAfterSignOut = invoke.mock.calls.length;

@@ -41,6 +41,7 @@ import {
 	createHubProvidersApi,
 	createUserInstructionConfigService,
 	executeClineAccountAction,
+	findFolderCheckpointStore,
 	getCoreBuiltinToolCatalog,
 	getLocalTranscriptionModels,
 	getProviderAuthHandler,
@@ -125,6 +126,7 @@ import {
 	stopConnectorChannel,
 } from "./connectors";
 import {
+	allowWebForConversation,
 	broadcastEvent,
 	connectRemoteSessionRuntime,
 	disconnectRemoteSessionRuntime,
@@ -133,10 +135,20 @@ import {
 	getEnvironmentContext,
 	getEnvironmentContexts,
 	getRuntimeBinding,
+	listNeedsYou,
 	resolveSidecarAskQuestion,
 	sendEventToClient,
 } from "./context";
 import { writeDiagnosticsReport } from "./diagnostics";
+import {
+	addProjectFile,
+	createProject,
+	listProjectFiles,
+	listProjects,
+	removeProject,
+	resolveOpenTarget,
+	updateProject,
+} from "./projects";
 import {
 	identifyDesktopFeatureFlagsAccount,
 	isCloudAgentsEnabled,
@@ -144,6 +156,7 @@ import {
 } from "./feature-flags";
 import { getHubStatus, restartHub } from "./hub-admin";
 import { isHubIndependentCommand } from "./hub-startup";
+import { patchJobNote } from "./job-notes";
 import {
 	readKeybindings,
 	resolveKeybindingsPath,
@@ -449,23 +462,29 @@ const OPENABLE_URL_PROTOCOLS = new Set(["https:", "http:", "mailto:", "tel:"]);
 const CLOUD_DISCOVERY_BUDGET_MS = 2_000;
 
 function openUrlInDefaultBrowser(url: string): Promise<void> {
-	const platform = process.platform;
 	// On Windows the URL must not pass through cmd.exe: `cmd /c start <url>`
 	// re-parses metacharacters (&, ^, |) that are valid inside http(s) URLs,
 	// turning a crafted URL into command execution. rundll32 hands the URL
 	// straight to the protocol handler with no shell parsing.
-	const spawned =
-		platform === "darwin"
-			? spawn("open", [url], { stdio: "ignore", detached: true })
-			: platform === "win32"
-				? spawn("rundll32", ["url.dll,FileProtocolHandler", url], {
-						stdio: "ignore",
-						detached: true,
-					})
-				: spawn("xdg-open", [url], {
-						stdio: "ignore",
-						detached: true,
-					});
+	return process.platform === "darwin"
+		? launchDetached("open", [url])
+		: process.platform === "win32"
+			? launchDetached("rundll32", ["url.dll,FileProtocolHandler", url])
+			: launchDetached("xdg-open", [url]);
+}
+
+function openProjectFile(target: {
+	path: string;
+	mode: "open" | "reveal";
+}): Promise<void> {
+	if (target.mode === "open") return openUrlInDefaultBrowser(target.path);
+	if (process.platform === "darwin")
+		return launchDetached("open", ["-R", target.path]);
+	return openUrlInDefaultBrowser(dirname(target.path));
+}
+
+function launchDetached(command: string, args: string[]): Promise<void> {
+	const spawned = spawn(command, args, { stdio: "ignore", detached: true });
 	// A missing opener binary emits an async "error" event; without a listener
 	// it becomes an uncaught exception that kills the sidecar. Launchers hand
 	// off to the browser and exit quickly, so a fast non-zero exit means the
@@ -1978,6 +1997,65 @@ async function openFileInCodeEditor(
 }
 
 // ---------------------------------------------------------------------------
+// Projects
+// ---------------------------------------------------------------------------
+
+const PROJECT_COMMANDS = new Set([
+	"list_projects",
+	"create_project",
+	"update_project",
+	"remove_project",
+	"list_project_files",
+	"add_project_file",
+	"open_project_file",
+]);
+
+const projectPatchSchema = z.object({
+	name: z.string().optional(),
+	goal: z.string().optional(),
+	folder: z.string().optional(),
+	remembers: z.array(z.object({ id: z.string(), text: z.string() })).optional(),
+	askBeforeChanges: z.boolean().optional(),
+});
+
+async function handleProjectCommand(
+	ctx: SidecarContext,
+	command: string,
+	args: Record<string, unknown>,
+): Promise<unknown> {
+	if (command === "list_projects") return listProjects();
+	const id = String(args.id ?? "");
+	if (command === "list_project_files") return listProjectFiles(id);
+	if (command === "open_project_file") {
+		await openProjectFile(resolveOpenTarget(id, String(args.path ?? "")));
+		return true;
+	}
+	let result: unknown = true;
+	if (command === "create_project") {
+		result = createProject({
+			name: String(args.name ?? ""),
+			goal: String(args.goal ?? ""),
+			folder: asTrimmedString(args.folder) || undefined,
+		});
+	} else if (command === "update_project") {
+		result = updateProject(id, projectPatchSchema.parse(args.patch));
+	} else if (command === "remove_project") {
+		removeProject(id);
+	} else {
+		const data = String(args.dataBase64 ?? "");
+		if (data && !isCanonicalBase64(data))
+			throw new Error("Nimble could not read that file.");
+		result = addProjectFile(
+			id,
+			String(args.name ?? ""),
+			Buffer.from(data, "base64"),
+		);
+	}
+	broadcastEvent(ctx, "projects_changed", {});
+	return result;
+}
+
+// ---------------------------------------------------------------------------
 // Main command router
 // ---------------------------------------------------------------------------
 
@@ -2525,6 +2603,26 @@ export async function handleCommand(
 		if (pending.item.sessionId !== sessionId) {
 			throw new Error("tool approval does not belong to this session");
 		}
+		if (
+			args?.approved === true &&
+			args.forConversation === true &&
+			pending.owner &&
+			pending.item.toolName === "fetch_web_content"
+		) {
+			allowWebForConversation(ctx, sessionId);
+			// Pages already waiting are covered by the same answer.
+			for (const [otherId, other] of ctx.pendingApprovals) {
+				if (
+					otherId === requestId ||
+					other.owner !== connection ||
+					other.item.sessionId !== sessionId ||
+					other.item.toolName !== "fetch_web_content"
+				)
+					continue;
+				ctx.pendingApprovals.delete(otherId);
+				await other.resolve({ approved: true });
+			}
+		}
 		await pending.resolve({
 			approved: Boolean(args?.approved),
 			...(typeof args?.reason === "string" && args.reason.trim().length > 0
@@ -2543,6 +2641,22 @@ export async function handleCommand(
 			sessionId,
 			items: remaining,
 		});
+		return true;
+	}
+	if (command === "list_needs_you") {
+		const connection = options?.connection;
+		if (!connection?.data?.canApproveTools) {
+			throw new Error("waiting items require a trusted desktop connection");
+		}
+		return listNeedsYou(ctx, connection);
+	}
+	if (command === "dismiss_earlier_question") {
+		if (!options?.connection?.data?.canApproveTools) {
+			throw new Error("waiting items require a trusted desktop connection");
+		}
+		const sessionId = String(args?.sessionId ?? "").trim();
+		patchJobNote(sessionId, { openQuestion: undefined });
+		broadcastEvent(ctx, "ask_question_answered", { sessionId });
 		return true;
 	}
 	if (command === "poll_ask_questions") {
@@ -2843,6 +2957,7 @@ export async function handleCommand(
 			return true;
 		}
 		ctx.logger?.log("Deleting desktop chat session", { command, sessionId });
+		patchJobNote(sessionId, { openQuestion: undefined, undone: undefined });
 		const store = new SqliteSessionStore();
 		const row = store.get(sessionId);
 		const manifest = readSessionManifest(sessionId);
@@ -3521,6 +3636,30 @@ export async function handleCommand(
 	}
 	// What the agent changed per turn and across the session, for the changes
 	// pane and the per-turn receipts in the transcript.
+	if (
+		command === "get_job_undo_state" ||
+		command === "undo_job" ||
+		command === "bring_back_job"
+	) {
+		if (!options?.connection?.data?.canApproveTools) {
+			throw new Error("undo requires a trusted desktop connection");
+		}
+		const sessionId = String(args?.sessionId ?? "").trim();
+		if (!sessionId) throw new Error("sessionId is required");
+		if (getCommandRuntimeBinding(ctx, args).kind !== "local")
+			return { state: "unavailable", reason: "no-copy" };
+		const { bringBackJob, getJobUndoState, undoJob } = await import(
+			"./job-undo"
+		);
+		if (command === "get_job_undo_state")
+			return await getJobUndoState(ctx, sessionId);
+		const state =
+			command === "undo_job"
+				? await undoJob(ctx, sessionId)
+				: await bringBackJob(ctx, sessionId);
+		broadcastEvent(ctx, "projects_changed", {});
+		return state;
+	}
 	if (command === "get_session_changes" || command === "read_session_change") {
 		if (!options?.connection?.data?.canApproveTools) {
 			throw new Error("session changes require a trusted desktop connection");
@@ -3536,16 +3675,21 @@ export async function handleCommand(
 			typeof args?.cwd === "string" && args.cwd.trim()
 				? args.cwd.trim()
 				: binding.workspaceRoot;
-		const root = (
+		const repository = (
 			await runGitStrict(ctx, binding, cwd, [
 				"rev-parse",
 				"--show-toplevel",
 			]).catch(() => "")
 		).trim();
+		// Folders that are not repositories keep their snapshots elsewhere.
+		const store = repository ? undefined : await findFolderCheckpointStore(cwd);
+		const root = repository || store?.folder;
 		if (!root) {
-			return { unavailableReason: "This workspace is not a git repository." };
+			return {
+				unavailableReason: "Changes in this folder are not being tracked.",
+			};
 		}
-		const git = localGit(root);
+		const git = localGit(root, store?.gitDir);
 		if (command === "read_session_change") {
 			const oid = (value: unknown) =>
 				typeof value === "string" && value ? value : undefined;
@@ -3904,6 +4048,12 @@ export async function handleCommand(
 				path: resolved,
 			};
 		}
+	}
+	if (PROJECT_COMMANDS.has(command)) {
+		if (!options?.connection?.data?.canApproveTools) {
+			throw new Error("projects require a trusted desktop connection");
+		}
+		return await handleProjectCommand(ctx, command, args ?? {});
 	}
 	if (command === "is_workspace_trusted") {
 		return isWorkspaceTrusted(String(args?.path ?? ""));

@@ -25,10 +25,11 @@ export function WelcomeSetupNotice({
 				</span>
 				<div className="min-w-0">
 					<p className="text-sm font-semibold text-foreground">
-						Connect a model to start building
+						Connect an assistant to get started
 					</p>
 					<p className="mt-0.5 text-[13px] text-muted-foreground">
-						Add an API key or use a model on this computer. It takes under a minute.
+						Use an AI service you already have a key for, or run one on this
+						computer.
 					</p>
 				</div>
 			</div>
@@ -39,7 +40,7 @@ export function WelcomeSetupNotice({
 					size="sm"
 					type="button"
 				>
-					Connect a model
+					Connect
 				</Button>
 				<Button
 					className="rounded-full"
@@ -48,7 +49,7 @@ export function WelcomeSetupNotice({
 					type="button"
 					variant="ghost"
 				>
-					Model settings
+					More options
 				</Button>
 			</div>
 		</output>

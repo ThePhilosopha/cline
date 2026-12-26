@@ -1,3 +1,4 @@
+import { plainAction } from "@/lib/plain-actions";
 import { UxVerificationReportSchema } from "@cline/shared/browser";
 import {
 	buildToolSummary,
@@ -142,7 +143,14 @@ export function buildToolPresentation(message: ChatMessage): ToolPresentation {
 		isError: Boolean(payload?.isError),
 		inProgress,
 	});
-	return { message, payload, toolName, inProgress, summary };
+	const label = plainAction(summary, inProgress, Boolean(payload?.isError));
+	return {
+		message,
+		payload,
+		toolName,
+		inProgress,
+		summary: { ...summary, label, labelParts: [{ text: label }] },
+	};
 }
 
 const PublicationSchema = z.object({

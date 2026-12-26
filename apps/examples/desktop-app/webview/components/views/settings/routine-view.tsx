@@ -73,7 +73,10 @@ import {
 } from "@/components/ui/tooltip";
 import { useFeatureFlags } from "@/hooks/use-feature-flags";
 import { toast } from "@/hooks/use-toast";
-import { isClineManagedProvider } from "@/lib/cline-provider-stage";
+import {
+	isClineManagedProvider,
+	isPausedProvider,
+} from "@/lib/cline-provider-stage";
 import { desktopClient } from "@/lib/desktop-client";
 import { readModelSelectionStorageFromWindow } from "@/lib/model-selection";
 import { normalizeProviderId } from "@/lib/provider-id";
@@ -616,8 +619,8 @@ export function RoutineSchedulesContent({
 			? Object.keys(providerModels)
 			: enabledProviderIds) {
 			if (
-				clineRemoved &&
-				isClineManagedProvider(providerId) &&
+				(isPausedProvider(providerId) ||
+					(clineRemoved && isClineManagedProvider(providerId))) &&
 				providerId !== keptProvider
 			) {
 				continue;

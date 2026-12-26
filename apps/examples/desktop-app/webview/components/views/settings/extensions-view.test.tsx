@@ -284,7 +284,7 @@ describe("tool state controls", () => {
 		});
 		await act(async () => {
 			container
-				.querySelector<HTMLInputElement>('[aria-label="Toggle web_search"]')
+				.querySelector<HTMLInputElement>('[aria-label="Allow: Search the web"]')
 				?.click();
 		});
 		expect(enabled).toBe(!initialEnabled);
@@ -294,7 +294,7 @@ describe("tool state controls", () => {
 		});
 		expect(
 			container.querySelector<HTMLInputElement>(
-				'[aria-label="Toggle web_search"]',
+				'[aria-label="Allow: Search the web"]',
 			)?.checked,
 		).toBe(!initialEnabled);
 	});

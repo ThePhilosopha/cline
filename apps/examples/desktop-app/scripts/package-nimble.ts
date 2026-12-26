@@ -70,7 +70,7 @@ async function build() {
 	rmSync(join(SRC_TAURI, "bin", "nimble"), { force: true });
 	run(
 		go,
-		["build", "-tags", "production", "-trimpath", "-ldflags", "-s -w", "-o", "bin/nimble", "."],
+		["build", "-tags", "production", "-trimpath", "-ldflags", `-s -w -X main.buildEpochMs=${Date.now()}`, "-o", "bin/nimble", "."],
 		SRC_TAURI,
 	);
 }

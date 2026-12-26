@@ -1,4 +1,4 @@
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -59,6 +59,18 @@ describe("materialized attachment lifecycle", () => {
 
 		expect(existsSync(staged)).toBe(false);
 		expect(existsSync(outside)).toBe(true);
+	});
+
+	it("writes byte attachments back exactly", () => {
+		const bytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0xff, 0x00, 0x80]);
+		const [path] = materializeUserFiles(sessionId, [
+			{
+				name: "lease.docx",
+				content: bytes.toString("base64"),
+				encoding: "base64",
+			},
+		]) as string[];
+		expect(readFileSync(path as string).equals(bytes)).toBe(true);
 	});
 
 	it("deletes consumed files when the turn ends", () => {

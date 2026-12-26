@@ -19,7 +19,12 @@ export type JsonRecord = Record<string, unknown>;
 
 export type ChatTurnAttachments = {
 	userImages?: string[];
-	userFiles?: Array<{ name: string; content: string }>;
+	userFiles?: Array<{
+		name: string;
+		content: string;
+		/** Set when content holds the file's bytes instead of its text. */
+		encoding?: "base64";
+	}>;
 };
 
 export type ChatSessionCommandRequest = {
@@ -71,6 +76,10 @@ export type LiveSession = {
 	promptsInQueue: PromptInQueue[];
 	busy: boolean;
 	startedAt: number;
+	/** When the current or last job began; its undo copy is never older. */
+	turnStartedAt?: number;
+	/** Files the turn that began at `startedAt` made without asking. */
+	madeByTurn?: { startedAt: number; paths: ReadonlySet<string> };
 	endedAt?: number;
 	status: string;
 	transitioningProvider?: boolean;
@@ -137,7 +146,6 @@ export type PendingAskQuestion = {
 	item: AskQuestionRequestItem;
 	resolve: (answer: string) => void;
 	reject: (error: Error) => void;
-	timeoutId?: ReturnType<typeof setTimeout>;
 };
 
 export type SidecarWebSocketClient = {

@@ -44,7 +44,7 @@ export function useWorkspaceTrust(path: string) {
 			})
 			.catch((error) =>
 				toast({
-					title: "Couldn't trust this folder",
+					title: "Nimble could not save your answer",
 					description: error instanceof Error ? error.message : String(error),
 					variant: "destructive",
 				}),
@@ -71,26 +71,26 @@ export function WorkspaceTrustGate({
 	onDecline?: () => void;
 }) {
 	return (
-		<div className="flex h-full flex-1 items-center justify-center bg-background p-6">
+		<div className="flex h-full flex-1 items-center justify-center p-6">
 			<Banner
 				actions={[
 					...(onDecline
-						? [{ id: "decline", label: "Don't trust", onClick: onDecline }]
+						? [{ id: "decline", label: "Not now", onClick: onDecline }]
 						: []),
-					{ id: "trust", label: "Trust folder", onClick: onTrust },
+					{ id: "trust", label: "Allow", onClick: onTrust },
 				]}
 				className="max-w-xl"
 				description={
 					<>
-						<span className="break-all font-mono text-xs">{path}</span>
+						<span className="break-all text-xs">{path}</span>
 						<br />
-						Nimble automatically loads rules, skills, hooks, and plugins from
-						this folder, and can read, edit, and run its files. Only continue if
-						you trust where it came from.
+						Nimble will be able to read and change the files here, and will
+						follow any instructions for assistants it finds, which can start
+						programs. Only allow a folder if you know where it came from.
 					</>
 				}
 				icon={<FolderLock aria-hidden="true" />}
-				title="Do you trust the files in this folder?"
+				title="Allow Nimble to work in this folder?"
 				tone="warning"
 			/>
 		</div>

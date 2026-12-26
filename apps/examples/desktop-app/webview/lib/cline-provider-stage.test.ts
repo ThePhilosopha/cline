@@ -21,3 +21,12 @@ describe("assertClineProviderAvailable", () => {
 		).not.toThrow();
 	});
 });
+
+it("pauses the Claude subscription route but not Claude API keys", () => {
+	expect(() => assertClineProviderAvailable(undefined, "claude-code")).toThrow(
+		/Claude still works with an API key/,
+	);
+	expect(() =>
+		assertClineProviderAvailable(undefined, "anthropic"),
+	).not.toThrow();
+});

@@ -1,4 +1,5 @@
 import { readFile, stat } from "node:fs/promises";
+import { extractDocumentText } from "../../../services/document-text";
 
 const MAX_USER_FILE_BYTES = 20 * 1_000 * 1_024;
 
@@ -9,6 +10,10 @@ export async function loadUserFileContent(path: string): Promise<string> {
 	}
 	if (fileStat.size > MAX_USER_FILE_BYTES) {
 		throw new Error("File is too large to read into context.");
+	}
+	const documentText = await extractDocumentText(path);
+	if (documentText !== undefined) {
+		return documentText;
 	}
 	const content = await readFile(path, "utf8");
 	if (content.includes("\u0000")) {

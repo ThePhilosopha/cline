@@ -21,53 +21,47 @@ export function NimbleScreen({
 	children: ReactNode;
 }) {
 	const { setScreenKey } = useNimbleScreen();
-	const [phase, setPhase] = useState<"idle" | "out" | "in">("idle");
-	const [outgoing, setOutgoing] = useState<ReactNode>(null);
-	const prevChildren = useRef<ReactNode>(children);
-	const prevKey = useRef(screenKey);
-	const latestChildren = useRef(children);
-	latestChildren.current = children;
-	const latestKey = useRef(screenKey);
-	latestKey.current = screenKey;
+	// The screen on show. A new one waits for the old to fade, so it is built
+	// once: building it early and again after the fade would lose its state.
+	const [shownKey, setShownKey] = useState(screenKey);
+	const [arriving, setArriving] = useState(false);
+	const leaving = shownKey !== screenKey;
+	const shown = useRef(children);
 
-	// Detect a key change. Declared before the tracker below so in the same
-	// commit this effect still sees the previous render's children.
 	useEffect(() => {
 		setScreenKey(screenKey);
-		if (prevKey.current === screenKey) return;
-		prevKey.current = screenKey;
-		setOutgoing(prevChildren.current);
-		setPhase("out");
-		const swap = window.setTimeout(() => {
-			setOutgoing(null);
-			setPhase("in");
-		}, 160);
-		return () => window.clearTimeout(swap);
 	}, [screenKey, setScreenKey]);
 
-	// Track the children of the last committed render (runs after the effect
-	// above in the same commit).
 	useEffect(() => {
-		prevChildren.current = latestChildren.current;
+		if (!leaving) shown.current = children;
 	});
 
 	useEffect(() => {
-		if (phase !== "in") return;
-		const done = window.setTimeout(() => setPhase("idle"), 560);
+		if (!leaving) return;
+		const swap = window.setTimeout(() => {
+			setShownKey(screenKey);
+			setArriving(true);
+		}, 160);
+		return () => window.clearTimeout(swap);
+	}, [leaving, screenKey]);
+
+	useEffect(() => {
+		if (!arriving || leaving) return;
+		const done = window.setTimeout(() => setArriving(false), 560);
 		return () => window.clearTimeout(done);
-	}, [phase]);
+	}, [arriving, leaving]);
 
 	return (
 		<div
 			className={cn(
 				"n-screen relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
-				phase === "out" && "n-screen--out",
-				phase === "in" && "n-screen--in",
+				leaving && "n-screen--out",
+				arriving && !leaving && "n-screen--in",
 				className,
 			)}
-			data-screen-key={latestKey.current}
+			data-screen-key={screenKey}
 		>
-			{outgoing !== null ? outgoing : children}
+			{leaving ? shown.current : children}
 		</div>
 	);
 }

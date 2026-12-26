@@ -50,7 +50,11 @@ export function materializeUserFiles(
 				? requestedName
 				: "attachment.txt";
 		const path = join(attachmentDir, `${randomUUID()}-${safeName}`);
-		writeFileSync(path, file.content, "utf8");
+		writeFileSync(
+			path,
+			file.content,
+			file.encoding === "base64" ? "base64" : "utf8",
+		);
 		return path;
 	});
 }

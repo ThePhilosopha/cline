@@ -344,8 +344,10 @@ describe("createCheckpointHooks", () => {
 		}
 	});
 
-	it("starts checkpointing after the user runs git init mid-session", async () => {
+	it("switches to the repository after the user runs git init mid-session", async () => {
 		const cwd = await mkdtemp(join(tmpdir(), "core-checkpoint-nogit-"));
+		const dataDir = await mkdtemp(join(tmpdir(), "core-checkpoint-data-"));
+		vi.stubEnv("CLINE_DATA_DIR", dataDir);
 		let metadata: Record<string, unknown> | undefined;
 		try {
 			const hooks = createCheckpointHooks({
@@ -357,10 +359,12 @@ describe("createCheckpointHooks", () => {
 				},
 			});
 
-			// First turn: no git repo yet, so no checkpoint is written.
+			// First turn: no git repo yet, so the folder is snapshotted privately.
 			await writeFile(join(cwd, "note.txt"), "before-init\n", "utf8");
 			await runCheckpointHooks(hooks);
-			expect(metadata?.checkpoint).toBeUndefined();
+			expect((metadata?.checkpoint as CheckpointMetadata).latest.kind).toBe(
+				"commit",
+			);
 
 			// The user initializes git mid-session.
 			await runGit(cwd, "init");
@@ -377,10 +381,12 @@ describe("createCheckpointHooks", () => {
 			});
 
 			const checkpoint = metadata?.checkpoint as CheckpointMetadata;
-			expect(checkpoint.history).toHaveLength(1);
+			expect(checkpoint.history).toHaveLength(2);
 			expect(checkpoint.latest.runCount).toBe(2);
 			expect(checkpoint.latest.kind).toBe("stash");
 		} finally {
+			vi.unstubAllEnvs();
+			await rm(dataDir, { recursive: true, force: true });
 			await rm(cwd, { recursive: true, force: true });
 		}
 	});

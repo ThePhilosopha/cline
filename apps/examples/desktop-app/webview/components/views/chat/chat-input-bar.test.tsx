@@ -675,9 +675,7 @@ describe("ChatInputBar", () => {
 			"Nimble is working… type to queue another request",
 		);
 		await renderVoiceComposer();
-		expect(textarea?.placeholder).toBe(
-			"Reply, or ask for a change…",
-		);
+		expect(textarea?.placeholder).toBe("Reply, or ask for a change…");
 	});
 
 	it("prevents sending from a read-only session", async () => {
@@ -814,6 +812,58 @@ describe("ChatInputBar", () => {
 
 		await act(async () => stopButton?.click());
 		expect(onAbort).toHaveBeenCalledOnce();
+	});
+
+	it("attaches dropped files, skips folders and refuses oversized drops", async () => {
+		const onAttachFiles = vi.fn();
+		await renderVoiceComposer({ onAttachFiles });
+		// The desktop shell's own drop listener needs this; jsdom has no layout.
+		document.elementFromPoint ??= () => null;
+		// Stands in for the desktop shell, which marks file drags as not allowed.
+		const shellListener = (event: Event) => {
+			const { dataTransfer } = event as DragEvent;
+			if (dataTransfer) dataTransfer.dropEffect = "none";
+		};
+		document.documentElement.addEventListener("dragover", shellListener);
+		const drag = async (type: string, files: (File | "folder")[]) => {
+			const event = new Event(type, { bubbles: true, cancelable: true });
+			const dataTransfer = {
+				types: ["Files"],
+				dropEffect: "none",
+				items: files.map((file) => ({
+					kind: "file",
+					webkitGetAsEntry: () => ({ isDirectory: file === "folder" }),
+					getAsFile: () => file,
+				})),
+			};
+			Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
+			await act(async () => {
+				document.body.dispatchEvent(event);
+			});
+			expect(event.defaultPrevented).toBe(true);
+			return dataTransfer;
+		};
+		const lease = new File(["lease"], "lease.docx");
+
+		expect((await drag("dragover", [lease])).dropEffect).toBe("copy");
+		expect(container.textContent).toContain("Drop to attach");
+		await drag("drop", [lease, "folder"]);
+		expect(container.textContent).not.toContain("Drop to attach");
+		expect(onAttachFiles).toHaveBeenCalledExactlyOnceWith([lease]);
+		expect(toastMock).toHaveBeenCalledWith(
+			expect.objectContaining({ title: "Folders can’t be attached" }),
+		);
+
+		const film = new File([""], "film.mov");
+		Object.defineProperty(film, "size", { value: 25 * 1024 * 1024 });
+		await drag("drop", [film]);
+		expect(onAttachFiles).toHaveBeenCalledTimes(1);
+		expect(toastMock).toHaveBeenCalledWith(
+			expect.objectContaining({
+				title: "These files are too large to attach",
+			}),
+		);
+		document.documentElement.removeEventListener("dragover", shellListener);
 	});
 
 	it("filters unsupported cloud file selections while preserving local files", async () => {
