@@ -22,6 +22,7 @@ import {
 	resolveOpenTarget,
 	writeNewFile,
 } from "../projects";
+import { loadSheets, viewSheets } from "../sheets/sheets";
 import type { SidecarContext } from "../types";
 import {
 	appearanceOf,
@@ -422,6 +423,7 @@ export const DOCUMENT_COMMANDS = new Set([
 	"copy_as_word",
 	"document_picture",
 	"document_pages",
+	"open_sheet",
 	"close_document",
 ]);
 
@@ -536,6 +538,8 @@ export async function handleDocumentCommand(
 				? `data:image/png;base64,${readFileSync(picture).toString("base64")}`
 				: null;
 		}
+		case "open_sheet":
+			return viewSheets(await loadSheets(target));
 		case "document_pages": {
 			if (extname(target).toLowerCase() !== ".pdf") {
 				throw new Error("Nimble can only show the pages of a PDF here.");

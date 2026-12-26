@@ -42,6 +42,21 @@ const OFFER: Verb = [
 	"Choosing three designs",
 	"Suggest three designs",
 ];
+const SHEET_FIGURES: Verb = [
+	"Worked out the figures",
+	"Working out the figures",
+	"Work out the figures",
+];
+const SHEET_CHECK: Verb = [
+	"Checked the spreadsheet",
+	"Checking the spreadsheet",
+	"Check the spreadsheet",
+];
+const CARDS: Verb = [
+	"Added cards to the board",
+	"Adding cards to the board",
+	"Add cards to the board",
+];
 const KINDS: Readonly<Record<string, string>> = {
 	title: "the title",
 	heading: "a heading",
@@ -119,7 +134,11 @@ type FileItem = Extract<ToolSummaryItem, { type: "file" }>;
 function fileObject(files: FileItem[]): string {
 	if (files.length === 0) return "a file";
 	return files.length === 1
-		? displayFileName(files[0].path)
+		? // Attached files are stored under a code the person never sees.
+			displayFileName(files[0].path).replace(
+				/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}-/i,
+				"",
+			)
 		: `${files.length} files`;
 }
 
@@ -165,6 +184,9 @@ function phrases(summary: ToolSummary, permission: boolean): Verb {
 		`${verb[2]} ${object}`,
 	];
 	if (summary.toolName === "offer_designs") return OFFER;
+	if (summary.toolName === "add_board_cards") return CARDS;
+	if (summary.toolName === "analyse_spreadsheet") return SHEET_FIGURES;
+	if (summary.toolName === "check_spreadsheet") return SHEET_CHECK;
 	switch (summary.kind) {
 		case "read":
 			return complete(["Read", "Reading", "Read"], fileObject(files));
@@ -248,6 +270,15 @@ const BUILT_IN: Readonly<Record<string, readonly [string, string]>> = {
 	],
 	create_document: ["Make Word files", "Makes a new, designed document."],
 	offer_designs: ["Suggest designs", "Shows three designs to choose from."],
+	add_board_cards: ["Add board cards", "Adds steps to a project's board."],
+	analyse_spreadsheet: [
+		"Work out spreadsheet figures",
+		"Adds up, filters and groups the rows of a spreadsheet.",
+	],
+	check_spreadsheet: [
+		"Check spreadsheets",
+		"Looks for formula errors and numbers that look wrong.",
+	],
 	search_codebase: [
 		"Search your files",
 		"Finds words and phrases across the files in a folder.",

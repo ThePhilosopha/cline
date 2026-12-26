@@ -24,7 +24,7 @@ import {
 } from "@/hooks/use-projects";
 import { formatRelativeTime } from "@/hooks/use-session-history";
 import { desktopClient } from "@/lib/desktop-client";
-import { opensInNimble } from "../../../sidecar/documents/shared";
+import { opensInPanel } from "../../../sidecar/documents/shared";
 import { FilePicture } from "../documents/file-picture";
 import { ContinueList } from "./continue-list";
 import { ProjectDialog } from "./project-dialog";
@@ -38,7 +38,12 @@ export function ProjectHeading({
 	onBack,
 	onUpdate,
 	onPickFolder,
+	tab = "overview",
+	onTab,
 }: {
+	tab?: "overview" | "board";
+	/** Absent where the project has no board to switch to. */
+	onTab?: (tab: "overview" | "board") => void;
 	project: ProjectSummary;
 	onBack: () => void;
 	onUpdate: (patch: ProjectPatch) => Promise<unknown>;
@@ -82,6 +87,23 @@ export function ProjectHeading({
 				<p className="mt-1.5 max-w-[60ch] break-words text-[15px] text-muted-foreground">
 					{project.goal}
 				</p>
+			) : null}
+			{onTab ? (
+				<nav aria-label="Project views" className="mt-4 flex gap-0.5">
+					{(["overview", "board"] as const).map((name) => (
+						<Button
+							aria-current={tab === name ? "page" : undefined}
+							className="px-2.5 text-muted-foreground aria-[current=page]:bg-white/15 aria-[current=page]:text-foreground"
+							key={name}
+							onClick={() => onTab(name)}
+							size="sm"
+							type="button"
+							variant="ghost"
+						>
+							{name === "overview" ? "Overview" : "Board"}
+						</Button>
+					))}
+				</nav>
 			) : null}
 			{project.folderFound ? null : (
 				<div className="n-card mt-5 p-4">
@@ -331,7 +353,7 @@ export function ProjectPanels({
 	const update = (patch: ProjectPatch) =>
 		attempt(() => onUpdate(patch), "Nimble could not save that.");
 	const open = (file: ProjectFile) => {
-		if (onOpenDocument && opensInNimble(file.path)) {
+		if (onOpenDocument && opensInPanel(file.path)) {
 			onOpenDocument(file.path);
 			return;
 		}
@@ -356,7 +378,7 @@ export function ProjectPanels({
 				</p>
 			) : null}
 			<div className="n-columns">
-				<div className="grid content-start gap-8">
+				<div className="grid grid-cols-[minmax(0,1fr)] content-start gap-8">
 					<section>
 						<h2 className="n-section-title">Documents</h2>
 						{made.length > 0 ? (
@@ -394,7 +416,7 @@ export function ProjectPanels({
 						) : null}
 					</section>
 				</div>
-				<div className="grid content-start gap-8">
+				<div className="grid grid-cols-[minmax(0,1fr)] content-start gap-8">
 					<section>
 						<h2 className="n-section-title">Conversations</h2>
 						{threads.length > 0 ? (

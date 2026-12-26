@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ProjectFile, ProjectSummary } from "../../sidecar/projects";
 import { fileToBase64 } from "@/hooks/chat-session/attachments";
 import { toast } from "@/hooks/use-toast";
 import { desktopClient } from "@/lib/desktop-client";
+import type { ProjectFile, ProjectSummary } from "../../sidecar/projects";
 
 export type { ProjectFile, ProjectSummary };
 export type ProjectPatch = Partial<
@@ -82,7 +82,39 @@ export function useProjects() {
 		[refresh],
 	);
 
-	return { projects, isLoading, error, create, update, remove, refresh };
+	const changeCards = useCallback(
+		async (command: string, args: Record<string, unknown>) => {
+			await desktopClient.invoke(command, args);
+			await refresh();
+		},
+		[refresh],
+	);
+	const addCard = useCallback(
+		(id: string, title: string) => changeCards("add_task", { id, title }),
+		[changeCards],
+	);
+	const moveCard = useCallback(
+		(id: string, taskId: string, done: boolean) =>
+			changeCards("set_task", { id, taskId, done }),
+		[changeCards],
+	);
+	const removeCard = useCallback(
+		(id: string, taskId: string) => changeCards("remove_task", { id, taskId }),
+		[changeCards],
+	);
+
+	return {
+		projects,
+		isLoading,
+		error,
+		create,
+		update,
+		remove,
+		refresh,
+		addCard,
+		moveCard,
+		removeCard,
+	};
 }
 
 export type Projects = ReturnType<typeof useProjects>;

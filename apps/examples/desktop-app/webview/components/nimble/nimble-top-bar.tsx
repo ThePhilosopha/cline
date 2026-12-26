@@ -21,7 +21,7 @@ export function NimbleTopBar({
 }: {
 	view: DesktopAppView;
 	/** The main screen on show, if it is one of the two. */
-	current?: "today" | "projects";
+	current?: "today" | "projects" | "board";
 	/** How many questions and permissions need the person. */
 	waiting: number;
 	onHome: () => void;
@@ -66,19 +66,19 @@ export function NimbleTopBar({
 						isMobile || !open ? "max-sm:ml-20" : "max-sm:ml-2",
 					)}
 				>
-					{(["today", "projects"] as const).map((screen) => (
+					{(["today", "projects", "board"] as const).map((screen) => (
 						<Button
 							aria-current={current === screen ? "page" : undefined}
 							className="gap-1.5 px-2.5 text-muted-foreground aria-[current=page]:bg-white/15 aria-[current=page]:text-foreground"
 							key={screen}
 							onClick={() =>
-								screen === "today" ? onHome() : onViewChange("projects")
+								screen === "today" ? onHome() : onViewChange(screen)
 							}
 							size="sm"
 							type="button"
 							variant="ghost"
 						>
-							{screen === "today" ? "Today" : "Projects"}
+							{{ today: "Today", projects: "Projects", board: "Board" }[screen]}
 							{screen === "today" && waiting > 0 ? (
 								<span
 									aria-label={`${waiting} waiting`}

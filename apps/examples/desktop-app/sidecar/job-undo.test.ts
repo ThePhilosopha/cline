@@ -192,6 +192,27 @@ describe("undoing a job", () => {
 		});
 	});
 
+	it("the next message says which design was chosen, once", async () => {
+		const send = vi.fn(async (_input: { prompt: string }) => ({
+			text: "ok",
+			finishReason: "completed",
+		}));
+		const { ctx } = await afterJob({ send });
+		patchJobNote("s1", {
+			picked: { file: "Notes (polished).docx", from: "Notes.docx" },
+		});
+		for (const prompt of ["Add a date", "And more"])
+			await handleChatSessionCommand(ctx, {
+				action: "send",
+				sessionId: "s1",
+				prompt,
+			});
+		expect(send.mock.calls.map(([input]) => input.prompt)).toEqual([
+			'Add a date\n\n(I chose a design. It is saved as "Notes (polished).docx": make further changes there and leave "Notes.docx" as it is.)',
+			"And more",
+		]);
+	});
+
 	it("the next message says the changes were undone, once", async () => {
 		const send = vi.fn(async (_input: { prompt: string }) => ({
 			text: "ok",

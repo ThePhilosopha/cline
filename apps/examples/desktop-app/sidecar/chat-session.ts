@@ -49,6 +49,7 @@ import {
 	materializeUserFiles,
 	trackQueuedAttachments,
 } from "./attachments";
+import { boardTools } from "./board-tools";
 import { createDesktopExtensionContext } from "./client-context";
 import {
 	beginActiveSessionSend,
@@ -62,6 +63,7 @@ import {
 	isCloudOuterSessionId,
 } from "./cloud-sessions";
 import {
+	broadcastEvent,
 	cancelSidecarJobRequests,
 	emitChunk,
 	findSessionRuntimeBinding,
@@ -81,7 +83,7 @@ import {
 import { type JobNote, patchJobNote, readJobNote } from "./job-notes";
 import { readSessionManifest, sharedSessionDataDir } from "./paths";
 import { runPluginSlashCommand } from "./plugin-commands";
-import { findProjectByFolder, nimbleInstructions } from "./projects";
+import { findProjectByFolder, nimbleInstructions, startTask } from "./projects";
 import {
 	readReasoningEffort,
 	readWorkspacePath,
@@ -90,6 +92,7 @@ import {
 } from "./session-config";
 import { derivePromptFromMessages } from "./session-data/common";
 import { persistSessionMessages } from "./session-data/messages";
+import { sheetTools } from "./sheets/sheet-tools";
 import type {
 	ChatSessionCommandRequest,
 	JsonRecord,
@@ -675,7 +678,7 @@ export function createDesktopMistakeRecovery(
 	};
 }
 
-/** Word tools run on this computer, so only its own conversations get them. */
+/** Nimble's own tools run on this computer, so only its conversations get them. */
 function documentToolsFor(
 	ctx: SidecarContext,
 	manager: ClineCore,
@@ -689,7 +692,11 @@ function documentToolsFor(
 	const cwd = String(
 		config.cwd ?? config.workspaceRoot ?? config.workspace_root ?? "",
 	).trim();
-	const tools = documentTools(ctx, sessionId, cwd);
+	const tools = [
+		...documentTools(ctx, sessionId, cwd),
+		...sheetTools(ctx, sessionId, cwd),
+		...boardTools(ctx, cwd),
+	];
 	return resolveDesktopSessionMode(config) === "plan"
 		? tools.filter(({ name }) => NO_APPROVAL_TOOLS.includes(name))
 		: tools;
@@ -933,6 +940,9 @@ const NO_APPROVAL_TOOLS = [
 	"ask_question",
 	"read_document",
 	"offer_designs",
+	"analyse_spreadsheet",
+	"check_spreadsheet",
+	"add_board_cards",
 ];
 
 function resolveToolPolicies(
@@ -1711,10 +1721,16 @@ async function handleSend(
 		throw new Error("prompt or attachment is required");
 	}
 	const finishActiveSend = beginActiveSessionSend(ctx, sessionId);
+	let onBoard = false;
 	try {
-		return await handleSendOnce(ctx, request, sessionId, prompt);
+		return await handleSendOnce(ctx, request, sessionId, prompt, () => {
+			onBoard = true;
+			broadcastEvent(ctx, "projects_changed", {});
+		});
 	} finally {
 		finishActiveSend();
+		// A job can end without the engine saying so; the board asks again.
+		if (onBoard) broadcastEvent(ctx, "projects_changed", {});
 	}
 }
 
@@ -1723,6 +1739,7 @@ async function handleSendOnce(
 	request: ChatSessionCommandRequest,
 	sessionId: string,
 	prompt: string,
+	onBoard: () => void,
 ): Promise<unknown> {
 	const session = ctx.liveSessions.get(sessionId);
 	const binding = getSessionRuntimeBinding(
@@ -1814,12 +1831,13 @@ async function handleSendOnce(
 	}
 	// Dispatch the expanded or rewritten instructions, but keep the raw
 	// `/command` token as the session's display prompt.
-	const cleared: JobNote = {
-		undone:
-			binding.kind === "local" ? readJobNote(sessionId).undone : undefined,
-	};
+	const note = binding.kind === "local" ? readJobNote(sessionId) : {};
+	const cleared: JobNote = { undone: note.undone, picked: note.picked };
 	const undoneNotice = cleared.undone
 		? "\n\n(I undid the file changes from your last job.)"
+		: "";
+	const pickedNotice = cleared.picked
+		? `\n\n(I chose a design. It is saved as "${cleared.picked.file}": make further changes there and leave "${cleared.picked.from}" as it is.)`
 		: "";
 	const runtimePrompt = `${
 		pluginCommand?.submitPrompt ??
@@ -1831,7 +1849,7 @@ async function handleSendOnce(
 					prompt,
 					request.config?.mode ?? session?.config?.mode,
 				))
-	}${undoneNotice}`;
+	}${undoneNotice}${pickedNotice}`;
 	let delivery = request.delivery;
 	if (!delivery && session?.busy) {
 		delivery = "queue";
@@ -1853,7 +1871,17 @@ async function handleSendOnce(
 	if (binding.kind === "local" && delivery !== "queue") {
 		cleared.openQuestion = settleEarlierQuestion(ctx, sessionId);
 	}
-	if (cleared.undone) patchJobNote(sessionId, { undone: undefined });
+	if (cleared.undone || cleared.picked) {
+		patchJobNote(sessionId, { undone: undefined, picked: undefined });
+	}
+	if (binding.kind === "local") {
+		// The board is a convenience; a fault there must not stop the job.
+		try {
+			if (startTask(workspacePath, sessionId, prompt)) onBoard();
+		} catch (error) {
+			ctx.logger?.error?.("Could not put a job on the board", { error });
+		}
+	}
 	const recoveryBefore = session?.mistakeRecovery;
 	const startedBefore = session?.turnStartedAt;
 	if (session) {

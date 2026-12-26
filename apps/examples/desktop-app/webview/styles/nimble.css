@@ -499,6 +499,50 @@ html[data-nimble-theme] div:has(> [data-nimble-welcome]) {
 	min-height: 9.5rem;
 }
 
+.n-board {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	align-items: start;
+	gap: 0.875rem;
+	margin-top: 1.75rem;
+}
+
+.n-lane {
+	min-width: 0;
+	padding: 0.75rem;
+}
+
+.n-lane[data-needs] {
+	border-color: var(--n-accent);
+}
+
+.n-lane-title {
+	display: flex;
+	justify-content: space-between;
+	padding: 0.125rem 0.25rem 0.625rem;
+	font-size: 0.875rem;
+	font-weight: 600;
+}
+
+.n-task {
+	border-radius: 10px;
+	background: var(--surface-hover);
+	padding: 0.625rem 0.75rem;
+}
+
+.n-task + .n-task {
+	margin-top: 0.5rem;
+}
+
+.n-task-title {
+	display: block;
+	width: 100%;
+	overflow-wrap: anywhere;
+	text-align: left;
+	font-size: 0.875rem;
+	font-weight: 560;
+}
+
 /* Rows divided by hairlines inside one card. */
 .n-list > li + li {
 	border-top: 1px solid var(--n-line);
@@ -638,7 +682,8 @@ html:has(#document-panel) .n-columns {
 		gap: 1.875rem;
 	}
 
-	.n-projects {
+	.n-projects,
+	.n-board {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
@@ -648,7 +693,8 @@ html:has(#document-panel) .n-columns {
 		padding-inline: 1rem;
 	}
 
-	.n-projects {
+	.n-projects,
+	.n-board {
 		grid-template-columns: minmax(0, 1fr);
 	}
 

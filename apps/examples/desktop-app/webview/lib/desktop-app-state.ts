@@ -6,7 +6,12 @@ import {
 import type { SessionHistoryItem, SessionMetadata } from "./session-history";
 import { sessionKey } from "./session-identity";
 
-export type DesktopAppView = "chat" | "sessions" | "settings" | "projects";
+export type DesktopAppView =
+	| "chat"
+	| "sessions"
+	| "settings"
+	| "projects"
+	| "board";
 
 export type DesktopThread = {
 	id: string;

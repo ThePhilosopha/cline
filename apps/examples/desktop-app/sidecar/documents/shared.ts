@@ -92,7 +92,15 @@ export function joinNames(names: string[], word = "and"): string {
 /** Files that become editable once copied as Word. */
 export const OLDER_DOCUMENT = /\.(?:doc|rtf|odt|txt|md)$/i;
 
-/** Whether Nimble has a page for this file; others open in their own app. */
+/** Files with a table view beside the conversation. */
+export const SPREADSHEET = /\.(?:xlsx|xlsm|csv)$/i;
+
+/** Whether Nimble has a page for this document; Polish works with these. */
 export function opensInNimble(path: string): boolean {
 	return /\.(?:docx|pdf)$/i.test(path) || OLDER_DOCUMENT.test(path);
+}
+
+/** Whether a file opens beside the conversation rather than in its own app. */
+export function opensInPanel(path: string): boolean {
+	return opensInNimble(path) || SPREADSHEET.test(path);
 }

@@ -603,6 +603,13 @@ export {
 	setActiveConnectorSupervisor,
 } from "./services/connectors/connector-supervisor";
 export {
+	extractDocumentText,
+	readWorkbook,
+	runMacConverter,
+	type SheetCell,
+	type Workbook,
+} from "./services/document-text";
+export {
 	FeatureFlagsService,
 	type FeatureFlagsServiceOptions,
 	NoOpFeatureFlagsProvider,
@@ -691,10 +698,6 @@ export {
 	parseMcpInstallArgs,
 	uninstallMcpServer,
 } from "./services/mcp-install";
-export {
-	extractDocumentText,
-	runMacConverter,
-} from "./services/document-text";
 export {
 	OFFICE_FILE,
 	type OfficeZip,

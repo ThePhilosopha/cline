@@ -57,6 +57,7 @@ const project: ProjectSummary = {
 	remembers: [{ id: "r1", text: "Prices in pounds" }],
 	askBeforeChanges: false,
 	made: [],
+	tasks: [],
 	createdAt: "2026-12-01T00:00:00.000Z",
 	folderFound: true,
 };
@@ -315,6 +316,12 @@ it("opens a Word file as a page in Nimble, and other files in their app", async 
 			modifiedAt: "2026-12-20T10:00:00.000Z",
 			madeByNimble: false,
 		},
+		{
+			path: "Pitch.pptx",
+			name: "Pitch.pptx",
+			modifiedAt: "2026-12-20T10:00:00.000Z",
+			madeByNimble: false,
+		},
 	];
 	await render(panels({ onOpenDocument }));
 	const row = (title: string) =>
@@ -326,9 +333,11 @@ it("opens a Word file as a page in Nimble, and other files in their app", async 
 		expect.anything(),
 	);
 	await act(async () => row("Costs.xlsx")?.click());
+	expect(onOpenDocument).toHaveBeenCalledWith("Costs.xlsx");
+	await act(async () => row("Pitch.pptx")?.click());
 	expect(invoke).toHaveBeenCalledWith("open_project_file", {
 		id: "p1",
-		path: "Costs.xlsx",
+		path: "Pitch.pptx",
 	});
 });
 

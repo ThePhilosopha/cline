@@ -131,7 +131,63 @@ function dateFromSerial(serial: number, epoch1904: boolean): string {
 		: iso.slice(0, 19).replace("T", " ");
 }
 
-const readSpreadsheet: Extractor = async (path) => {
+export interface SheetCell {
+	/** The stored value: dates as YYYY-MM-DD, everything else unformatted. */
+	text: string;
+	/** Set for numbers, not for dates or text. */
+	number?: number;
+	/** As the spreadsheet would show it. */
+	shown: string;
+	/** Without the leading "="; "as in C2" for a formula filled down. */
+	formula?: string;
+	/** A formula that came out as #DIV/0!, #REF! and the like. */
+	error?: true;
+}
+
+export interface Workbook {
+	sheets: {
+		name: string;
+		/** \`cells[0]\` is column A; gaps are empty cells. */
+		rows: { row: number; cells: (SheetCell | undefined)[] }[];
+	}[];
+	/** True when the file was too long to read to the end. */
+	truncated: boolean;
+}
+
+/** Excel's own formats, which a file names by number only. */
+const BUILT_IN_FORMATS: Record<number, string> = {
+	1: "0",
+	2: "0.00",
+	3: "#,##0",
+	4: "#,##0.00",
+	9: "0%",
+	10: "0.00%",
+};
+
+/** Enough of the number format to look familiar: symbol, commas, decimals, %. */
+function shownNumber(value: number, format: string | undefined): string {
+	const section = format?.split(";")[0] ?? "";
+	if (!/[0#]/.test(section)) return String(Number(value.toPrecision(15)));
+	const percent = section.includes("%");
+	const decimals = /\.(0+)/.exec(section)?.[1]?.length ?? 0;
+	const symbol =
+		/\[\$([^-\]]+)/.exec(section)?.[1] ?? /[£$€]/.exec(section)?.[0] ?? "";
+	const digits = Math.abs(percent ? value * 100 : value).toLocaleString(
+		"en-GB",
+		{
+			minimumFractionDigits: decimals,
+			maximumFractionDigits: decimals,
+			useGrouping: section.includes(","),
+		},
+	);
+	return `${value < 0 ? "-" : ""}${symbol}${digits}${percent ? "%" : ""}`;
+}
+
+/** Reads an Excel file cell by cell. \`maxChars\` bounds how much text is kept. */
+export async function readWorkbook(
+	path: string,
+	maxChars = 5_000_000,
+): Promise<Workbook> {
 	const zip = openOfficeZip(await readFile(path));
 	const textRuns = (xml: string) =>
 		[
@@ -158,60 +214,109 @@ const readSpreadsheet: Extractor = async (path) => {
 	);
 	const cellFormats =
 		/<(?:\w+:)?cellXfs\b[\s\S]*?<\/(?:\w+:)?cellXfs>/.exec(styles)?.[0] ?? "";
-	const dateStyles = [...cellFormats.matchAll(/<(?:\w+:)?xf\s([^>]*)>/g)].map(
+	const cellStyles = [...cellFormats.matchAll(/<(?:\w+:)?xf\s([^>]*)>/g)].map(
 		([, attributes = ""]) => {
 			const id = Number(attribute(attributes, "numFmtId") ?? 0);
-			return isDateFormat(id, formats.get(id));
+			return {
+				date: isDateFormat(id, formats.get(id)),
+				format: formats.get(id) ?? BUILT_IN_FORMATS[id],
+			};
 		},
 	);
 	const epoch1904 = /date1904="(?:1|true)"/.test(zip.read("xl/workbook.xml"));
 
-	const cellText = (attributes: string, body: string): string => {
+	const readCell = (attributes: string, body: string): SheetCell => {
 		const type = attribute(attributes, "t");
-		if (type === "inlineStr") return textRuns(body);
+		if (type === "inlineStr") {
+			const text = textRuns(body);
+			return { text, shown: text };
+		}
 		const raw = decodeXml(
 			/<(?:\w+:)?v(?:\s[^>]*)?>([^<]*)</.exec(body)?.[1] ?? "",
 		);
-		if (type === "s") return strings[Number(raw)] ?? "";
-		if (type === "b") return raw === "1" ? "TRUE" : "FALSE";
-		const isNumber = raw !== "" && (type === undefined || type === "n");
-		return isNumber && dateStyles[Number(attribute(attributes, "s") ?? 0)]
-			? dateFromSerial(Number(raw), epoch1904)
-			: raw;
+		const style = cellStyles[Number(attribute(attributes, "s") ?? 0)];
+		if (type === "s") {
+			const text = strings[Number(raw)] ?? "";
+			return { text, shown: text };
+		}
+		if (type === "b") {
+			const text = raw === "1" ? "TRUE" : "FALSE";
+			return { text, shown: text };
+		}
+		if (type === "e") return { text: raw, shown: raw, error: true };
+		if (raw === "" || (type !== undefined && type !== "n")) {
+			return { text: raw, shown: raw };
+		}
+		if (style?.date) {
+			const text = dateFromSerial(Number(raw), epoch1904);
+			return { text, shown: text };
+		}
+		const number = Number(raw);
+		return { text: raw, number, shown: shownNumber(number, style?.format) };
 	};
 
-	const sheets: string[] = [];
+	const workbook: Workbook = { sheets: [], truncated: false };
 	let length = 0;
 	for (const sheet of orderedParts(zip, "xl", "workbook.xml", "sheet")) {
-		const rows = new Map<string, string[]>();
+		const rows = new Map<number, (SheetCell | undefined)[]>();
+		/** Where each filled-down formula was first written. */
+		const shared = new Map<string, string>();
 		for (const [, attributes = "", body = ""] of zip
 			.read(sheet.path)
 			.matchAll(
 				/<(?:\w+:)?c(?=[\s>])([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g,
 			)) {
-			const text = cellText(attributes, body).replace(/\s*[\t\r\n]+\s*/g, " ");
-			const [, column = "", row = ""] =
-				/^([A-Z]+)(\d+)$/.exec(attribute(attributes, "r") ?? "") ?? [];
-			if (!text || !row) continue;
+			const reference = attribute(attributes, "r") ?? "";
+			const [, column = "", row = ""] = /^([A-Z]+)(\d+)$/.exec(reference) ?? [];
+			const cell = readCell(attributes, body);
+			const [, formulaAttributes, formulaText] =
+				/<(?:\w+:)?f\b([^>]*?)(?:\/>|>([^<]*)<\/(?:\w+:)?f>)/.exec(body) ?? [];
+			if (formulaAttributes !== undefined) {
+				const group = attribute(formulaAttributes, "si") ?? "";
+				if (formulaText) {
+					cell.formula = decodeXml(formulaText);
+					if (group) shared.set(group, reference);
+				} else {
+					cell.formula = `as in ${shared.get(group) ?? "the cell above"}`;
+				}
+			}
+			if ((!cell.text && cell.formula === undefined) || !row) continue;
 			let index = 0;
 			for (const letter of column) {
 				index = index * 26 + letter.charCodeAt(0) - 64;
 			}
-			const cells = rows.get(row) ?? [];
-			cells[index - 1] = text;
-			rows.set(row, cells);
-			length += text.length;
-			if (length > MAX_DOCUMENT_CHARS) break;
+			const cells = rows.get(Number(row)) ?? [];
+			cells[index - 1] = cell;
+			rows.set(Number(row), cells);
+			length += cell.text.length;
+			if (length > maxChars) break;
 		}
-		const lines = [...rows].map(([row, cells]) =>
-			[row, ...Array.from(cells, (cell) => cell ?? "")].join("\t"),
-		);
-		sheets.push(
-			`[Sheet: ${attribute(sheet.attributes, "name") ?? ""}] (row number, then columns from A)\n${lines.join("\n")}`,
-		);
-		if (length > MAX_DOCUMENT_CHARS) break;
+		workbook.sheets.push({
+			name: attribute(sheet.attributes, "name") ?? "",
+			rows: [...rows].map(([row, cells]) => ({ row, cells })),
+		});
+		if (length > maxChars) {
+			workbook.truncated = true;
+			break;
+		}
 	}
-	return sheets.join("\n\n");
+	return workbook;
+}
+
+const readSpreadsheet: Extractor = async (path) => {
+	const { sheets } = await readWorkbook(path, MAX_DOCUMENT_CHARS);
+	return sheets
+		.map(({ name, rows }) => {
+			const lines = rows.flatMap(({ row, cells }) => {
+				const texts = Array.from(cells, (cell) =>
+					(cell?.text ?? "").replace(/\s*[\t\r\n]+\s*/g, " "),
+				);
+				while (texts.length > 0 && !texts.at(-1)) texts.pop();
+				return texts.length > 0 ? [[row, ...texts].join("\t")] : [];
+			});
+			return `[Sheet: ${name}] (row number, then columns from A)\n${lines.join("\n")}`;
+		})
+		.join("\n\n");
 };
 
 /** Runs a tool that ships with macOS; paths go in as arguments, never as script. */

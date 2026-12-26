@@ -22,11 +22,14 @@ import {
 } from "node:path";
 import { resolveClineDataDir, trustWorkspace } from "@cline/shared/storage";
 import { z } from "zod";
+import { type BoardCard, PLAN_PROMPT } from "../webview/lib/board";
 
 const MAX_NAME = 60;
 const MAX_GOAL = 180;
 const MAX_REMEMBERED_TEXT = 140;
 const MAX_REMEMBERED_LINES = 30;
+const MAX_TASK_TITLE = 200;
+const MAX_TASKS = 200;
 export const MAX_FILE_BYTES = 24 * 1024 * 1024;
 const MAX_LIST_DEPTH = 4;
 const MAX_LIST_ENTRIES = 2_000;
@@ -49,11 +52,25 @@ const projectSchema = z.object({
 	askBeforeChanges: z.boolean(),
 	/** Folder-relative, forward slashes. */
 	made: z.array(z.string()),
+	tasks: z
+		.array(
+			z.object({
+				id: z.string().min(1),
+				title: z.string(),
+				done: z.boolean(),
+				sessionId: z.string().optional(),
+			}),
+		)
+		.default([]),
 	createdAt: z.string(),
 });
 
 export type Project = z.infer<typeof projectSchema>;
-export type ProjectSummary = Project & { folderFound: boolean };
+export type Task = Project["tasks"][number];
+export type ProjectSummary = Omit<Project, "tasks"> & {
+	tasks: BoardCard[];
+	folderFound: boolean;
+};
 export type ProjectFile = {
 	path: string;
 	name: string;
@@ -198,6 +215,7 @@ export function createProject(input: {
 		remembers: [],
 		askBeforeChanges: false,
 		made: [],
+		tasks: [],
 		createdAt: new Date().toISOString(),
 	};
 	writeProjects([...projects, project]);
@@ -243,6 +261,117 @@ export function updateProject(
 
 export function removeProject(id: string): void {
 	writeProjects(readProjects().filter((project) => project.id !== id));
+}
+
+function cleanTitle(title: string): string {
+	return title.replace(/\s+/g, " ").trim().slice(0, MAX_TASK_TITLE).trim();
+}
+
+const newTask = (title: string): Task => ({
+	id: randomUUID(),
+	title,
+	done: false,
+});
+
+/** Over the limit, the oldest finished cards go first. */
+function trimTasks(tasks: Task[]): Task[] {
+	let extra = tasks.length - MAX_TASKS;
+	return tasks.filter((task) => !(task.done && extra-- > 0)).slice(-MAX_TASKS);
+}
+
+function changeTasks(
+	projectId: string,
+	change: (tasks: Task[]) => Task[],
+): void {
+	const projects = readProjects();
+	const project = requireProject(projects, projectId);
+	project.tasks = trimTasks(change(project.tasks));
+	writeProjects(projects);
+}
+
+/** Returns how many were new. */
+export function addTasks(projectId: string, titles: string[]): number {
+	let added = 0;
+	changeTasks(projectId, (tasks) => {
+		const open = new Set(
+			tasks.filter((task) => !task.done).map((task) => task.title),
+		);
+		for (const title of titles.map(cleanTitle)) {
+			if (!title || open.has(title)) continue;
+			open.add(title);
+			tasks.push(newTask(title));
+			added++;
+		}
+		return tasks;
+	});
+	return added;
+}
+
+export function setTaskDone(
+	projectId: string,
+	taskId: string,
+	done: boolean,
+): void {
+	changeTasks(projectId, (tasks) =>
+		tasks.map((task) => (task.id === taskId ? { ...task, done } : task)),
+	);
+}
+
+export function removeTask(projectId: string, taskId: string): void {
+	changeTasks(projectId, (tasks) => tasks.filter((task) => task.id !== taskId));
+}
+
+/**
+ * Puts a job on its project's board: its own card, else a waiting card of the
+ * same name, else a new one. True when the folder belongs to a project.
+ */
+export function startTask(
+	folder: string,
+	sessionId: string,
+	prompt: string,
+): boolean {
+	const project = findProjectByFolder(folder);
+	const title = cleanTitle(prompt) || "Look at a file";
+	if (!project || prompt === PLAN_PROMPT) return false;
+	changeTasks(project.id, (tasks) => {
+		// A waiting card first, then one whose job stopped before finishing.
+		const same = tasks.filter((task) => !task.done && task.title === title);
+		const card =
+			tasks.find((task) => task.sessionId === sessionId) ??
+			same.find((task) => !task.sessionId) ??
+			same[0];
+		if (card) Object.assign(card, { sessionId, done: false });
+		else tasks.push({ ...newTask(title), sessionId });
+		return tasks;
+	});
+	return true;
+}
+
+function changeSessionTask(
+	sessionId: string,
+	change: (task: Task) => void,
+): boolean {
+	const projects = readProjects();
+	const task = projects
+		.flatMap((project) => project.tasks)
+		.find((entry) => entry.sessionId === sessionId);
+	if (!task) return false;
+	change(task);
+	writeProjects(projects);
+	return true;
+}
+
+/** A finished job's card is done; a stopped or failed one is not. */
+export function settleTask(sessionId: string, completed: boolean): boolean {
+	return changeSessionTask(sessionId, (task) => {
+		task.done = completed;
+	});
+}
+
+export function forgetTaskSession(sessionId: string): boolean {
+	return changeSessionTask(sessionId, (task) => {
+		delete task.sessionId;
+	});
 }
 
 /** Files added by the person since Nimble opened, so a job never claims them. */
@@ -400,6 +529,7 @@ export function resolveOpenTarget(
 const GENERAL_INSTRUCTIONS = `The person you are helping is not a developer. Use plain, professional language and never show code, commands or file paths unless asked.
 Decide small things yourself. Use ask_question only for a decision that is genuinely theirs. State the facts in the question and name the file and page or row each came from.
 Use the document tools for Word files. Change only the paragraphs asked about. For Polish, call offer_designs and do not rewrite the words; if wording changes were asked for too, say they come after a design is chosen. For a PDF, first rebuild it word for word with create_document, then call offer_designs with rebuilt_from.
+For any figure from a spreadsheet or CSV file use analyse_spreadsheet, and check_spreadsheet to find mistakes. Never work figures out yourself. Do not change spreadsheets or offer to: name the cell and what should be in it.
 Give new files clear, human names. Keep originals: save a new version beside them unless told to change them.
 When you finish, say in one or two sentences what is ready and anything they should check.`;
 

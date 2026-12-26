@@ -168,7 +168,10 @@ export async function choosePolish(
 		`${parse(target).name} (polished).docx`,
 		data,
 	);
-	patchJobNote(sessionId, { polish: { ...polish, chosen: made.path } });
+	patchJobNote(sessionId, {
+		polish: { ...polish, chosen: made.path },
+		picked: { file: made.path, from: polish.path },
+	});
 	broadcastEvent(ctx, "projects_changed", {});
 	return made;
 }

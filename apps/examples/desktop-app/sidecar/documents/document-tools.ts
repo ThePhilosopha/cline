@@ -83,7 +83,14 @@ const offerInput = z.object({
 	path,
 	fingerprint: z.string().min(1),
 	roles: z
-		.array(z.object({ id, role }))
+		.array(
+			z.object({
+				id,
+				role: role.describe(
+					"The kind it should become, not the kind it is now",
+				),
+			}),
+		)
 		.describe("Only paragraphs whose kind is wrong now"),
 	designs: z.array(design).length(3).describe("Three different designs"),
 	suggested: design,
@@ -165,29 +172,42 @@ function isInside(folder: string, target: string): boolean {
 	);
 }
 
+/**
+ * A file the assistant named, held to the conversation's own folder. When only
+ * reading, files the person attached count too.
+ */
+export async function locateFile(
+	ctx: SidecarContext,
+	sessionId: string,
+	cwd: string,
+	given: string,
+	reading = false,
+) {
+	// A conversation without a folder of its own is only given one at its start.
+	const folder = realpathSync(
+		readWorkspacePath(ctx.liveSessions.get(sessionId)?.config) || cwd,
+	);
+	const target = await realTarget(resolve(folder, given)).catch(() => {
+		throw new Error(OUTSIDE);
+	});
+	const added = sessionAttachmentsDir(sessionId);
+	if (
+		!isInside(folder, target) &&
+		!(reading && existsSync(added) && isInside(realpathSync(added), target))
+	) {
+		throw new Error(OUTSIDE);
+	}
+	return { folder, target };
+}
+
 /** The assistant's tools for Word files, for conversations on this computer. */
 export function documentTools(
 	ctx: SidecarContext,
 	sessionId: () => string,
 	cwd: string,
 ): AgentTool[] {
-	const locate = async (given: string, reading = false) => {
-		// A conversation without a folder of its own is only given one at its start.
-		const folder = realpathSync(
-			readWorkspacePath(ctx.liveSessions.get(sessionId())?.config) || cwd,
-		);
-		const target = await realTarget(resolve(folder, given)).catch(() => {
-			throw new Error(OUTSIDE);
-		});
-		const added = sessionAttachmentsDir(sessionId());
-		if (
-			!isInside(folder, target) &&
-			!(reading && existsSync(added) && isInside(realpathSync(added), target))
-		) {
-			throw new Error(OUTSIDE);
-		}
-		return { folder, target };
-	};
+	const locate = (given: string, reading = false) =>
+		locateFile(ctx, sessionId(), cwd, given, reading);
 	const load = (target: string, expected?: string): Buffer => {
 		if (!existsSync(target))
 			throw new Error("There is no file with that name.");
@@ -323,16 +343,27 @@ export function documentTools(
 				if (!designs.includes(suggested)) {
 					throw new Error("Suggest one of the three designs.");
 				}
-				const { folder, target } = await locate(path);
-				if (!findProjectByFolder(folder)) {
+				// Read first: an attached file sits outside the folder, and the
+				// person needs to hear about Polish rather than about folders.
+				if (!findProjectByFolder((await locate(path, true)).folder)) {
 					throw new Error(
-						"Designs are kept in a project. Ask the person to press Polish on the Today page and add the file there.",
+						"Designs are kept in a project. Do not change this file here. Ask the person to press Polish on the Today page and add the file there.",
 					);
 				}
+				const { folder, target } = await locate(path);
 				const { blocks } = readWord(load(target, fingerprint));
 				const missing = roles.find(({ id }) => id > blocks.length);
 				if (missing) {
 					throw new Error(`Paragraph ${missing.id} is not in this document.`);
+				}
+				// Otherwise three plain pages are shown as if they had been sorted out.
+				if (
+					roles.length > 0 &&
+					roles.every(({ id, role }) => blocks[id - 1]?.role === role)
+				) {
+					throw new Error(
+						"Every paragraph in roles is already that kind, so nothing would change. Give the kind each should become, such as title, heading or bullets, or send an empty list if all are right.",
+					);
 				}
 				const local = (file: string) =>
 					relative(folder, file).split(sep).join("/");

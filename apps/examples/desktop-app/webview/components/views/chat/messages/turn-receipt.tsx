@@ -19,7 +19,7 @@ import type {
 	SessionChangeFile,
 	SessionChangeSet,
 } from "@/lib/session-changes";
-import { opensInNimble } from "../../../../../sidecar/documents/shared";
+import { opensInPanel } from "../../../../../sidecar/documents/shared";
 import { FileIcon } from "../file-icons";
 
 const LISTED_FILES = 3;
@@ -150,7 +150,7 @@ export function TurnReceipt({
 					className="flex h-8 w-full cursor-pointer items-center gap-1.5 border-t border-[var(--n-line)] px-3.5 text-left hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--n-accent)]"
 					key={file.path}
 					onClick={() =>
-						onOpenDocument && file.status !== "D" && opensInNimble(file.path)
+						onOpenDocument && file.status !== "D" && opensInPanel(file.path)
 							? onOpenDocument(file.path)
 							: onReview(file.path)
 					}

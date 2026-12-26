@@ -186,6 +186,16 @@ describe("plainPermission", () => {
 		expect(title).not.toMatch(BANNED);
 	});
 
+	it("leaves the storage code off an attached file's name", () => {
+		expect(
+			plainPermission("editor", {
+				path: "/s/f5d59a50-3b8c-4333-a582-da113d507603-Viewing notes.docx",
+				old_text: "a",
+				new_text: "b",
+			}).title,
+		).toBe("Change Viewing notes.docx?");
+	});
+
 	it("keeps the full address, command and data for the details", () => {
 		expect(
 			plainPermission("run_commands", { commands: ["ls -la", "rm x"] }).detail,

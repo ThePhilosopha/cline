@@ -41,6 +41,7 @@ const project = (id: string, folder: string): ProjectSummary => ({
 	remembers: [],
 	askBeforeChanges: false,
 	made: [],
+	tasks: [],
 	createdAt: "2026-12-01T00:00:00.000Z",
 	folderFound: true,
 });

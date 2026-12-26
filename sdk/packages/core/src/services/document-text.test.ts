@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadUserFileContent } from "../runtime/host/local/user-files";
-import { extractDocumentText } from "./document-text";
+import { extractDocumentText, readWorkbook } from "./document-text";
 
 function zip(parts: Record<string, string>): Buffer {
 	const files: Buffer[] = [];
@@ -81,6 +81,66 @@ describe("extractDocumentText", () => {
 		);
 		expect(await extractDocumentText(path)).toBe(
 			"[Sheet: Sales] (row number, then columns from A)\n1\tDate\t\tPrice\n3\t2026-12-24\t\t250000\n\n[Sheet: Notes] (row number, then columns from A)\n1\tHi",
+		);
+	});
+
+	it("reads a workbook with formulas, errors and how numbers are shown", async () => {
+		const path = save(
+			"figures.xlsx",
+			zip({
+				"xl/workbook.xml":
+					'<workbook><sheets><sheet name="Fees" sheetId="1" r:id="rId1"/></sheets></workbook>',
+				"xl/_rels/workbook.xml.rels":
+					'<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+				"xl/styles.xml":
+					'<styleSheet><numFmts><numFmt numFmtId="164" formatCode="&quot;£&quot;#,##0.00"/></numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="9"/></cellXfs></styleSheet>',
+				"xl/worksheets/sheet1.xml":
+					'<worksheet><row r="2"><c r="A2" s="1"><v>1234.5</v></c><c r="B2" s="2"><v>0.25</v></c><c r="C2"><f t="shared" si="0" ref="C2:C3">A2*B2</f><v>308.625</v></c></row><row r="3"><c r="A3"><v>0.30000000000000004</v></c><c r="B3" t="e"><f>1/0</f><v>#DIV/0!</v></c><c r="C3"><f t="shared" si="0"/></c></row></worksheet>',
+			}),
+		);
+		expect(await readWorkbook(path)).toEqual({
+			truncated: false,
+			sheets: [
+				{
+					name: "Fees",
+					rows: [
+						{
+							row: 2,
+							cells: [
+								{ text: "1234.5", number: 1234.5, shown: "£1,234.50" },
+								{ text: "0.25", number: 0.25, shown: "25%" },
+								{
+									text: "308.625",
+									number: 308.625,
+									shown: "308.625",
+									formula: "A2*B2",
+								},
+							],
+						},
+						{
+							row: 3,
+							cells: [
+								{
+									text: "0.30000000000000004",
+									number: 0.30000000000000004,
+									shown: "0.3",
+								},
+								{
+									text: "#DIV/0!",
+									shown: "#DIV/0!",
+									formula: "1/0",
+									error: true,
+								},
+								{ text: "", shown: "", formula: "as in C2" },
+							],
+						},
+					],
+				},
+			],
+		});
+		// The text the assistant reads has not changed.
+		expect(await extractDocumentText(path)).toBe(
+			"[Sheet: Fees] (row number, then columns from A)\n2\t1234.5\t0.25\t308.625\n3\t0.30000000000000004\t#DIV/0!",
 		);
 	});
 

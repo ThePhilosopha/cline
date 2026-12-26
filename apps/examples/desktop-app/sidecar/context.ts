@@ -39,7 +39,7 @@ import {
 	readJobNote,
 } from "./job-notes";
 import { sessionLogPath } from "./paths";
-import { findProjectByFolder } from "./projects";
+import { findProjectByFolder, settleTask } from "./projects";
 import { readWorkspacePath } from "./session-config";
 import { FILE_CHANGE_TOOLS, mayRunWithoutAsking } from "./tool-permission";
 import type {
@@ -466,6 +466,12 @@ function handleAgentEvent(
 					session.status = event.reason === "completed" ? "idle" : event.reason;
 				}
 				if (isLocalContext(ctx)) {
+					try {
+						if (settleTask(sessionId, event.reason === "completed"))
+							sendEvent(ctx, "projects_changed", {});
+					} catch (error) {
+						ctx.logger?.error?.("Could not move a board card", { error });
+					}
 					void recordJobFiles(ctx, sessionId)
 						.then((recorded) => {
 							if (recorded) sendEvent(ctx, "projects_changed", {});
@@ -953,6 +959,7 @@ export function restoreJobNote(
 	const current = readJobNote(sessionId);
 	const patch: JobNote = {};
 	if (cleared.undone && !current.undone) patch.undone = cleared.undone;
+	if (cleared.picked && !current.picked) patch.picked = cleared.picked;
 	if (cleared.openQuestion && !current.openQuestion)
 		patch.openQuestion = cleared.openQuestion;
 	if (Object.keys(patch).length === 0) return;

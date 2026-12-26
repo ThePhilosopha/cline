@@ -79,6 +79,11 @@ it("the original file is byte-identical after choosing", async () => {
 	).toMatchObject({ madeByNimble: true });
 });
 
+it("choosing a design is remembered for the assistant", async () => {
+	const { path } = await choosePolish(ctx, "s1", report);
+	expect(readJobNote("s1").picked).toEqual({ file: path, from: NAME });
+});
+
 it("all three previews have the same words", async () => {
 	const shown = await getPolishOffer(ctx, "s1");
 	expect(shown?.previews?.map(({ design }) => design)).toEqual([

@@ -191,11 +191,15 @@ import {
 } from "./project-files";
 import {
 	addProjectFile,
+	addTasks,
 	createProject,
+	forgetTaskSession,
 	listProjectFiles,
 	listProjects,
 	removeProject,
+	removeTask,
 	resolveOpenTarget,
+	setTaskDone,
 	updateProject,
 } from "./projects";
 import { getPullRequestStatus } from "./pull-request";
@@ -2012,6 +2016,9 @@ const PROJECT_COMMANDS = new Set([
 	"list_project_files",
 	"add_project_file",
 	"open_project_file",
+	"add_task",
+	"set_task",
+	"remove_task",
 ]);
 
 const projectPatchSchema = z.object({
@@ -2027,7 +2034,17 @@ async function handleProjectCommand(
 	command: string,
 	args: Record<string, unknown>,
 ): Promise<unknown> {
-	if (command === "list_projects") return listProjects();
+	if (command === "list_projects") {
+		return listProjects().map((project) => ({
+			...project,
+			tasks: project.tasks.map((task) => ({
+				...task,
+				running: Boolean(
+					task.sessionId && ctx.liveSessions.get(task.sessionId)?.busy,
+				),
+			})),
+		}));
+	}
 	const id = String(args.id ?? "");
 	if (command === "list_project_files") return listProjectFiles(id);
 	if (command === "open_project_file") {
@@ -2045,6 +2062,12 @@ async function handleProjectCommand(
 		result = updateProject(id, projectPatchSchema.parse(args.patch));
 	} else if (command === "remove_project") {
 		removeProject(id);
+	} else if (command === "add_task") {
+		addTasks(id, [String(args.title ?? "")]);
+	} else if (command === "set_task") {
+		setTaskDone(id, String(args.taskId ?? ""), args.done === true);
+	} else if (command === "remove_task") {
+		removeTask(id, String(args.taskId ?? ""));
 	} else {
 		const data = String(args.dataBase64 ?? "");
 		if (data && !isCanonicalBase64(data))
@@ -3085,6 +3108,12 @@ export async function handleCommand(
 				deleted: true,
 				removedWorktree,
 			});
+			try {
+				if (forgetTaskSession(sessionId))
+					broadcastEvent(ctx, "projects_changed", {});
+			} catch (error) {
+				ctx.logger?.error?.("Could not update the board", { error });
+			}
 		}
 		return deleted;
 	}

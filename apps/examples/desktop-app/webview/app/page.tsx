@@ -17,6 +17,8 @@ import {
 import { AgentHeader } from "@/components/agent-header";
 import { AgentSidebar } from "@/components/agent-sidebar";
 import { ClineProviderStageNotice } from "@/components/cline-provider-stage-notice";
+import { NextTasks } from "@/components/home/board";
+import { BoardScreen, waitingSessions } from "@/components/home/board-screen";
 import { ContinueList } from "@/components/home/continue-list";
 import { NeedsYou } from "@/components/home/needs-you";
 import { ProjectDialog } from "@/components/home/project-dialog";
@@ -65,7 +67,13 @@ import {
 	CloudHandoffStatus,
 } from "@/components/views/chat/cloud-handoff";
 import { EnvironmentSelector } from "@/components/views/chat/environment-selector";
-import { JOBS, POLISH, StartPanelTop } from "@/components/views/chat/job-tiles";
+import {
+	ANALYSE,
+	JOBS,
+	jobForExample,
+	POLISH,
+	StartPanelTop,
+} from "@/components/views/chat/job-tiles";
 import { RemoteDirectoryPicker } from "@/components/views/chat/remote-directory-picker";
 import { WelcomeScreen } from "@/components/views/chat/welcome-chat";
 import { WelcomeSetupNotice } from "@/components/views/chat/welcome-setup-notice";
@@ -206,7 +214,14 @@ import {
 import { eventEnvironmentId, sessionKey } from "@/lib/session-identity";
 import { readImportedFromTool } from "@/lib/session-import";
 import { resolveSessionHeaderStatus } from "@/lib/session-status";
-import { fileToPolish, polishNote, preparePolish } from "@/lib/start-polish";
+import {
+	analyseNote,
+	fileToAnalyse,
+	fileToPolish,
+	polishNote,
+	prepareAnalyse,
+	preparePolish,
+} from "@/lib/start-polish";
 import {
 	clampTerminalPanelHeight,
 	readTerminalPanelState,
@@ -241,6 +256,7 @@ import type {
 	HandoffResponse,
 	PrepareHandoffResult,
 } from "../../sidecar/cloud-handoff";
+import { SPREADSHEET } from "../../sidecar/documents/shared";
 
 // Lazily loaded views: none of these are needed for the first paint of the
 // chat shell, so keeping them out of the entry chunk shortens app startup.
@@ -310,6 +326,13 @@ const ProjectFilesPanel = dynamic(
 
 const DocumentPanel = dynamic(
 	() => loadDocumentPanel().then((module) => module.DocumentPanel),
+	{ loading: workspacePanelLoading, ssr: false },
+);
+const SheetPanel = dynamic(
+	() =>
+		import("@/components/documents/sheet-panel").then(
+			(module) => module.SheetPanel,
+		),
 	{ loading: workspacePanelLoading, ssr: false },
 );
 const FilePanel = dynamic(
@@ -433,6 +456,11 @@ type HomeContext = {
 	onOpenItem: (item: NeedsYouItem) => void;
 	onCreateProject: () => void;
 	onShowProjects: () => void;
+	/** Every project's cards, or one project's. */
+	onShowBoard: (projectId?: string) => void;
+	/** A card's job, sent once its project's page is ready. */
+	cardToStart: { projectId: string; prompt: string } | null;
+	onCardStarted: () => void;
 };
 
 const pickLocalFolder = () =>
@@ -1037,7 +1065,7 @@ function App() {
 		? "onboarding"
 		: view === "settings"
 			? "settings"
-			: view === "sessions" || view === "projects"
+			: view === "sessions" || view === "projects" || view === "board"
 				? view
 				: activeThread?.historySession || activeThread?.hasStarted
 					? `chat:${activeThread.id}`
@@ -1064,6 +1092,10 @@ function App() {
 	}, [activeEnvironmentId, selectEnvironmentDraft]);
 	const projects = useProjects();
 	const [creatingProject, setCreatingProject] = useState(false);
+	const [boardProject, setBoardProject] = useState<string>();
+	const [cardToStart, setCardToStart] =
+		useState<HomeContext["cardToStart"]>(null);
+	const clearCardToStart = useCallback(() => setCardToStart(null), []);
 	const openProject = useCallback(
 		(projectId: string) => {
 			// Projects are folders on this computer.
@@ -1277,6 +1309,23 @@ function App() {
 			}),
 		onCreateProject: () => setCreatingProject(true),
 		onShowProjects: () => handleViewChange("projects"),
+		onShowBoard: (projectId) => {
+			setBoardProject(projectId);
+			handleViewChange("board");
+		},
+		cardToStart,
+		onCardStarted: clearCardToStart,
+	};
+	// A card not yet sent is dropped on leaving, so it cannot go off later.
+	const cardPageLeft =
+		cardToStart !== null &&
+		(view !== "chat" || activeThread?.projectId !== cardToStart.projectId);
+	useEffect(() => {
+		if (cardPageLeft) clearCardToStart();
+	}, [cardPageLeft, clearCardToStart]);
+	const startCard = (project: ProjectSummary, prompt: string) => {
+		openProject(project.id);
+		setCardToStart({ projectId: project.id, prompt });
 	};
 	const handoffLifecycleRef = useRef<HandoffLifecycle | null>(null);
 	if (handoffLifecycleRef.current === null) {
@@ -1455,13 +1504,17 @@ function App() {
 									view === "projects" ||
 									(newTaskActive && activeThread.projectId)
 										? "projects"
-										: newTaskActive
-											? "today"
-											: undefined
+										: view === "board"
+											? "board"
+											: newTaskActive
+												? "today"
+												: undefined
 								}
 								waiting={needsYou.items.length}
 								onHome={handleHome}
-								onViewChange={handleViewChange}
+								onViewChange={(next) =>
+									next === "board" ? home.onShowBoard() : handleViewChange(next)
+								}
 								view={view}
 							/>
 							<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -1570,6 +1623,24 @@ function App() {
 															}
 														: undefined
 												}
+											/>
+										</div>
+									) : null}
+									{view === "board" ? (
+										<div className="absolute inset-0 z-20 overflow-y-auto">
+											<BoardScreen
+												items={needsYou.items}
+												onOpen={(sessionId) =>
+													void handleOpenSessionById(sessionId, {
+														environmentId: LOCAL_WORKSPACE_ENVIRONMENT_ID,
+													})
+												}
+												onOverview={openProject}
+												onPickFolder={pickLocalFolder}
+												onShowProjects={() => handleViewChange("projects")}
+												onStart={startCard}
+												projectId={boardProject}
+												projects={projects}
 											/>
 										</div>
 									) : null}
@@ -2538,7 +2609,8 @@ function ChatThreadPane({
 	const canSendReply =
 		replyToSend !== null &&
 		!isHydratingSession &&
-		sessionId === historySession?.sessionId &&
+		// A card starts a new conversation, which has neither yet.
+		(sessionId ?? undefined) === historySession?.sessionId &&
 		chatTransportState === "connected" &&
 		workspaceTrust.status === "trusted";
 	useEffect(() => {
@@ -3278,6 +3350,20 @@ function ChatThreadPane({
 		setPolishToSend(null);
 		void handleSend(polishToSend.prompt);
 	}, [canSendPolish, handleSend, polishToSend]);
+	// A card's job goes out the way a reply does, once the page is ready.
+	const card = home.cardToStart;
+	const onCardStarted = home.onCardStarted;
+	// Never before the page has moved to the card's own folder.
+	const cardFolderReady = sameFolder(
+		home.project?.folder ?? "",
+		activeWorkspaceCwd,
+	);
+	useEffect(() => {
+		if (!card || !home.visible || card.projectId !== projectId) return;
+		if (!cardFolderReady) return;
+		onCardStarted();
+		setReplyToSend(card.prompt);
+	}, [card, cardFolderReady, home.visible, onCardStarted, projectId]);
 	const handleOpenHandoffProgressLink = useCallback(() => {
 		if (!handoffUi || !("dashboardUrl" in handoffUi) || !handoffUi.dashboardUrl)
 			return;
@@ -3574,6 +3660,7 @@ function ChatThreadPane({
 		const replace =
 			!written || JOBS.some(({ examples }) => examples.includes(written));
 		setPromptInput(replace ? request : `${written}\n${request}`);
+		setJob((current) => jobForExample(request, current));
 		requestPromptInputFocus();
 	};
 	const askAbout = (passage: string) => {
@@ -3601,14 +3688,22 @@ function ChatThreadPane({
 		resolvedWorkspaceRoot,
 	);
 	const startsPolish = polishing && Boolean(fileToPolish(pendingAttachments));
+	const analysing =
+		isHome &&
+		!project &&
+		job === ANALYSE &&
+		Boolean(fileToAnalyse(pendingAttachments));
 	const startNote = polishing
 		? polishNote(pendingAttachments, pickedProject, resolvedWorkspaceRoot)
-		: undefined;
-	const startPolish = async (words: string) => {
+		: analysing
+			? analyseNote(pendingAttachments, pickedProject, resolvedWorkspaceRoot)
+			: undefined;
+	/** Keeps the added files in a project, then sends from there. */
+	const startWithFile = async (words: string) => {
 		if (preparingPolish.current) return;
 		preparingPolish.current = true;
 		try {
-			const ready = await preparePolish({
+			const ready = await (analysing ? prepareAnalyse : preparePolish)({
 				files: pendingAttachments,
 				project: pickedProject,
 				folder: resolvedWorkspaceRoot,
@@ -3620,6 +3715,7 @@ function ChatThreadPane({
 			setPromptInput(ready.prompt);
 			setWorkspacePath(ready.folder);
 			setPolishToSend(ready);
+			if ("projectId" in ready) showDocument(ready.projectId, ready.path);
 		} catch (cause) {
 			setPromptInput(words);
 			toast({
@@ -3682,7 +3778,9 @@ function ChatThreadPane({
 			onRemovePromptInQueue={handleRemoveQueuedPrompt}
 			onProviderChange={handleProviderChange}
 			onSend={
-				startsPolish ? (words) => void startPolish(words) : handleSendPrompt
+				startsPolish || analysing
+					? (words) => void startWithFile(words)
+					: handleSendPrompt
 			}
 			gitBranch={gitBranch}
 			cloudBranch={config.branch}
@@ -3781,6 +3879,9 @@ function ChatThreadPane({
 			<ProjectHeading
 				onBack={home.onShowProjects}
 				onPickFolder={pickLocalFolder}
+				onTab={(tab) => {
+					if (tab === "board") home.onShowBoard(project.id);
+				}}
 				onUpdate={(patch) => home.projects.update(project.id, patch)}
 				project={project}
 			/>
@@ -3827,7 +3928,16 @@ function ChatThreadPane({
 					)
 				}
 				firstDay={firstDay}
-				needsYou={waiting}
+				needsYou={
+					<div>
+						{waiting}
+						<NextTasks
+							onOpen={home.onShowBoard}
+							projects={home.projects.projects}
+							waiting={waitingSessions(home.needsYou.items)}
+						/>
+					</div>
+				}
 				onCreateProject={home.onCreateProject}
 			/>
 		</>
@@ -4047,7 +4157,16 @@ function ChatThreadPane({
 				/>
 				{documentVisible &&
 				openDocument &&
-				!/\.docx$/i.test(openDocument.path) ? (
+				SPREADSHEET.test(openDocument.path) ? (
+					<SheetPanel
+						key={`${openDocument.projectId}:${openDocument.path}`}
+						onClose={closeDocument}
+						path={openDocument.path}
+						projectId={openDocument.projectId}
+					/>
+				) : documentVisible &&
+					openDocument &&
+					!/\.docx$/i.test(openDocument.path) ? (
 					<FilePanel
 						key={`${openDocument.projectId}:${openDocument.path}`}
 						onClose={closeDocument}

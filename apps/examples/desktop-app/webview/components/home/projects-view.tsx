@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import type { NeedsYouItem } from "@/hooks/use-needs-you";
 import type { ProjectSummary } from "@/hooks/use-projects";
+import { doneLabel } from "@/lib/board";
 import {
 	forProject,
 	type HomeThread,
@@ -78,6 +79,7 @@ export function ProjectsView({
 										<span>
 											{project.folderFound ? used : "Folder not found"}
 										</span>
+										<span>{doneLabel(project.tasks)}</span>
 									</span>
 								</button>
 							</li>

@@ -2,7 +2,13 @@
 
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ProjectSummary } from "@/hooks/use-projects";
-import { polishNote, preparePolish } from "./start-polish";
+import {
+	analyseNote,
+	fileToAnalyse,
+	polishNote,
+	prepareAnalyse,
+	preparePolish,
+} from "./start-polish";
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@/lib/desktop-client", () => ({ desktopClient: { invoke } }));
@@ -38,6 +44,26 @@ it("with no project the line names the project before anything is made", () => {
 	expect(polishNote([], undefined, "")).toBeUndefined();
 	expect(invoke).not.toHaveBeenCalled();
 	expect(create).not.toHaveBeenCalled();
+});
+
+it("keeps a spreadsheet in a project and names it in the question", async () => {
+	expect(fileToAnalyse([file("a.docx")])).toBeUndefined();
+	expect(analyseNote([file("Fees.xlsx")], undefined, "")).toBe(
+		"Nimble will keep this in a new project called Fees.",
+	);
+	expect(
+		await prepareAnalyse({
+			files: [file("Fees.xlsx")],
+			folder: "",
+			words: "Which agent earned most?",
+			create,
+		}),
+	).toEqual({
+		folder: "/made/Fees",
+		projectId: "Fees",
+		path: "Fees.xlsx",
+		prompt: 'Which agent earned most?\nSpreadsheet: "Fees.xlsx".',
+	});
 });
 
 it("says which files Polish takes", () => {
@@ -107,7 +133,7 @@ it("an older format is copied as Word first", async () => {
 });
 
 it("says an older file may lose pictures and notes in its Word copy", () => {
-	expect(
-		polishNote([new File(["x"], "Old.doc")], undefined, ""),
-	).toContain("Pictures, headers and footnotes may not carry over.");
+	expect(polishNote([new File(["x"], "Old.doc")], undefined, "")).toContain(
+		"Pictures, headers and footnotes may not carry over.",
+	);
 });

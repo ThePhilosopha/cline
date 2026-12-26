@@ -248,7 +248,7 @@ describe("offer_designs", () => {
 		await use("offer_designs", {
 			path: "Listing.docx",
 			fingerprint: versionIn(await read()),
-			roles: [{ id: 2, role: "heading" }],
+			roles: [{ id: 2, role: "subheading" }],
 			designs: ["report", "studio", "letter"],
 			suggested: "studio",
 			reason: "It suits a listing.",
@@ -260,7 +260,7 @@ describe("offer_designs", () => {
 		await offer({ reason: "x".repeat(200) });
 		expect(readJobNote("s1").polish).toMatchObject({
 			path: "Listing.docx",
-			roles: { 2: "heading" },
+			roles: { 2: "subheading" },
 			designs: ["report", "studio", "letter"],
 			suggested: "studio",
 		});
@@ -282,6 +282,37 @@ describe("offer_designs", () => {
 		);
 		await expect(offer()).rejects.toThrow("project");
 		expect(readJobNote("s1").polish).toBeUndefined();
+	});
+
+	it("refuses a correction that leaves a paragraph the kind it is", async () => {
+		await expect(offer({ roles: [{ id: 1, role: "title" }] })).rejects.toThrow(
+			"already",
+		);
+		expect(readJobNote("s1").polish).toBeUndefined();
+	});
+
+	it("points an attached file in a plain folder to Polish", async () => {
+		const added = sessionAttachmentsDir("s1");
+		mkdirSync(added, { recursive: true });
+		const attached = join(added, "Listing.docx");
+		writeFileSync(attached, readFileSync(file("Listing.docx")));
+		const elsewhere = join(root, "elsewhere");
+		mkdirSync(elsewhere);
+		tools = Object.fromEntries(
+			documentTools(createSidecarContext(root), () => "s1", elsewhere).map(
+				(tool) => [tool.name, tool],
+			),
+		);
+		await expect(
+			use("offer_designs", {
+				path: attached,
+				fingerprint: "any",
+				roles: [],
+				designs: ["report", "studio", "letter"],
+				suggested: "studio",
+				reason: "It suits a listing.",
+			}),
+		).rejects.toThrow("press Polish");
 	});
 
 	it("refuses an unknown design, two designs, a repeat or a missing paragraph", async () => {
@@ -309,6 +340,9 @@ describe("conversations", () => {
 		"edit_document",
 		"create_document",
 		"offer_designs",
+		"analyse_spreadsheet",
+		"check_spreadsheet",
+		"add_board_cards",
 	];
 	const manifest = () => ({
 		sessionId: "s1",
@@ -320,7 +354,16 @@ describe("conversations", () => {
 		const start = vi.fn(async (_: unknown) => manifest());
 		for (const [mode, expected] of [
 			["act", ALL],
-			["plan", ["read_document", "offer_designs"]],
+			[
+				"plan",
+				[
+					"read_document",
+					"offer_designs",
+					"analyse_spreadsheet",
+					"check_spreadsheet",
+					"add_board_cards",
+				],
+			],
 		] as const) {
 			const ctx = Object.assign(
 				createSidecarContext(root),

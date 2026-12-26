@@ -75,12 +75,19 @@ export const JOBS: ReadonlyArray<{
 ];
 
 export const POLISH = JOBS.findIndex(({ label }) => label === "Polish");
+export const ANALYSE = JOBS.findIndex(({ label }) => label === "Analyse");
 
-const FILE_EXAMPLES = [
-	"Summarise it",
-	"Make it look its best",
-	"Check it for mistakes",
-];
+const LOOK_ITS_BEST = "Make it look its best";
+const FILE_EXAMPLES = ["Summarise it", LOOK_ITS_BEST, "Check it for mistakes"];
+
+/**
+ * The job after an example is picked. A request for looks is a Polish job,
+ * which keeps the file in a project so that designs can be offered.
+ */
+export function jobForExample(request: string, job: number | null) {
+	if (request === LOOK_ITS_BEST) return POLISH;
+	return FILE_EXAMPLES.includes(request) ? null : job;
+}
 
 /** The part of the start panel above the request box. */
 export function StartPanelTop({

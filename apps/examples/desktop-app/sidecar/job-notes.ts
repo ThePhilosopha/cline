@@ -34,6 +34,8 @@ export type JobNote = {
 	undone?: { runCount: number; ref: string };
 	/** Three designs waiting for the person to choose one. */
 	polish?: PolishOffer;
+	/** A design chosen on screen, which the assistant has not been told about. */
+	picked?: { file: string; from: string };
 };
 
 const notesPath = () => join(resolveClineDataDir(), "job-notes.json");
