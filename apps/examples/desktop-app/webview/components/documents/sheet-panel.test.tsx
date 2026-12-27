@@ -90,6 +90,25 @@ it("shows the formula behind a cell that is pressed", async () => {
 	expect(container.textContent).toContain("B3 =A3*0.2");
 });
 
+it("says what to do for a formula with no result", async () => {
+	invoke.mockResolvedValue({
+		truncated: false,
+		sheets: [
+			{
+				name: "Fees",
+				columns: 1,
+				hidden: 0,
+				rows: [{ row: 1, cells: [{ shown: "", formula: "IF(1,2)" }] }],
+			},
+		],
+	});
+	await show();
+	expect(container.querySelector("td")?.title).toBe(
+		"Open in Excel to calculate",
+	);
+	expect(button("Open in Excel to calculate")).toBeDefined();
+});
+
 it("says why a file could not be shown", async () => {
 	invoke.mockRejectedValue(new Error("That file is larger than 24 MB."));
 	await show();

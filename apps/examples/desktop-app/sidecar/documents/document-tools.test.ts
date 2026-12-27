@@ -342,6 +342,7 @@ describe("conversations", () => {
 		"offer_designs",
 		"analyse_spreadsheet",
 		"check_spreadsheet",
+		"save_spreadsheet",
 		"add_board_cards",
 	];
 	const manifest = () => ({

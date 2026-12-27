@@ -2,7 +2,7 @@
 
 import { type ReactNode, useId } from "react";
 import { Button } from "@/components/ui/button";
-import { destroysFiles, plainPermission } from "@/lib/plain-actions";
+import { plainPermission } from "@/lib/plain-actions";
 
 /** One thing Nimble asks to do, in plain words, with everything it would use. */
 export function PermissionCard({
@@ -23,10 +23,17 @@ export function PermissionCard({
 	onDecline: () => void;
 }) {
 	const titleId = useId();
-	const { title, detail, isCommand } = plainPermission(toolName, input);
-	const destroys = isCommand && destroysFiles(detail);
+	const linesId = useId();
+	const { title, lines, detail, isCode, destroys } = plainPermission(
+		toolName,
+		input,
+	);
 	return (
-		<article aria-labelledby={titleId} className="n-card rounded-[13px] p-3.5">
+		<article
+			aria-describedby={lines.length > 0 ? linesId : undefined}
+			aria-labelledby={titleId}
+			className="n-card rounded-[13px] p-3.5"
+		>
 			<div className="flex flex-wrap items-baseline justify-between gap-x-3">
 				<h4
 					className="min-w-0 break-words text-sm font-semibold text-foreground"
@@ -38,16 +45,19 @@ export function PermissionCard({
 					<span className="text-xs text-muted-foreground">{meta}</span>
 				) : null}
 			</div>
-			{isCommand ? (
-				<p className="mt-1 text-xs text-muted-foreground">
-					{destroys
-						? "This can delete or move files."
-						: "This can change files on this computer."}
-				</p>
+			{lines.length > 0 ? (
+				<div
+					className="mt-1 break-words text-xs text-muted-foreground"
+					id={linesId}
+				>
+					{lines.map((line) => (
+						<p key={line}>{line}</p>
+					))}
+				</div>
 			) : null}
 			<details className="mt-1.5 text-xs text-muted-foreground" open={destroys}>
 				<summary className="w-fit cursor-pointer rounded-sm py-1 focus-visible:outline-2 focus-visible:outline-[var(--n-accent)]">
-					Show details
+					{isCode ? "Show the code" : "Show details"}
 				</summary>
 				<pre className="cline-chat-selectable mt-1 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--n-line)] bg-black/25 p-2.5 font-mono text-xs text-foreground">
 					{detail}

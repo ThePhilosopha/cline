@@ -100,7 +100,75 @@ function documentLines(toolName: string, input: unknown): string[] | undefined {
 	});
 }
 
-/** The shared summary, which knows files but not the Word tools. */
+const cellValue = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const sheetInput = z.strictObject({
+	path: z.string(),
+	from: z.string().optional(),
+	sheet: z.string().optional(),
+	rows: z.array(z.array(cellValue)).optional(),
+	changes: z
+		.array(
+			z.discriminatedUnion("do", [
+				z.strictObject({
+					do: z.literal("cell"),
+					cell: z.string(),
+					value: cellValue,
+				}),
+				z.strictObject({
+					do: z.literal("total_row"),
+					columns: z.array(z.string()),
+					label: z.string().optional(),
+				}),
+				z.strictObject({
+					do: z.literal("column"),
+					heading: z.string(),
+					formula: z.string(),
+				}),
+			]),
+		)
+		.optional(),
+});
+
+/**
+ * A new Excel file in words; undefined unless every part is recognised. Brief
+ * leaves out the folders, for the activity box; a request to allow shows them.
+ */
+function sheetText(input: unknown, brief = false): string | undefined {
+	const request = sheetInput.safeParse(input).data;
+	if (!request) return undefined;
+	const { path, from, sheet, rows = [], changes = [] } = request;
+	return [
+		...(brief ? [] : [path]),
+		...(from ? [`A new copy of ${brief ? fileName(from) : from}`] : []),
+		...(sheet ? [`Sheet: ${sheet}`] : []),
+		...rows.map((row) => row.join(" | ")),
+		...changes.map((change) => {
+			switch (change.do) {
+				case "cell":
+					return change.value === null
+						? `Cell ${change.cell} is left empty`
+						: `Cell ${change.cell} becomes: ${change.value}`;
+				case "total_row":
+					return `Add a total row for: ${change.columns.join(", ")}${change.label ? ` (labelled ${change.label})` : ""}`;
+				default:
+					return `New column ${change.heading}, using the formula ${change.formula}`;
+			}
+		}),
+	].join("\n");
+}
+
+/** The same for a request of a shape not known, still without folders. */
+function briefSheetText(input: unknown): string {
+	const known = sheetText(input, true);
+	if (known !== undefined) return known;
+	const { path: _, from, ...rest } = record.safeParse(input).data ?? {};
+	return [
+		...(typeof from === "string" ? [`A new copy of ${fileName(from)}`] : []),
+		asText(rest),
+	].join("\n");
+}
+
+/** The shared summary, which knows files but not the Word or Excel tools. */
 export function toolSummary(payload: ToolSummaryPayload): ToolSummary {
 	const { toolName, input } = payload;
 	const path = record.safeParse(input).data?.path;
@@ -118,6 +186,12 @@ export function toolSummary(payload: ToolSummaryPayload): ToolSummary {
 				toolName: "editor",
 				input: { path, old_text: " ", new_text: text },
 			});
+		case "save_spreadsheet":
+			return buildToolSummary({
+				...payload,
+				toolName: "editor",
+				input: { path, new_text: briefSheetText(input) },
+			});
 		case "create_document":
 			return buildToolSummary({
 				...payload,
@@ -131,15 +205,16 @@ export function toolSummary(payload: ToolSummaryPayload): ToolSummary {
 
 type FileItem = Extract<ToolSummaryItem, { type: "file" }>;
 
+const ATTACHMENT_CODE = /(^|[\\/])[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}-/gi;
+
+/** Attached files are stored under a code the person never sees. */
+function fileName(path: string): string {
+	return displayFileName(path.replace(ATTACHMENT_CODE, "$1"));
+}
+
 function fileObject(files: FileItem[]): string {
 	if (files.length === 0) return "a file";
-	return files.length === 1
-		? // Attached files are stored under a code the person never sees.
-			displayFileName(files[0].path).replace(
-				/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}-/i,
-				"",
-			)
-		: `${files.length} files`;
+	return files.length === 1 ? fileName(files[0].path) : `${files.length} files`;
 }
 
 /** The site a page is really on; never text placed in front of an "@". */
@@ -239,28 +314,153 @@ export function destroysFiles(command: string): boolean {
 	);
 }
 
+const PROGRAM =
+	/\.(?:py|js|mjs|cjs|ts|sh|bash|zsh|rb|pl|php|ps1|bat|cmd|command|applescript|scpt)$/i;
+
+// ponytail: patterns at the start of each part of a command, not a shell
+// parser. It can miss an install hidden in a script or a variable.
+const INSTALL = new RegExp(
+	`^\\s*(?:(?:sudo|env|time|nohup|then|do|else|xargs|exec|command)(?:\\s+-\\S+)*\\s+|\\w+=\\S*\\s+)*(?:\\S*[\\\\/])?(?:${[
+		"(?:pip[\\d.]*|pipx|brew|gem|cargo|apt|apt-get|dnf|yum|port|conda|winget|choco)(?:\\s+-\\S+)*\\s+(?:install|reinstall|add)\\b",
+		"python[\\d.]*\\s+-m\\s+pip(?:\\s+-\\S+)*\\s+install\\b",
+		"uv\\s+(?:pip\\s+install|add|sync|tool\\s+(?:install|run))\\b",
+		"(?:npm|pnpm|yarn|bun)(?:\\s+-\\S+)*\\s+(?:install|i|ci|add|create|exec|dlx|x)(?![\\w.-])",
+		"(?:npx|pnpx|bunx|uvx)(?![\\w.-])",
+		"yarn(?:\\s+-\\S+)*\\s*$",
+		"installer\\s+-pkg\\b",
+	].join("|")})`,
+	"i",
+);
+/** A download handed straight to a shell. */
+const RUN_DOWNLOAD =
+	/\b(?:curl|wget)\b[^\n;]*\|\s*(?:sudo\s+)?(?:\S*\/)?(?:ba|z|da)?sh\b|\b(?:ba|z)?sh\b[^\n]*(?:\$\(|<\()\s*(?:curl|wget)\b/i;
+
+function installsSoftware(command: string): boolean {
+	return (
+		RUN_DOWNLOAD.test(command) ||
+		command
+			.replace(/\b(?:ba|z)?sh\s+-[a-z]*c\s+["']/g, ";")
+			.split(/[\n;&|()`]/)
+			.some((part) => INSTALL.test(part))
+	);
+}
+
+/** The folder a file is saved in, never a guessed one. */
+function savedIn(path: string): string {
+	const shown = path.replace(ATTACHMENT_CODE, "$1");
+	const parts = shown.split(/[\\/]/);
+	const folders = parts.slice(0, -1).filter((part) => part !== ".");
+	const folder = folders.at(-1);
+	if (!parts.includes("..")) {
+		if (folder === undefined) return "Saves in: this conversation's folder";
+		if (folder && folder !== "~" && !folder.endsWith(":"))
+			return `Saves in: ${folder} folder`;
+	}
+	return `Saves in: ${shown}`;
+}
+
+const editorInput = z.strictObject({
+	path: z.string(),
+	old_text: z.string().nullish(),
+	new_text: z.string(),
+	insert_line: z.number().nullish(),
+});
+const patchInput = z.union([
+	z.string(),
+	z.strictObject({ input: z.string() }).transform((value) => value.input),
+]);
+
+/** A file change as text, only when nothing in the request would be lost. */
+function changeText(toolName: string, input: unknown): string | undefined {
+	if (toolName === "apply_patch") return patchInput.safeParse(input).data;
+	if (toolName !== "editor") return undefined;
+	const edit = editorInput.safeParse(input).data;
+	if (!edit) return undefined;
+	const { path, old_text, new_text, insert_line } = edit;
+	return [
+		path,
+		...(insert_line != null ? [`At line ${insert_line}:`] : []),
+		...(old_text != null
+			? ["Replace:", old_text, "With:", new_text]
+			: [new_text]),
+	].join("\n");
+}
+
 /** What a request asks to do, and everything there is to check about it. */
 export function plainPermission(
 	toolName: string,
 	input: unknown,
-): { title: string; detail: string; isCommand: boolean } {
+): {
+	title: string;
+	/** Plain facts to read before deciding. */
+	lines: string[];
+	detail: string;
+	isCode: boolean;
+	destroys: boolean;
+} {
 	const summary = toolSummary({ toolName, input });
-	const title = `${phrases(summary, true)[2]}?`;
-	const isCommand = summary.kind === "command";
-	if (isCommand && summary.details.length > 0)
-		return { title, detail: summary.details.join("\n"), isCommand };
-	const words = documentLines(toolName, input);
-	if (words && /^(?:edit|create)_document$/.test(toolName)) {
-		const path = asText(record.parse(input).path);
-		return { title, detail: [path, ...words].join("\n"), isCommand };
+	const verb = phrases(summary, true)[2];
+	let title = `${verb}?`;
+
+	if (summary.kind === "command" && summary.details.length > 0) {
+		const detail = summary.details.join("\n");
+		const destroys = destroysFiles(detail);
+		const installs = installsSoftware(detail);
+		if (installs) title = "Install extra software?";
+		const lines = [
+			...(installs ? ["Installing adds software to this computer."] : []),
+			destroys
+				? "This can delete or move files."
+				: `This ${installs ? "task can also" : "can"} change files on this computer.`,
+		];
+		return { title, lines, detail, isCode: true, destroys };
 	}
+
+	const files =
+		summary.kind === "edit"
+			? summary.items.filter((item): item is FileItem => item.type === "file")
+			: [];
+	const lines: string[] = [];
+	const programs = files.filter(
+		(file, index) =>
+			PROGRAM.test(file.path) &&
+			!summary.details[index]?.startsWith("Deleted "),
+	);
+	if (programs.length > 0) {
+		const only = files.length === 1;
+		const isNew = only && verb.startsWith("Make ");
+		if (only)
+			title = `${isNew ? "Write" : "Change"} a small program for this job?`;
+		lines.push(
+			only
+				? `Nimble ${isNew ? "writes" : "changes"} it now and asks again before running it in this conversation.`
+				: "This includes a program. Nimble asks again before running it in this conversation.",
+		);
+	}
+	const from = record.safeParse(input).data?.from;
+	if (toolName === "save_spreadsheet" && typeof from === "string" && from)
+		lines.push(`The original, ${fileName(from)}, stays as it is.`);
+	if (files.length === 1 && !verb.startsWith("Delete "))
+		lines.push(savedIn(files[0].path));
+
+	const words = documentLines(toolName, input);
+	const readable =
+		words && /^(?:edit|create)_document$/.test(toolName)
+			? [asText(record.parse(input).path), ...words].join("\n")
+			: toolName === "save_spreadsheet"
+				? sheetText(input)
+				: changeText(summary.toolName, input);
 	return {
 		title,
-		isCommand,
-		detail: [
-			...(title === `${ADDED_TOOL[2]}?` ? [toolName] : []),
-			asText(input),
-		].join("\n"),
+		lines,
+		isCode: programs.length > 0,
+		destroys: false,
+		detail:
+			readable ??
+			[
+				...(title === `${ADDED_TOOL[2]}?` ? [toolName] : []),
+				asText(input),
+			].join("\n"),
 	};
 }
 
@@ -277,6 +477,10 @@ const BUILT_IN: Readonly<Record<string, readonly [string, string]>> = {
 		"Changes only the paragraphs you ask about.",
 	],
 	create_document: ["Make Word files", "Makes a new, designed document."],
+	save_spreadsheet: [
+		"Make Excel files",
+		"Saves a new file and leaves the original as it is.",
+	],
 	offer_designs: ["Suggest designs", "Shows three designs to choose from."],
 	add_board_cards: ["Add board cards", "Adds steps to a project's board."],
 	analyse_spreadsheet: [

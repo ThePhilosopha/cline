@@ -1,14 +1,12 @@
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, relative, sep } from "node:path";
 import { type AgentTool, createTool } from "@cline/shared";
 import { z } from "zod/v4";
-import { sessionAttachmentsDir } from "../attachments";
 import { patchJobNote } from "../job-notes";
 import { findProjectByFolder } from "../projects";
-import { readWorkspacePath } from "../session-config";
-import { realTarget } from "../tool-permission";
 import type { SidecarContext } from "../types";
 import { applyLook, DESIGNS, type DesignId } from "./designs";
+import { EXISTS, locateFile, locateNew } from "./locate";
 import {
 	fingerprintOf,
 	isOpenElsewhere,
@@ -31,7 +29,6 @@ import {
 } from "./word-document";
 
 const MAX_READ = 200_000;
-const OUTSIDE = "That file is outside this folder.";
 
 const role = z.enum(ROLES as [Role, ...Role[]]);
 const design = z.enum(Object.keys(DESIGNS) as [DesignId, ...DesignId[]]);
@@ -61,7 +58,9 @@ const editInput = z.object({
 		.max(2_000),
 });
 const createInput = z.object({
-	path: path.describe("Ends in .docx; must not exist yet"),
+	path: path.describe(
+		"Only the file name, ending in .docx; it is saved in this conversation's folder. Must not exist yet",
+	),
 	blocks: z
 		.array(
 			z.union([
@@ -160,44 +159,6 @@ function toChange(
 			plainRuns(need(change.text, "text")),
 		),
 	};
-}
-
-function isInside(folder: string, target: string): boolean {
-	const local = relative(folder, target);
-	return (
-		local !== "" &&
-		local !== ".." &&
-		!local.startsWith(`..${sep}`) &&
-		!isAbsolute(local)
-	);
-}
-
-/**
- * A file the assistant named, held to the conversation's own folder. When only
- * reading, files the person attached count too.
- */
-export async function locateFile(
-	ctx: SidecarContext,
-	sessionId: string,
-	cwd: string,
-	given: string,
-	reading = false,
-) {
-	// A conversation without a folder of its own is only given one at its start.
-	const folder = realpathSync(
-		readWorkspacePath(ctx.liveSessions.get(sessionId)?.config) || cwd,
-	);
-	const target = await realTarget(resolve(folder, given)).catch(() => {
-		throw new Error(OUTSIDE);
-	});
-	const added = sessionAttachmentsDir(sessionId);
-	if (
-		!isInside(folder, target) &&
-		!(reading && existsSync(added) && isInside(realpathSync(added), target))
-	) {
-		throw new Error(OUTSIDE);
-	}
-	return { folder, target };
 }
 
 /** The assistant's tools for Word files, for conversations on this computer. */
@@ -303,7 +264,7 @@ export function documentTools(
 				if (!/\.docx$/i.test(path)) {
 					throw new Error("The file name must end in .docx.");
 				}
-				const { target } = await locate(path);
+				const target = await locateNew(ctx, sessionId(), cwd, path);
 				const data = applyLook(
 					createWord(
 						blocks.map((block) =>
@@ -319,9 +280,7 @@ export function documentTools(
 					writeFileSync(target, data, { flag: "wx" });
 				} catch (error) {
 					if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-					throw new Error(
-						"A file with that name already exists. Choose another name.",
-					);
+					throw new Error(EXISTS);
 				}
 				return `Saved.\nVersion: ${fingerprintOf(data)}`;
 			},

@@ -176,7 +176,7 @@ describe("the assistant's tools", () => {
 			}),
 		).toContain("Region\tcount");
 		expect(await use("check_spreadsheet", { path: "s.csv" })).not.toContain(
-			"cannot change",
+			"the original",
 		);
 		await expect(
 			use("analyse_spreadsheet", { path: "../../etc/hosts.csv" }),
@@ -212,7 +212,7 @@ describe("check", () => {
 			],
 		});
 		expect(found).toContain("Formula errors: B6 (#REF! from =A9)");
-		expect(found).toContain("Nimble cannot change spreadsheets");
+		expect(found).toContain("Nimble does not change the original");
 		expect(found).toContain("Typed numbers in a column of formulas: B5");
 		expect(found).toContain("Numbers stored as text: A5");
 	});

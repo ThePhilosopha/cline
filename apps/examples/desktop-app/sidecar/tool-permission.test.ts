@@ -77,7 +77,11 @@ describe("mayRunWithoutAsking", () => {
 	});
 
 	it("treats a document change like any other file change", async () => {
-		for (const tool of ["edit_document", "create_document"]) {
+		for (const tool of [
+			"edit_document",
+			"create_document",
+			"save_spreadsheet",
+		]) {
 			expect(await may(tool, { path: "Listing.docx" })).toBe(true);
 			expect(await may(tool, { path: "../other/Listing.docx" })).toBe(false);
 			expect(await may(tool, {})).toBe(false);
@@ -209,6 +213,50 @@ describe("permission requests", () => {
 			request("edit_document", { path: "Listing.docx", changes: [] }),
 		).resolves.toEqual({ approved: true });
 		expect(ctx.pendingApprovals.size).toBe(0);
+	});
+
+	it.each([
+		["save_spreadsheet", { path: "/Users/dev/made-up/Totals.xlsx" }],
+		["create_document", { path: "../Letter.docx" }],
+		["edit_document", { path: "/etc/Letter.docx", changes: [] }],
+		["create_document", { path: "Listing.docx" }],
+		["save_spreadsheet", { path: "Listing.docx", rows: [["a"]] }],
+		["save_spreadsheet", { path: "New.xlsx", from: "../Sales.csv" }],
+		["save_spreadsheet", { path: "New.xlsx", from: "Missing.csv" }],
+	])("never asks about a %s that cannot work: %j", async (tool, input) => {
+		writeFileSync(join(cwd, "Listing.docx"), "x");
+		const { ctx, request } = await setUp();
+		const answer = await request(tool, input);
+		expect(answer?.approved).toBe(false);
+		expect(answer?.reason).toMatch(/^Not asked, so nothing was rejected\./);
+		expect(answer?.reason).toContain("Call the tool again");
+		expect(ctx.pendingApprovals.size).toBe(0);
+		expect(ctx.liveSessions.get("s1")?.declined).toBeUndefined();
+	});
+
+	it("says which of the two names is wrong, and how to put it right", async () => {
+		writeFileSync(join(cwd, "Sales.csv"), "a");
+		const { request } = await setUp();
+		const target = await request("save_spreadsheet", {
+			path: "/Users/dev/made-up/March totals.xlsx",
+			from: "Sales.csv",
+		});
+		expect(target?.reason).toContain(
+			"only the file name, such as March totals.xlsx.",
+		);
+		const source = await request("save_spreadsheet", {
+			path: "Totals.xlsx",
+			from: "/Users/dev/made-up/Sales.csv",
+		});
+		expect(source?.reason).toContain("file to copy (from)");
+	});
+
+	it("still allows a sound new file", async () => {
+		writeFileSync(join(cwd, "Sales.csv"), "a");
+		const { request } = await setUp();
+		await expect(
+			request("save_spreadsheet", { path: "New.xlsx", from: "Sales.csv" }),
+		).resolves.toEqual({ approved: true });
 	});
 
 	it("asks for files the undo copy leaves out", async () => {

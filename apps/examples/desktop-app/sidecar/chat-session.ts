@@ -857,9 +857,19 @@ export function mergeSessionConfig(
 	const modelId =
 		readAliasedString(updates, "model", "modelId") ??
 		readAliasedString(currentConfig, "model", "modelId");
+	// The page sends blank folders for a conversation that has no project; they
+	// must not wipe the folder it was given when it started.
+	const folders = readWorkspacePath(updates)
+		? {}
+		: Object.fromEntries(
+				["cwd", "workspaceRoot", "workspace_root"]
+					.filter((key) => readWorkspacePath({ cwd: currentConfig[key] }))
+					.map((key) => [key, currentConfig[key]]),
+			);
 	return {
 		...previous,
 		...updates,
+		...folders,
 		...(providerId ? { provider: providerId, providerId } : {}),
 		...(modelId ? { model: modelId, modelId } : {}),
 	};

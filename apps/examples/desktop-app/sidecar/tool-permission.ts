@@ -13,7 +13,12 @@ import type { Project } from "./projects";
 /** Files that tell the assistant how to behave. */
 const INSTRUCTION_FILES = new Set(["agents.md", "claude.md", "skill.md"]);
 /** Tools that change the one file they name. */
-const PATH_TOOLS = new Set(["editor", "edit_document", "create_document"]);
+const PATH_TOOLS = new Set([
+	"editor",
+	"edit_document",
+	"create_document",
+	"save_spreadsheet",
+]);
 export const FILE_CHANGE_TOOLS = new Set([...PATH_TOOLS, "apply_patch"]);
 const PATCH_FRAME = /^\*\*\* (Begin Patch|End Patch|End of File)/;
 const PATCH_TARGET =

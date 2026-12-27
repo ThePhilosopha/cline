@@ -566,6 +566,68 @@ describe("pathless session starts", () => {
 	});
 });
 
+describe("a conversation started without a folder", () => {
+	it("keeps the folder it was given when a send has blank ones", async () => {
+		const folder = "/home/host/.cline/data/workspaces/chat";
+		const sessionId = "session-blank";
+		const ctx = {
+			liveSessions: new Map(),
+			restoringWorkspacePaths: new Set(),
+			streamIndices: new Map(),
+			wsClients: new Set(),
+			...localRuntimeContext(
+				{
+					start: vi.fn(async () => ({
+						sessionId,
+						manifest: { cwd: folder, workspace_root: folder },
+					})),
+					send: vi.fn(async () => ({
+						text: "done",
+						finishReason: "completed",
+						messages: [],
+					})),
+					get: vi.fn(async () => ({ sessionId, status: "idle" })),
+					updateSessionConnection: vi.fn(async () => undefined),
+					pendingPrompts: { list: vi.fn(async () => []) },
+				},
+				{ sessionIds: [sessionId] },
+			),
+		} as unknown as SidecarContext;
+		const config = {
+			provider: "anthropic",
+			model: "m",
+			cwd: "",
+			workspaceRoot: "",
+		};
+
+		await handleChatSessionCommand(ctx, { action: "start", config });
+		await handleChatSessionCommand(ctx, {
+			action: "send",
+			sessionId,
+			prompt: "hello",
+			config,
+		});
+
+		expect(ctx.liveSessions.get(sessionId)?.config).toMatchObject({
+			cwd: folder,
+			workspaceRoot: folder,
+		});
+	});
+
+	it("lets a folder that is given win", () => {
+		const known = { cwd: "/old", workspaceRoot: "/old" };
+		expect(mergeSessionConfig(known, { cwd: "/new" })).toMatchObject({
+			cwd: "/new",
+		});
+		expect(
+			mergeSessionConfig(known, { cwd: "", workspaceRoot: "/new" }),
+		).toMatchObject({ cwd: "", workspaceRoot: "/new" });
+		expect(
+			mergeSessionConfig(known, { cwd: undefined, workspaceRoot: " " }),
+		).toMatchObject(known);
+	});
+});
+
 describe("untrusted workspace starts", () => {
 	useIsolatedTrustList();
 

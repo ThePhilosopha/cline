@@ -10,6 +10,8 @@ import { CloseButton, Notice, PanelFrame } from "./panel-parts";
 
 const CELL = "border border-[var(--n-line)] px-2 py-1";
 
+const NO_RESULT = "Open in Excel to calculate";
+
 /** A spreadsheet to look at. Nimble never changes it. */
 export function SheetPanel({
 	projectId,
@@ -150,7 +152,11 @@ export function SheetPanel({
 													<td
 														className={`${CELL} max-w-80 truncate ${cell?.error ? "text-destructive" : ""}`}
 														key={letter}
-														title={cell?.shown}
+														title={
+															cell?.formula !== undefined && !cell.shown
+																? NO_RESULT
+																: cell?.shown
+														}
 													>
 														{cell?.formula === undefined ? (
 															cell?.shown
@@ -162,7 +168,7 @@ export function SheetPanel({
 																}
 																type="button"
 															>
-																{cell.shown || "not calculated"}
+																{cell.shown || NO_RESULT}
 															</button>
 														)}
 													</td>

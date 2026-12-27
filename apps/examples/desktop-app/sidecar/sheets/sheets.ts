@@ -6,9 +6,16 @@
 import { readFile, stat } from "node:fs/promises";
 import { basename, extname } from "node:path";
 import { readWorkbook, type SheetCell, type Workbook } from "@cline/core";
+import {
+	adder,
+	type CalcCell,
+	calculate,
+	cellKey,
+	shiftFormula,
+} from "./calculate";
 import { columnLetter, type SheetView } from "./shared";
 
-const MAX_FILE_BYTES = 24 * 1024 * 1024;
+export const MAX_FILE_BYTES = 24 * 1024 * 1024;
 const MAX_ROWS_ANSWERED = 200;
 /** A sheet this short is shown whole, so it need not be asked for twice. */
 const SHORT_SHEET_ROWS = 30;
@@ -22,7 +29,10 @@ type Cells = Sheet["rows"][number]["cells"];
 // ---------------------------------------------------------------------------
 
 /** "£1,250", "(40)" and "25%" are numbers; "07700 900123" and dates are not. */
-function parseNumber(text: string, decimalComma = false): number | undefined {
+export function parseNumber(
+	text: string,
+	decimalComma = false,
+): number | undefined {
 	let value = text.trim();
 	const negative = /^\(.*\)$/.test(value);
 	if (negative) value = value.slice(1, -1);
@@ -105,9 +115,60 @@ export async function loadSheets(path: string): Promise<Workbook> {
 	if ((await stat(path)).size > MAX_FILE_BYTES) {
 		throw new Error("That file is larger than 24 MB.");
 	}
-	return type === ".csv"
-		? csvWorkbook(await readFile(path), basename(path, extname(path)))
-		: await readWorkbook(path);
+	if (type === ".csv") {
+		return csvWorkbook(await readFile(path), basename(path, extname(path)));
+	}
+	return fillResults(await readWorkbook(path));
+}
+
+/** Works out formulas saved without a result. Saved results are never changed. */
+function fillResults(book: Workbook): Workbook {
+	if (book.truncated) return book;
+	const waiting: SheetCell[] = [];
+	const sheets = book.sheets.map(({ name, rows }) => {
+		const byRow = new Map(rows.map((r) => [r.row, r.cells]));
+		const cells = new Map<number, CalcCell & { source?: SheetCell }>();
+		for (const { row, cells: line } of rows)
+			line.forEach((cell, column) => {
+				if (cell) cells.set(cellKey(row, column), { ...cell });
+			});
+		for (const { row, cells: line } of rows) {
+			line.forEach((cell, column) => {
+				if (cell?.formula === undefined || cell.text !== "") return;
+				const copy = cells.get(cellKey(row, column));
+				if (!copy) return;
+				// A filled-down formula is named for where it was first written.
+				const [, letter, first] =
+					/^as in ([A-Z]+)(\d+)$/.exec(cell.formula) ?? [];
+				if (letter) {
+					const from = [...letter].reduce(
+						(n, c) => n * 26 + c.charCodeAt(0) - 64,
+						0,
+					);
+					const master = byRow.get(Number(first))?.[from - 1]?.formula;
+					if (master === undefined) return;
+					copy.formula = shiftFormula(
+						master,
+						row - Number(first),
+						column - (from - 1),
+					);
+				}
+				waiting.push(cell);
+				Object.assign(copy, { compute: true, source: cell });
+			});
+		}
+		return { name, cells };
+	});
+	if (!waiting.length) return book;
+	calculate(sheets);
+	for (const { cells } of sheets) {
+		for (const { source, text, number, error } of cells.values()) {
+			if (source && text !== "") {
+				Object.assign(source, { text, shown: text, number, error });
+			}
+		}
+	}
+	return book;
 }
 
 const MAX_ROWS_DRAWN = 1000;
@@ -173,7 +234,7 @@ export interface Question {
 	includeTotals?: boolean;
 }
 
-function pickSheet(book: Workbook, name: string | undefined): Sheet {
+export function pickSheet(book: Workbook, name: string | undefined): Sheet {
 	const sheet = name
 		? book.sheets.find((s) => s.name.toLowerCase() === name.toLowerCase())
 		: (book.sheets.find((s) => s.rows.length > 0) ?? book.sheets[0]);
@@ -186,7 +247,7 @@ function pickSheet(book: Workbook, name: string | undefined): Sheet {
 }
 
 /** Headings are the first row with two or more cells, past any title above. */
-function table(sheet: Sheet, headerRow: number | undefined) {
+export function table(sheet: Sheet, headerRow: number | undefined) {
 	const header =
 		(headerRow
 			? sheet.rows.find((r) => r.row === headerRow)
@@ -219,7 +280,7 @@ function table(sheet: Sheet, headerRow: number | undefined) {
 	return { header, body, names, column };
 }
 
-const isTotalRow = (cells: Cells) =>
+export const isTotalRow = (cells: Cells) =>
 	/^(grand |sub-?\s?)?totals?\b|\btotals?:?$/i.test(
 		cells.find((c) => c?.text && c.number === undefined)?.text.trim() ?? "",
 	);
@@ -265,7 +326,7 @@ function matches(
 const tidy = (number: number) => String(Number(number.toFixed(10)));
 
 /** [2,3,4,7] is "2-4, 7". */
-function ranges(rows: number[]): string {
+export function ranges(rows: number[]): string {
 	const parts: string[] = [];
 	for (let start = 0, end = 0; start < rows.length; start = end) {
 		end = start + 1;
@@ -366,6 +427,7 @@ export function analyse(book: Workbook, question: Question): string {
 	});
 
 	const skipped = new Map<number, number[]>();
+	const noResult = new Map<number, Set<number>>();
 	const asText = new Map<number, Set<number>>();
 	const work = (
 		{ do: what, index }: (typeof asked)[number],
@@ -379,7 +441,13 @@ export function analyse(book: Workbook, question: Question): string {
 		const words: string[] = [];
 		for (const entry of group) {
 			const cell = entry.cells[index];
-			if (!cell?.text) continue;
+			if (!cell?.text) {
+				if (cell?.formula !== undefined) {
+					if (!noResult.has(index)) noResult.set(index, new Set());
+					noResult.get(index)?.add(entry.row);
+				}
+				continue;
+			}
 			const number = numberIn(cell);
 			if (number === undefined) {
 				words.push(cell.text);
@@ -405,7 +473,9 @@ export function analyse(book: Workbook, question: Question): string {
 			return "none";
 		}
 		numbers.sort((a, b) => a - b);
-		const total = numbers.reduce((sum, n) => sum + n, 0);
+		const sum = adder();
+		for (const n of numbers) sum.add(n);
+		const total = sum.total();
 		const middle = Math.floor(numbers.length / 2);
 		return tidy(
 			{
@@ -473,6 +543,11 @@ export function analyse(book: Workbook, question: Question): string {
 	for (const [index, where_] of asText) {
 		notes.push(
 			`${where_.size} ${where_.size === 1 ? "value" : "values"} in "${names[index]}" stored as text ${where_.size === 1 ? "was" : "were"} counted as a number.`,
+		);
+	}
+	for (const [index, at] of noResult) {
+		notes.push(
+			`${at.size} ${at.size === 1 ? "formula has" : "formulas have"} no figure saved in "${names[index]}" (${at.size === 1 ? "row" : "rows"} ${ranges([...at])}), so ${at.size === 1 ? "it is" : "they are"} not included. Opening and saving the file in Excel works them out.`,
 		);
 	}
 	for (const [index, at] of skipped) {
@@ -559,7 +634,7 @@ export function check(book: Workbook, sheetName?: string): string {
 	}
 	// Said here because this is where an offer to fix it would start.
 	report.push(
-		"Nimble cannot change spreadsheets. Do not offer to: say what to type in each cell.",
+		"Nimble does not change the original. Say what belongs in each cell; only if the person asks, save a corrected copy with save_spreadsheet.",
 	);
 	return report.join("\n");
 }

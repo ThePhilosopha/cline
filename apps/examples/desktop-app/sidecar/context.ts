@@ -26,6 +26,7 @@ import {
 	markQueuedAttachmentsSubmitted,
 	reconcileQueuedAttachments,
 } from "./attachments";
+import { refusedFileCall } from "./documents/locate";
 import {
 	disposeDesktopFeatureFlagsService,
 	getDesktopFeatureFlagsService,
@@ -1076,6 +1077,14 @@ async function requestSidecarToolApproval(
 		if (FILE_CHANGE_TOOLS.has(request.toolName)) {
 			const session = ctx.liveSessions.get(request.sessionId);
 			const wasBusy = session?.busy;
+			// Never ask about a request that is bound to fail.
+			const refused = await refusedFileCall(
+				ctx,
+				request.sessionId,
+				request.toolName,
+				request.input,
+			);
+			if (refused) return { approved: false, reason: refused };
 			const safe = await isSafeFileChange(ctx, request);
 			if (wasBusy && !session?.busy)
 				return { approved: false, reason: "The job was stopped" };
