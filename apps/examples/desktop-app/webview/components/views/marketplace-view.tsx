@@ -85,31 +85,33 @@ const primitivePageDetails = {
 		title: "Added tools",
 		description: "Connect tools from other apps and services.",
 		emptyInstalled:
-			"No tools added. Find one in the marketplace, or add your own.",
+			"No tools added yet. An added tool lets Nimble use another app. Find one in Extensions, or add your own.",
 		emptyCatalog: "No tools match the current filters.",
 		icon: Server,
 	},
 	skill: {
 		title: "Skills",
 		description: "Install skills globally for Nimble.",
-		emptyInstalled: "No skills installed. Browse the marketplace to add one.",
+		emptyInstalled:
+			"No skills added yet. A skill is a set of steps for a job. Find one in Extensions.",
 		emptyCatalog: "No skills match the current filters.",
 		icon: Zap,
 	},
 	plugin: {
 		title: "Plugins",
 		description: "Add plugins to Nimble.",
-		emptyInstalled: "No plugins installed. Browse the marketplace to add one.",
+		emptyInstalled:
+			"No plugins added yet. A plugin gives Nimble extra abilities. Find one in Extensions.",
 		emptyCatalog: "No plugins match the current filters.",
 		icon: Puzzle,
 	},
 } satisfies Record<MarketplacePrimitiveType, MarketplacePageDetails>;
 
 const directoryPageDetails: MarketplacePageDetails = {
-	title: "Marketplace",
-	description: "Plugins, tools and skills you can add to Nimble.",
+	title: "Extensions",
+	description: "Extra abilities you can add to Nimble.",
 	emptyInstalled: "Nothing installed yet.",
-	emptyCatalog: "No marketplace entries match the current filters.",
+	emptyCatalog: "No extensions match the current filters.",
 	icon: Store,
 };
 
@@ -331,8 +333,8 @@ export function MarketplaceEntrySetupDetails({
 						>
 							<ChevronRight className="h-3 w-3 transition-transform group-data-[state=open]:rotate-90" />
 							{entriesWithGuidance.length > 1
-								? `Marketplace setup instructions (${entry.name})`
-								: "Marketplace setup instructions"}
+								? `Setup instructions (${entry.name})`
+								: "Setup instructions"}
 						</button>
 					</CollapsibleTrigger>
 					<CollapsibleContent className="grid gap-3">
@@ -484,7 +486,7 @@ function MarketplaceEntryCard({
 
 	if (!hasExpandableDetails) {
 		return (
-			<div className="relative grid min-w-0 gap-2 rounded-lg border bg-card p-4 text-left transition-colors hover:bg-surface-hover-lighter">
+			<div className="relative grid min-w-0 gap-2 px-4 py-3 text-left transition-colors hover:bg-surface-hover-lighter">
 				{content}
 			</div>
 		);
@@ -495,7 +497,7 @@ function MarketplaceEntryCard({
 		<div
 			aria-expanded={expanded}
 			aria-label={`${expanded ? "Collapse" : "Expand"} ${entry.name}`}
-			className="relative grid min-w-0 cursor-pointer gap-2 rounded-lg border bg-card p-4 text-left transition-colors hover:bg-surface-hover-lighter focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+			className="relative grid min-w-0 cursor-pointer gap-2 px-4 py-3 text-left transition-colors hover:bg-surface-hover-lighter focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
 			onClick={(event) => {
 				if (
 					event.target instanceof HTMLElement &&
@@ -602,7 +604,7 @@ function MarketplaceSection({
 			) : null}
 			{headerContent}
 			{totalCount > 0 ? (
-				<div className="grid min-w-0 gap-3">
+				<div className="n-card grid min-w-0 divide-y divide-border">
 					{localInstalledItems.map(({ item, matchedEntries }) =>
 						item.render({ matchedEntries }),
 					)}
@@ -628,9 +630,7 @@ function MarketplaceSection({
 					})}
 				</div>
 			) : (
-				<div className="rounded-lg border border-dashed bg-card p-6 text-center text-sm text-muted-foreground">
-					{emptyMessage}
-				</div>
+				<p className="text-[13px] text-muted-foreground">{emptyMessage}</p>
 			)}
 		</section>
 	);
@@ -1143,7 +1143,7 @@ export function MarketplaceView({
 			{!catalog && !errorMessage ? (
 				<div className="flex min-h-80 items-center justify-center rounded-lg border bg-card text-sm text-muted-foreground">
 					<Spinner className="mr-2" />
-					Loading marketplace...
+					Loading...
 				</div>
 			) : null}
 
@@ -1162,20 +1162,25 @@ export function MarketplaceView({
 
 			{catalog && installedStatusReady ? (
 				<div className="grid gap-6">
-					<div className="grid gap-3">
-						<div className="flex flex-col gap-3 md:flex-row md:items-center">
-							<div className="relative block flex-1">
-								<Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-								<Input
-									aria-label={`Search ${pageDetails.title}`}
-									className="h-10 pl-8"
-									onChange={(event) => setQuery(event.target.value)}
-									placeholder={`Search ${pageDetails.title.toLowerCase()}`}
-									value={query}
-								/>
+					{/* A short list of your own needs no search box. */}
+					{variant !== "installed" ||
+					query !== "" ||
+					(installedItems?.length ?? 0) > 8 ? (
+						<div className="grid gap-3">
+							<div className="flex flex-col gap-3 md:flex-row md:items-center">
+								<div className="relative block flex-1">
+									<Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+									<Input
+										aria-label={`Search ${pageDetails.title}`}
+										className="h-10 pl-8"
+										onChange={(event) => setQuery(event.target.value)}
+										placeholder={`Search ${pageDetails.title.toLowerCase()}`}
+										value={query}
+									/>
+								</div>
 							</div>
 						</div>
-					</div>
+					) : null}
 
 					{variant !== "directory" ? (
 						<MarketplaceSection
@@ -1191,9 +1196,9 @@ export function MarketplaceView({
 							onUninstall={uninstallEntry}
 							showFeaturedBadges={false}
 							showEntryTags={false}
-							sourceLabel="Marketplace"
+							sourceLabel="Extensions"
 							tagLabels={tagLabels}
-							title="Installed"
+							title="Added by you"
 						/>
 					) : null}
 

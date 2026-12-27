@@ -19,7 +19,7 @@ import {
 	useAppUpdateStatus,
 } from "@/hooks/use-app-update";
 import { useFeatureFlags } from "@/hooks/use-feature-flags";
-import { isBetaVersion, productNameForVersion } from "@/lib/app-channel";
+import { isBetaVersion } from "@/lib/app-channel";
 import {
 	CHANGELOG_URL_ON_GITHUB,
 	type ChangelogRelease,
@@ -34,6 +34,7 @@ import {
 } from "@/lib/desktop-client";
 import { latestWhatsNew } from "@/lib/whats-new";
 import { PageFrame, PageHeader } from "../page-layout";
+import { SettingsGroup, SettingsRow } from "./settings-blocks";
 
 const RECENT_RELEASE_COUNT = 5;
 
@@ -67,15 +68,10 @@ function ThirdPartyNoticesRow() {
 	useEffect(() => setAvailable(isTauriAvailable()), []);
 	if (!available) return null;
 	return (
-		<div className="flex items-center justify-between gap-5 border-b py-4 max-[720px]:flex-col max-[720px]:items-stretch">
-			<div className="flex flex-col gap-1">
-				<p className="text-base font-semibold text-foreground">
-					Third-party notices
-				</p>
-				<p className="text-sm text-muted-foreground">
-					Licenses for the open source software included in Nimble.
-				</p>
-			</div>
+		<SettingsRow
+			description="Licenses for the open source software included in Nimble."
+			title="Third-party notices"
+		>
 			<Button
 				className="shrink-0"
 				onClick={() =>
@@ -92,7 +88,7 @@ function ThirdPartyNoticesRow() {
 				<FileText className="size-3" />
 				View notices
 			</Button>
-		</div>
+		</SettingsRow>
 	);
 }
 
@@ -120,7 +116,7 @@ function UpdateAction() {
 							: null;
 
 	return (
-		<div className="flex max-w-sm flex-col items-end gap-2">
+		<div className="flex max-w-sm flex-col items-end gap-2 max-[860px]:items-start">
 			{status.state === "ready" ? (
 				<Button
 					className="shrink-0"
@@ -252,7 +248,7 @@ export function AboutContent({
 	}, []);
 
 	return (
-		<PageFrame>
+		<PageFrame contentClassName="max-w-190">
 			<PageHeader
 				actions={<UpdateAction />}
 				meta={
@@ -269,19 +265,14 @@ export function AboutContent({
 						) : null}
 					</span>
 				}
-				title={productNameForVersion(appVersion)}
+				title="About Nimble"
 			/>
-			<section className="max-w-344">
+			<SettingsGroup title="Help">
 				{whatsNew ? (
-					<div className="flex items-center justify-between gap-5 border-b py-4 max-[720px]:flex-col max-[720px]:items-stretch">
-						<div className="flex flex-col gap-1">
-							<p className="text-base font-semibold text-foreground">
-								Highlights
-							</p>
-							<p className="text-sm text-muted-foreground">
-								A short tour of the biggest recent additions.
-							</p>
-						</div>
+					<SettingsRow
+						description="A short tour of the biggest recent additions."
+						title="Highlights"
+					>
 						<Button
 							className="shrink-0"
 							onClick={() => setWhatsNewOpen(true)}
@@ -298,17 +289,12 @@ export function AboutContent({
 							open={whatsNewOpen}
 							release={whatsNew}
 						/>
-					</div>
+					</SettingsRow>
 				) : null}
-				<div className="flex items-center justify-between gap-5 border-b py-4 max-[720px]:flex-col max-[720px]:items-stretch">
-					<div className="flex flex-col gap-1">
-						<p className="text-base font-semibold text-foreground">
-							Report an issue
-						</p>
-						<p className="text-sm text-muted-foreground">
-							Found a bug or have a request? Open an issue on GitHub.
-						</p>
-					</div>
+				<SettingsRow
+					description="Opens GitHub, a public website, so do not post anything private there. Diagnostics can save a problem report for someone helping you."
+					title="Report a problem"
+				>
 					<Button
 						className="shrink-0"
 						onClick={() => void openExternalUrl(ISSUES_URL)}
@@ -317,33 +303,33 @@ export function AboutContent({
 						variant="outline"
 					>
 						<Bug className="size-3" />
-						Open GitHub issues
+						Open GitHub
 					</Button>
-				</div>
+				</SettingsRow>
 				<ThirdPartyNoticesRow />
-				<div className="pt-6">
-					<div className="flex items-center justify-between gap-4">
-						<h2 className="text-lg font-semibold text-foreground">
-							Release notes
-						</h2>
-						<Button
-							className="text-muted-foreground"
-							onClick={() => void openExternalUrl(CHANGELOG_URL_ON_GITHUB)}
-							size="sm"
-							type="button"
-							variant="ghost"
-						>
-							Full changelog
-							<ExternalLink className="size-3" />
-						</Button>
-					</div>
+			</SettingsGroup>
+			<details>
+				<summary className="w-fit cursor-pointer text-[13px] text-muted-foreground hover:text-foreground">
+					Technical release notes
+				</summary>
+				<div className="n-card mt-3 px-4 py-2">
+					<Button
+						className="-ml-2 text-muted-foreground"
+						onClick={() => void openExternalUrl(CHANGELOG_URL_ON_GITHUB)}
+						size="sm"
+						type="button"
+						variant="ghost"
+					>
+						Full changelog
+						<ExternalLink className="size-3" />
+					</Button>
 					<ReleaseNotes
 						appVersion={appVersion}
 						error={changelogError}
 						releases={releases}
 					/>
 				</div>
-			</section>
+			</details>
 		</PageFrame>
 	);
 }

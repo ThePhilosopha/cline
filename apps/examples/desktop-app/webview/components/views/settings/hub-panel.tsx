@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { desktopClient } from "@/lib/desktop-client";
 import type { HubStatus } from "@/lib/hub-status";
+import { SettingsGroup, SettingsRow } from "./settings-blocks";
 
 export function HubPanel() {
 	const [status, setStatus] = useState<HubStatus | null>(null);
@@ -71,22 +72,14 @@ export function HubPanel() {
 	}
 
 	return (
-		<section className="border-b py-6" aria-labelledby="hub-heading">
-			<div className="flex items-center justify-between gap-4">
-				<div className="min-w-0">
-					<h2 id="hub-heading" className="text-lg font-semibold">
-						Nimble Hub
-					</h2>
-					{status ? (
-						<p className="mt-1 break-all font-mono text-xs text-muted-foreground">
-							{status.url}
-						</p>
-					) : null}
-					<p className="mt-1 text-sm text-muted-foreground">
-						Restart the local hub to stop active sessions and reconnect clients.
-					</p>
-				</div>
+		<SettingsGroup title="Background service">
+			<SettingsRow
+				description="Restart it if Nimble stops responding. Jobs in progress will stop."
+				error={error}
+				title={status ? "Running" : error ? "Not available" : "Checking…"}
+			>
 				<Button
+					className="shrink-0"
 					variant="outline"
 					size="sm"
 					disabled={!status || restarting}
@@ -95,75 +88,75 @@ export function HubPanel() {
 					<RefreshCw
 						className={restarting ? "size-3 animate-spin" : "size-3"}
 					/>
-					{restarting ? "Restarting…" : "Restart Hub"}
+					{restarting ? "Restarting…" : "Restart"}
 				</Button>
-			</div>
-			{error ? (
-				<p className="mt-3 text-sm text-destructive" role="alert">
-					{error}
-				</p>
-			) : null}
-			{!status && !error ? (
-				<p className="mt-4 text-sm text-muted-foreground">Loading hub…</p>
-			) : null}
+			</SettingsRow>
 			{status ? (
-				<div className="mt-4 grid gap-4 lg:grid-cols-2">
-					<div className="min-w-0 rounded-lg border">
-						<h3 className="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold">
-							Connected clients
-							<Badge variant="secondary">{status.clients.length}</Badge>
-						</h3>
-						<ul className="max-h-72 overflow-auto divide-y">
-							{status.clients.map((client) => (
-								<li className="px-4 py-3" key={client.clientId}>
-									<p className="break-words text-sm font-medium">
-										{client.displayName || client.clientType}
-									</p>
-									<p className="break-all text-xs text-muted-foreground">
-										{client.clientType} · {client.clientId}
-									</p>
-									<p className="mt-1 text-xs text-muted-foreground">
-										Connected {new Date(client.connectedAt).toLocaleString()}
-									</p>
-								</li>
-							))}
-						</ul>
-						{status.clients.length === 0 ? (
-							<p className="p-4 text-sm text-muted-foreground">
-								No connected clients.
-							</p>
-						) : null}
+				<details className="px-4 py-3.5">
+					<summary className="cursor-pointer text-[13px] font-semibold text-foreground">
+						Technical details
+					</summary>
+					<p className="mt-2 break-all font-mono text-xs text-muted-foreground">
+						{status.url}
+					</p>
+					<div className="mt-3 grid gap-4 lg:grid-cols-2">
+						<div className="min-w-0 rounded-lg border">
+							<h3 className="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold">
+								Connected clients
+								<Badge variant="secondary">{status.clients.length}</Badge>
+							</h3>
+							<ul className="max-h-72 overflow-auto divide-y">
+								{status.clients.map((client) => (
+									<li className="px-4 py-3" key={client.clientId}>
+										<p className="break-words text-sm font-medium">
+											{client.displayName || client.clientType}
+										</p>
+										<p className="break-all text-xs text-muted-foreground">
+											{client.clientType} · {client.clientId}
+										</p>
+										<p className="mt-1 text-xs text-muted-foreground">
+											Connected {new Date(client.connectedAt).toLocaleString()}
+										</p>
+									</li>
+								))}
+							</ul>
+							{status.clients.length === 0 ? (
+								<p className="p-4 text-sm text-muted-foreground">
+									No connected clients.
+								</p>
+							) : null}
+						</div>
+						<div className="min-w-0 rounded-lg border">
+							<h3 className="border-b px-4 py-3 text-sm font-semibold">
+								Recent events
+							</h3>
+							<ol className="max-h-72 overflow-auto divide-y">
+								{status.events.map((event) => (
+									<li className="px-4 py-3" key={event.id}>
+										<div className="flex justify-between gap-3 text-sm">
+											<span>{event.title}</span>
+											<time
+												className="shrink-0 text-xs text-muted-foreground"
+												dateTime={new Date(event.timestamp).toISOString()}
+											>
+												{new Date(event.timestamp).toLocaleTimeString()}
+											</time>
+										</div>
+										<p className="break-words text-xs text-muted-foreground">
+											{event.detail}
+										</p>
+									</li>
+								))}
+							</ol>
+							{status.events.length === 0 ? (
+								<p className="p-4 text-sm text-muted-foreground">
+									No recent events. Activity is recorded while the desktop app
+									is running.
+								</p>
+							) : null}
+						</div>
 					</div>
-					<div className="min-w-0 rounded-lg border">
-						<h3 className="border-b px-4 py-3 text-sm font-semibold">
-							Recent events
-						</h3>
-						<ol className="max-h-72 overflow-auto divide-y">
-							{status.events.map((event) => (
-								<li className="px-4 py-3" key={event.id}>
-									<div className="flex justify-between gap-3 text-sm">
-										<span>{event.title}</span>
-										<time
-											className="shrink-0 text-xs text-muted-foreground"
-											dateTime={new Date(event.timestamp).toISOString()}
-										>
-											{new Date(event.timestamp).toLocaleTimeString()}
-										</time>
-									</div>
-									<p className="break-words text-xs text-muted-foreground">
-										{event.detail}
-									</p>
-								</li>
-							))}
-						</ol>
-						{status.events.length === 0 ? (
-							<p className="p-4 text-sm text-muted-foreground">
-								No recent events. Activity is recorded while the desktop app is
-								running.
-							</p>
-						) : null}
-					</div>
-				</div>
+				</details>
 			) : null}
 			<AlertDialog
 				open={confirmOpen}
@@ -173,11 +166,11 @@ export function HubPanel() {
 			>
 				<AlertDialogContent>
 					<AlertDialogHeader>
-						<AlertDialogTitle>Restart Nimble Hub?</AlertDialogTitle>
+						<AlertDialogTitle>Restart the background service?</AlertDialogTitle>
 						<AlertDialogDescription>
-							This stops the local hub and its active sessions, then starts a
-							fresh hub. Connected desktop, CLI, and VS Code clients will
-							disconnect and reconnect.
+							Jobs in progress will stop and will not carry on by themselves.
+							Nimble then starts the service again. Other apps using it, such as
+							a terminal or code editor, disconnect for a moment.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
@@ -187,11 +180,11 @@ export function HubPanel() {
 							disabled={restarting}
 							onClick={() => void restart()}
 						>
-							{restarting ? "Restarting…" : "Restart Hub"}
+							{restarting ? "Restarting…" : "Restart"}
 						</Button>
 					</AlertDialogFooter>
 				</AlertDialogContent>
 			</AlertDialog>
-		</section>
+		</SettingsGroup>
 	);
 }

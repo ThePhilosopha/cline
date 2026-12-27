@@ -15,7 +15,7 @@ export type NimbleTheme = (typeof NIMBLE_THEMES)[number];
 
 export const DEFAULT_NIMBLE_THEME: NimbleTheme = "indigo";
 
-/** Slow ambient drift of the background blobs. See DESIGN.md §6. */
+/** Slow wandering of the background blobs. See DESIGN.md §6. */
 export const NIMBLE_AMBIENT_STORAGE_KEY = "nimble.backdrop.motion.v1";
 
 export function isNimbleTheme(value: unknown): value is NimbleTheme {

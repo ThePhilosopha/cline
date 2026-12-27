@@ -1,41 +1,60 @@
+import { Switch } from "@cline/ui";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageFrame, PageHeader } from "../page-layout";
+import { HubPanel } from "./hub-panel";
+import { SettingsGroup, SettingsRow } from "./settings-blocks";
+import { useGlobalSetting } from "./use-global-setting";
 
 export function DebugContent({
 	onExportDiagnostics,
 }: {
 	onExportDiagnostics: () => void;
 }) {
+	const terminalUpdate = useGlobalSetting("autoUpdateEnabled");
+
 	return (
-		<PageFrame>
+		<PageFrame contentClassName="max-w-190">
 			<PageHeader
-				title="Debug"
-				description="Tools for troubleshooting Nimble."
+				title="Diagnostics"
+				description="For when something is not working, or someone helping you asks."
 			/>
-			<section className="max-w-344">
-				<div className="flex py-4 items-center justify-between gap-5 max-[720px]:flex-col max-[720px]:items-stretch max-[720px]:py-4">
-					<div className="flex flex-col gap-1">
-						<p className="text-base font-semibold text-foreground">
-							Diagnostics
-						</p>
-						<p className="text-sm text-muted-foreground">
-							Export app info, recent logs, and the metadata of sessions you
-							choose as a file you can attach when reporting a problem.
-						</p>
-					</div>
+			<SettingsGroup title="Send a report">
+				<SettingsRow
+					description="Saves a file with app details, recent activity and basic facts about the conversations you choose. It is made to leave out what was said, but titles and file names can appear."
+					title="Problem report"
+				>
 					<Button
-						className="w-24 shrink-0"
+						className="shrink-0"
 						onClick={onExportDiagnostics}
 						size="sm"
 						type="button"
 						variant="outline"
 					>
 						<Download className="size-3" />
-						Export…
+						Save report
 					</Button>
-				</div>
-			</section>
+				</SettingsRow>
+			</SettingsGroup>
+			<HubPanel />
+			<SettingsGroup title="Terminal">
+				<SettingsRow
+					description="Only matters if you also use the cline command in a terminal. The app itself updates separately."
+					error={
+						terminalUpdate.error
+							? `Could not save this setting: ${terminalUpdate.error}`
+							: null
+					}
+					title="Keep the terminal command up to date"
+				>
+					<Switch
+						aria-label="Keep the terminal command up to date"
+						checked={terminalUpdate.value}
+						disabled={terminalUpdate.busy}
+						onCheckedChange={(checked) => void terminalUpdate.save(checked)}
+					/>
+				</SettingsRow>
+			</SettingsGroup>
 		</PageFrame>
 	);
 }

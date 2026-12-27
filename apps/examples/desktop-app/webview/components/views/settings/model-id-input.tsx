@@ -62,7 +62,9 @@ export function ModelIdInput({
 						onChange(models.slice(0, -1));
 					}
 				}}
-				placeholder={models.length === 0 ? "Type model ID and press Enter" : ""}
+				placeholder={
+					models.length === 0 ? "Type a model name and press Enter" : ""
+				}
 				type="text"
 				value={modelInput}
 			/>

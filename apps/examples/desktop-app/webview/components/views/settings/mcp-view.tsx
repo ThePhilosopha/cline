@@ -8,7 +8,6 @@ import type {
 import { Switch } from "@cline/ui";
 import {
 	ChevronRight,
-	Circle,
 	Minus,
 	Pencil,
 	Plus,
@@ -594,32 +593,18 @@ export function McpServersContent({
 			(server.disabled ? undefined : server.oauthStatus?.lastError);
 
 		return (
-			<div
-				key={server.name}
-				className="group relative rounded-lg border bg-card p-4 transition-colors hover:bg-surface-hover-lighter"
-			>
+			<div key={server.name} className="px-4 py-3">
 				<div className="flex min-w-0 items-center gap-2">
-					<Circle
-						className={cn(
-							"h-2.5 w-2.5 shrink-0",
-							server.disabled
-								? "fill-muted-foreground/40 text-muted-foreground/40"
-								: "fill-primary text-primary",
-						)}
-					/>
 					<h3 className="min-w-0 truncate text-sm font-semibold text-foreground">
 						{server.name}
 					</h3>
-					<Badge variant="outline" className="shrink-0 text-muted-foreground">
-						{TRANSPORT_TYPE_LABELS[server.transportType] ??
-							server.transportType}
-					</Badge>
 					{context?.matchedEntries?.length ? (
 						<Badge variant="outline" className="shrink-0 text-muted-foreground">
-							Marketplace
+							Extensions
 						</Badge>
 					) : null}
 					<div className="flex-1" />
+					{renderServerManagementActions(server)}
 					{renderServerToggle(server)}
 				</div>
 				<div className="mt-2.5 grid gap-2">
@@ -629,7 +614,7 @@ export function McpServersContent({
 							role="alert"
 						>
 							<p className="text-xs font-medium text-destructive">
-								Invalid configuration
+								These settings need fixing
 							</p>
 							<p className="mt-0.5 wrap-break-word text-xs text-muted-foreground">
 								{server.configurationError}
@@ -644,14 +629,14 @@ export function McpServersContent({
 							<div className="min-w-0 flex-1 grid gap-0.5">
 								<p className="text-xs font-medium text-foreground">
 									{isAuthorizing
-										? "Waiting for OAuth authorization"
-										: "OAuth authorization required"}
+										? "Waiting for you to sign in"
+										: "Sign in needed"}
 								</p>
 								<p className="wrap-break-word text-xs text-muted-foreground">
 									{isAuthorizing
 										? "Complete sign-in in your browser, or select Cancel to stop waiting."
 										: (serverError ??
-											"Select Connect to sign in with your browser. The server will remain off until authorization succeeds.")}
+											"Select Connect to sign in with your browser. The tool stays off until you do.")}
 								</p>
 							</div>
 							<Button
@@ -660,8 +645,8 @@ export function McpServersContent({
 								className="shrink-0"
 								aria-label={
 									isAuthorizing
-										? `Cancel OAuth for ${server.name}`
-										: `Connect ${server.name} with OAuth`
+										? `Cancel sign-in for ${server.name}`
+										: `Sign in to ${server.name}`
 								}
 								onClick={() =>
 									void (isAuthorizing
@@ -687,20 +672,29 @@ export function McpServersContent({
 							</p>
 						</div>
 					) : null}
-					{renderServerDetails(server)}
+					<details className="text-xs text-muted-foreground">
+						<summary className="w-fit cursor-pointer hover:text-foreground">
+							Technical details
+							<span className="sr-only"> for {server.name}</span>
+						</summary>
+						<div className="mt-2 flex flex-col gap-1">
+							<p>
+								{TRANSPORT_TYPE_LABELS[server.transportType] ??
+									server.transportType}
+							</p>
+							{renderServerDetails(server)}
+						</div>
+					</details>
 					{server.oauthStatus?.configured ? (
 						<div className="flex items-center gap-2 text-xs text-muted-foreground">
 							<span className="rounded-md border border-primary/40 bg-primary/10 px-2 py-0.5 text-primary">
-								OAuth connected
+								Signed in
 							</span>
 						</div>
 					) : null}
 					{context?.matchedEntries?.length ? (
 						<MarketplaceEntrySetupDetails entries={context.matchedEntries} />
 					) : null}
-					<div className="pointer-events-none absolute right-4 bottom-3 opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
-						{renderServerManagementActions(server)}
-					</div>
 				</div>
 			</div>
 		);
@@ -719,6 +713,7 @@ export function McpServersContent({
 			<Button
 				variant="outline"
 				size="sm"
+				aria-label="Refresh"
 				onClick={() => void refreshServers()}
 				disabled={isLoading}
 			>
@@ -763,17 +758,6 @@ export function McpServersContent({
 				</div>
 			)}
 
-			<div className="mb-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-				<span>Saved in:</span>
-				<Button
-					variant="link"
-					className="h-auto p-0 font-mono text-xs"
-					onClick={() => void openSettingsFile()}
-					disabled={isOpeningSettingsFile}
-				>
-					{settingsPath || "Open settings file"}
-				</Button>
-			</div>
 			{errorMessage && (
 				<div className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
 					{errorMessage}
@@ -787,6 +771,22 @@ export function McpServersContent({
 				primitive="mcp"
 				variant={marketplaceVariant}
 			/>
+			<details className="mt-4 text-[13px] text-muted-foreground">
+				<summary className="w-fit cursor-pointer hover:text-foreground">
+					Where these are saved
+				</summary>
+				<div className="mt-2 flex flex-wrap items-center gap-2">
+					<Button
+						variant="link"
+						className="h-auto p-0 font-mono text-xs"
+						onClick={() => void openSettingsFile()}
+						disabled={isOpeningSettingsFile}
+					>
+						{settingsPath || "Open settings file"}
+					</Button>
+				</div>
+			</details>
+
 			<Dialog
 				open={editorOpen}
 				onOpenChange={(open) => {

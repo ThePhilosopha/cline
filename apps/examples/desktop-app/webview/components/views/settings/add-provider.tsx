@@ -1,19 +1,10 @@
 "use client";
 
-import {
-	ArrowLeft,
-	ChevronDown,
-	Copy,
-	Eye,
-	EyeOff,
-	Plus,
-	Trash2,
-} from "lucide-react";
+import { Copy, Eye, EyeOff, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { PageFrame, PageHeader } from "../page-layout";
 import { ModelIdInput } from "./model-id-input";
 
 const CAPABILITY_OPTIONS = [
@@ -25,6 +16,17 @@ const CAPABILITY_OPTIONS = [
 ] as const;
 
 type Capability = (typeof CAPABILITY_OPTIONS)[number];
+
+const CAPABILITY_TEXT: Record<Capability, string> = {
+	streaming: "Shows replies as they are written",
+	tools: "Can use actions",
+	reasoning: "Thinks before replying",
+	vision: "Reads images",
+	"prompt-cache": "Reuses earlier text",
+};
+
+const FIELD_CLASS =
+	"w-full rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-1 focus:ring-ring";
 
 export interface AddProviderPayload {
 	providerId: string;
@@ -53,13 +55,10 @@ interface NewProviderForm {
 }
 
 export function AddProviderContent({
-	variant = "page",
 	onBack,
 	onSave,
 	existingProviderIds,
 }: {
-	/** "dialog" renders only the form body for use inside a Dialog. */
-	variant?: "page" | "dialog";
 	onBack: () => void;
 	onSave: (payload: AddProviderPayload) => Promise<void>;
 	existingProviderIds: string[];
@@ -77,7 +76,6 @@ export function AddProviderContent({
 		capabilities: ["streaming", "tools"],
 	});
 	const [showApiKey, setShowApiKey] = useState(false);
-	const [showAdvanced, setShowAdvanced] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
@@ -183,140 +181,74 @@ export function AddProviderContent({
 		}
 	};
 
-	const content = (
-		<div className="flex flex-col gap-6">
-			<div className="rounded-lg border border-border p-5">
-				<h3 className="mb-4 text-sm font-semibold text-foreground">
-					OpenAI-Compatible Provider
-				</h3>
-				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-					<div>
-						<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-							Provider ID
-						</Label>
-						<input
-							type="text"
-							value={form.providerId}
-							onChange={(e) =>
-								setForm((prev) => ({ ...prev, providerId: e.target.value }))
-							}
-							placeholder="my-provider"
-							className="w-full rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-1 focus:ring-ring"
-						/>
-						<p className="mt-1.5 text-xs text-muted-foreground">
-							Lowercase ID used in provider registry.
-						</p>
-						{duplicateProviderId ? (
-							<p className="mt-1 text-xs text-destructive">
-								This provider ID already exists.
-							</p>
-						) : null}
-					</div>
-					<div>
-						<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-							Provider Name
-						</Label>
-						<input
-							type="text"
-							value={form.name}
-							onChange={(e) =>
-								setForm((prev) => ({ ...prev, name: e.target.value }))
-							}
-							placeholder="My Provider"
-							className="w-full rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-1 focus:ring-ring"
-						/>
-					</div>
-				</div>
-			</div>
-
-			<div className="rounded-lg border border-border p-5">
-				<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-					Base URL
-				</Label>
+	return (
+		<div className="flex flex-col gap-4">
+			<label className="flex flex-col gap-1 text-[13px] font-semibold">
+				Name
 				<input
-					type="url"
-					value={form.baseUrl}
+					className={FIELD_CLASS}
+					onChange={(e) =>
+						setForm((prev) => ({ ...prev, name: e.target.value }))
+					}
+					placeholder="My service"
+					type="text"
+					value={form.name}
+				/>
+			</label>
+			<div>
+				<label className="flex flex-col gap-1 text-[13px] font-semibold">
+					Short name
+					<input
+						className={FIELD_CLASS}
+						onChange={(e) =>
+							setForm((prev) => ({ ...prev, providerId: e.target.value }))
+						}
+						placeholder="my-service"
+						type="text"
+						value={form.providerId}
+					/>
+				</label>
+				<p className="mt-1 text-xs text-muted-foreground">
+					Nimble uses this to tell services apart.
+				</p>
+				{duplicateProviderId ? (
+					<p className="mt-1 text-xs text-destructive" role="alert">
+						That short name is taken. Choose another.
+					</p>
+				) : null}
+			</div>
+			<label className="flex flex-col gap-1 text-[13px] font-semibold">
+				Web address
+				<input
+					className={FIELD_CLASS}
 					onChange={(e) =>
 						setForm((prev) => ({ ...prev, baseUrl: e.target.value }))
 					}
 					placeholder="https://api.example.com/v1"
-					className="w-full rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-1 focus:ring-ring"
-				/>
-			</div>
-
-			<div className="rounded-lg border border-border p-5">
-				<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-					Model Source URL (Optional)
-				</Label>
-				<input
 					type="url"
-					value={form.modelsSourceUrl}
-					onChange={(e) =>
-						setForm((prev) => ({
-							...prev,
-							modelsSourceUrl: e.target.value,
-						}))
-					}
-					placeholder="https://api.example.com/v1/models"
-					className="w-full rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-1 focus:ring-ring"
+					value={form.baseUrl}
 				/>
-				<p className="mt-1.5 text-xs text-muted-foreground">
-					Supported JSON: OpenAI `/models` shape with a `data` array, or a
-					direct model array.
-				</p>
-			</div>
-
-			<div className="rounded-lg border border-border p-5">
-				<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-					Models
-				</Label>
-				<ModelIdInput models={form.models} onChange={updateModels} />
-				<p className="mt-1.5 text-xs text-muted-foreground">
-					Add at least one model or set a Model Source URL.
-				</p>
-			</div>
-
-			{form.models.length > 1 ? (
-				<div className="rounded-lg border border-border p-5">
-					<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-						Default Model
-					</Label>
-					<select
-						value={form.defaultModel}
-						onChange={(e) =>
-							setForm((prev) => ({ ...prev, defaultModel: e.target.value }))
-						}
-						className="w-full rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground outline-none focus:ring-1 focus:ring-ring"
-					>
-						{form.models.map((model) => (
-							<option key={model} value={model}>
-								{model}
-							</option>
-						))}
-					</select>
-				</div>
-			) : null}
-
-			<div className="rounded-lg border border-border p-5">
-				<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-					API Key (Optional)
+			</label>
+			<div>
+				<Label className="mb-1 block text-[13px] font-semibold">
+					Key (if it needs one)
 				</Label>
 				<div className="relative">
 					<input
-						type={showApiKey ? "text" : "password"}
-						value={form.apiKey}
+						aria-label="Key"
+						className={cn(FIELD_CLASS, "pr-20 font-mono")}
 						onChange={(e) =>
 							setForm((prev) => ({ ...prev, apiKey: e.target.value }))
 						}
-						placeholder="sk-..."
-						className="w-full rounded-lg border border-border bg-input px-3 py-2 pr-20 font-mono text-sm text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-1 focus:ring-ring"
+						type={showApiKey ? "text" : "password"}
+						value={form.apiKey}
 					/>
 					<div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
 						<Button
+							aria-label={showApiKey ? "Hide key" : "Show key"}
+							className="rounded-md p-1 transition-colors"
 							onClick={() => setShowApiKey(!showApiKey)}
 							variant="ghost"
-							className="rounded-md p-1 transition-colors"
-							aria-label={showApiKey ? "Hide API key" : "Show API key"}
 						>
 							{showApiKey ? (
 								<EyeOff className="h-4 w-4" />
@@ -325,166 +257,168 @@ export function AddProviderContent({
 							)}
 						</Button>
 						<Button
+							aria-label="Copy key"
+							className="rounded-md p-1 transition-colors"
 							onClick={() => navigator.clipboard.writeText(form.apiKey)}
 							variant="ghost"
-							className="rounded-md p-1 transition-colors"
-							aria-label="Copy API key"
 						>
 							<Copy className="h-4 w-4" />
 						</Button>
 					</div>
 				</div>
 			</div>
-
-			<div className="rounded-lg border border-border p-5">
-				<Label className="mb-3 block text-xs font-medium text-muted-foreground">
-					Capabilities
-				</Label>
-				<div className="flex flex-wrap gap-2">
-					{CAPABILITY_OPTIONS.map((cap) => (
-						<Button
-							key={cap}
-							onClick={() => toggleCapability(cap)}
-							className={cn(
-								"rounded-lg border px-3 py-1.5 text-xs font-medium transition-all",
-								form.capabilities.includes(cap)
-									? "border-primary/40 bg-primary/10 text-primary"
-									: "border-border bg-card text-muted-foreground hover:border-muted-foreground/50 hover:text-foreground",
-							)}
-						>
-							{cap.replace(/-/g, " ")}
-						</Button>
-					))}
-				</div>
+			<div>
+				<Label className="mb-1 block text-[13px] font-semibold">Models</Label>
+				<ModelIdInput models={form.models} onChange={updateModels} />
+				<p className="mt-1 text-xs text-muted-foreground">
+					Add at least one model name, or give the address of the model list
+					under More options.
+				</p>
 			</div>
 
-			<div className="rounded-lg border border-border overflow-hidden">
-				<Button
-					onClick={() => setShowAdvanced(!showAdvanced)}
-					className="flex w-full items-center justify-between px-5 py-4 text-sm font-medium transition-colors text-foreground/40"
-					variant="ghost"
-				>
-					Advanced Settings
-					<ChevronDown
-						className={cn(
-							"h-4 w-4 text-muted-foreground transition-transform",
-							showAdvanced && "rotate-180",
-						)}
-					/>
-				</Button>
+			{form.models.length > 1 ? (
+				<label className="flex flex-col gap-1 text-[13px] font-semibold">
+					Model to use first
+					<select
+						className={FIELD_CLASS}
+						onChange={(e) =>
+							setForm((prev) => ({ ...prev, defaultModel: e.target.value }))
+						}
+						value={form.defaultModel}
+					>
+						{form.models.map((model) => (
+							<option key={model} value={model}>
+								{model}
+							</option>
+						))}
+					</select>
+				</label>
+			) : null}
 
-				{showAdvanced ? (
-					<div className="border-t border-border px-5 py-5 flex flex-col gap-5">
-						<div>
-							<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-								Timeout (ms)
-							</Label>
+			<details>
+				<summary className="w-fit cursor-pointer text-[13px] text-muted-foreground hover:text-foreground">
+					More options
+				</summary>
+				<div className="mt-3 flex flex-col gap-4">
+					<div>
+						<label className="flex flex-col gap-1 text-[13px] font-semibold">
+							Address of the model list
 							<input
-								type="number"
-								value={form.timeoutMs}
+								className={FIELD_CLASS}
 								onChange={(e) =>
 									setForm((prev) => ({
 										...prev,
-										timeoutMs: e.target.value,
+										modelsSourceUrl: e.target.value,
 									}))
 								}
-								placeholder="30000"
-								className="w-full rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-1 focus:ring-ring"
+								placeholder="https://api.example.com/v1/models"
+								type="url"
+								value={form.modelsSourceUrl}
 							/>
-						</div>
-
-						<div>
-							<Label className="mb-2 block text-xs font-medium text-muted-foreground">
-								Custom Headers
-							</Label>
-							<div className="flex flex-col gap-2">
-								{Object.entries(form.headers).map(([key, value], idx) => (
-									<div key={key} className="flex items-center gap-2">
-										<input
-											type="text"
-											value={key}
-											onChange={(e) =>
-												updateHeaderKey(key, e.target.value, idx)
-											}
-											placeholder="Header name"
-											className="flex-1 rounded-lg border border-border bg-input px-3 py-2 font-mono text-xs text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-1 focus:ring-ring"
-										/>
-										<input
-											type="text"
-											value={value}
-											onChange={(e) => updateHeaderValue(key, e.target.value)}
-											placeholder="Value"
-											className="flex-1 rounded-lg border border-border bg-input px-3 py-2 font-mono text-xs text-foreground placeholder:text-muted-foreground/50 outline-none focus:ring-1 focus:ring-ring"
-										/>
-										<Button
-											onClick={() => removeHeader(key)}
-											className="rounded-md p-2 text-muted-foreground hover:text-destructive transition-colors"
-											aria-label="Remove header"
-										>
-											<Trash2 className="h-4 w-4" />
-										</Button>
-									</div>
-								))}
-								<Button
-									onClick={addHeader}
-									className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium hover:text-foreground transition-colors w-fit"
+						</label>
+						<p className="mt-1 text-xs text-muted-foreground">
+							The list must be in the same form as OpenAI's /models reply.
+						</p>
+					</div>
+					<fieldset>
+						<legend className="mb-2 text-[13px] font-semibold">
+							What its models can do
+						</legend>
+						<div className="flex flex-wrap gap-2">
+							{CAPABILITY_OPTIONS.map((cap) => (
+								<label
+									className="flex cursor-pointer items-center gap-2 text-[13px]"
+									key={cap}
 								>
-									<Plus className="h-3 w-3" />
-									Add Header
+									<input
+										checked={form.capabilities.includes(cap)}
+										onChange={() => toggleCapability(cap)}
+										type="checkbox"
+									/>
+									{CAPABILITY_TEXT[cap]}
+								</label>
+							))}
+						</div>
+					</fieldset>
+					<label className="flex flex-col gap-1 text-[13px] font-semibold">
+						How long to wait for a reply (milliseconds)
+						<input
+							className={FIELD_CLASS}
+							onChange={(e) =>
+								setForm((prev) => ({ ...prev, timeoutMs: e.target.value }))
+							}
+							placeholder="30000"
+							type="number"
+							value={form.timeoutMs}
+						/>
+					</label>
+					<div className="flex flex-col gap-2">
+						<p className="text-[13px] font-semibold">Extra headers</p>
+						{Object.entries(form.headers).map(([key, value], idx) => (
+							<div className="flex items-center gap-2" key={key}>
+								<input
+									aria-label="Header name"
+									className={cn(FIELD_CLASS, "flex-1 font-mono text-xs")}
+									onChange={(e) => updateHeaderKey(key, e.target.value, idx)}
+									placeholder="Header name"
+									type="text"
+									value={key}
+								/>
+								<input
+									aria-label="Header value"
+									className={cn(FIELD_CLASS, "flex-1 font-mono text-xs")}
+									onChange={(e) => updateHeaderValue(key, e.target.value)}
+									placeholder="Value"
+									type="text"
+									value={value}
+								/>
+								<Button
+									aria-label="Remove header"
+									className="rounded-md p-2 text-muted-foreground hover:text-destructive transition-colors"
+									onClick={() => removeHeader(key)}
+									variant="ghost"
+								>
+									<Trash2 className="h-4 w-4" />
 								</Button>
 							</div>
-						</div>
+						))}
+						<Button
+							className="w-fit"
+							onClick={addHeader}
+							size="sm"
+							type="button"
+							variant="ghost"
+						>
+							<Plus className="h-3 w-3" />
+							Add header
+						</Button>
 					</div>
-				) : null}
-			</div>
+				</div>
+			</details>
 
-			{error ? <p className="text-sm text-destructive">{error}</p> : null}
+			{error ? (
+				<div role="alert">
+					<p className="text-[13px] text-destructive">
+						Nimble could not add this service. Check the web address and key,
+						then try again.
+					</p>
+					<p className="break-words text-xs text-muted-foreground">{error}</p>
+				</div>
+			) : null}
 
 			<div className="flex items-center justify-end gap-3 pt-2">
-				<Button
-					onClick={onBack}
-					className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-surface-hover hover:text-foreground"
-				>
+				<Button onClick={onBack} size="sm" type="button" variant="outline">
 					Cancel
 				</Button>
 				<Button
-					onClick={() => void handleSave()}
 					disabled={!canSave || saving}
-					className={cn(
-						"rounded-lg px-4 py-2 text-sm font-medium",
-						canSave && !saving
-							? "bg-primary hover:bg-primary/90"
-							: "bg-muted cursor-not-allowed text-foreground",
-					)}
+					onClick={() => void handleSave()}
+					size="sm"
+					type="button"
 				>
-					{saving ? "Saving..." : "Add Provider"}
+					{saving ? "Saving..." : "Add service"}
 				</Button>
 			</div>
 		</div>
-	);
-
-	if (variant === "dialog") {
-		return content;
-	}
-
-	return (
-		<PageFrame contentClassName="max-w-4xl">
-			<PageHeader
-				description="Add an OpenAI-compatible provider and choose its available models."
-				title="Add Provider"
-				actions={
-					<Button
-						onClick={onBack}
-						variant="secondary"
-						className="rounded-md p-1.5"
-						aria-label="Back to providers"
-					>
-						<ArrowLeft className="size-4" />
-						Providers
-					</Button>
-				}
-			/>
-			{content}
-		</PageFrame>
 	);
 }

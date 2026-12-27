@@ -87,12 +87,7 @@ import {
 import { preserveRoutineCron } from "@/lib/routine-schedule-cron";
 import { routineScheduleTimezone } from "@/lib/routine-schedule-timezone";
 import { cn } from "@/lib/utils";
-import {
-	CommandBadge,
-	PageEmptyState,
-	PageFrame,
-	PageHeader,
-} from "../page-layout";
+import { PageEmptyState, PageFrame, PageHeader } from "../page-layout";
 import { ROUTINE_TEMPLATES, type RoutineTemplate } from "./routine-templates";
 
 type DateTimeValue = number | string;
@@ -885,7 +880,7 @@ export function RoutineSchedulesContent({
 			if (!reply?.execution) {
 				toast({
 					title: "Run not started",
-					description: `"${schedule.name}" did not queue a run — the schedule may be disabled or deleted.`,
+					description: `"${schedule.name}" did not start. The routine may be paused or deleted.`,
 					variant: "destructive",
 				});
 				await refreshSchedules({ showLoading: false });
@@ -1095,7 +1090,7 @@ export function RoutineSchedulesContent({
 		}
 		const workspaceRoot = asTrimmedFormString(createForm.workspaceRoot);
 		if (!workspaceRoot) {
-			setCreateFormError("Workspace is required.");
+			setCreateFormError("Choose a project folder.");
 			return;
 		}
 		const provider =
@@ -1103,7 +1098,7 @@ export function RoutineSchedulesContent({
 			availableProviders[0] ||
 			(clineRemoved ? "" : "cline");
 		if (!provider) {
-			setCreateFormError("Choose a provider.");
+			setCreateFormError("Choose a service.");
 			return;
 		}
 		setCreateFormError(null);
@@ -1232,17 +1227,16 @@ export function RoutineSchedulesContent({
 	}, [lastExecutions, viewingSchedule]);
 
 	return (
-		<PageFrame>
+		<PageFrame contentClassName="max-w-190">
 			<PageHeader
-				description="Run agents on cron schedules for recurring automations like daily summaries and code reviews."
-				title="Schedule"
-				meta={<CommandBadge>cline schedule</CommandBadge>}
+				description="Tasks Nimble runs by itself at times you choose, such as a daily summary."
+				title="Routines"
 				actions={
 					<>
 						<Button
 							variant="outline"
 							size="sm"
-							aria-label="Refresh schedules"
+							aria-label="Refresh routines"
 							onClick={() => void refreshSchedules()}
 							disabled={isLoading}
 						>
@@ -1252,7 +1246,7 @@ export function RoutineSchedulesContent({
 						</Button>
 						<Button size="sm" onClick={() => void openCreateDialog()}>
 							<Plus className="h-4 w-4" />
-							New Schedule
+							New routine
 						</Button>
 					</>
 				}
@@ -1265,11 +1259,11 @@ export function RoutineSchedulesContent({
 			)}
 
 			{isLoading ? (
-				<PageEmptyState>Loading schedules...</PageEmptyState>
+				<PageEmptyState>Loading routines...</PageEmptyState>
 			) : sortedSchedules.length === 0 ? (
 				<PageEmptyState>
-					No schedules yet. Start from a suggestion below, or create your own
-					with New Schedule.
+					No routines yet. Start from a suggestion below, or create your own
+					with New routine.
 				</PageEmptyState>
 			) : (
 				<div className="flex flex-col gap-3">
@@ -1347,7 +1341,7 @@ export function RoutineSchedulesContent({
 													<Pencil className="size-4" />
 												</Button>
 											</TooltipTrigger>
-											<TooltipContent>Edit schedule</TooltipContent>
+											<TooltipContent>Edit routine</TooltipContent>
 										</Tooltip>
 										<Tooltip>
 											<TooltipTrigger asChild>
@@ -1395,9 +1389,7 @@ export function RoutineSchedulesContent({
 												</Button>
 											</TooltipTrigger>
 											<TooltipContent>
-												{schedule.enabled
-													? "Pause schedule"
-													: "Resume schedule"}
+												{schedule.enabled ? "Pause routine" : "Resume routine"}
 											</TooltipContent>
 										</Tooltip>
 										<Tooltip>
@@ -1413,7 +1405,7 @@ export function RoutineSchedulesContent({
 													<Trash2 className="size-4" />
 												</Button>
 											</TooltipTrigger>
-											<TooltipContent>Delete schedule</TooltipContent>
+											<TooltipContent>Delete routine</TooltipContent>
 										</Tooltip>
 										<Tooltip>
 											<TooltipTrigger asChild>
@@ -1461,7 +1453,7 @@ export function RoutineSchedulesContent({
 									{lastExecution?.sessionId && (
 										<p>
 											<span className="text-muted-foreground/70">
-												Last session:
+												Last conversation:
 											</span>{" "}
 											{lastExecution.sessionId}
 										</p>
@@ -1555,7 +1547,7 @@ export function RoutineSchedulesContent({
 						<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
 							<div className="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
 								<p>
-									<span className="text-muted-foreground/70">Schedule:</span>{" "}
+									<span className="text-muted-foreground/70">Runs:</span>{" "}
 									{formatScheduleTrigger(viewingSchedule)}
 								</p>
 								<p>
@@ -1619,7 +1611,7 @@ export function RoutineSchedulesContent({
 												type="button"
 											>
 												{succeeded ? (
-													<CheckCircle2 className="size-4 shrink-0 text-emerald-500" />
+													<CheckCircle2 className="size-4 shrink-0 text-[var(--n-ok)]" />
 												) : failed ? (
 													<XCircle className="size-4 shrink-0 text-destructive" />
 												) : (
@@ -1717,7 +1709,7 @@ export function RoutineSchedulesContent({
 			>
 				<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
 					<DialogHeader>
-						<DialogTitle>Schedule</DialogTitle>
+						<DialogTitle>Routine</DialogTitle>
 						<DialogDescription>
 							{editingSchedule
 								? "Update this scheduler routine."
@@ -1742,7 +1734,7 @@ export function RoutineSchedulesContent({
 						</div>
 
 						<div className="sm:col-span-2 space-y-3">
-							<Label>Schedule</Label>
+							<Label>When it runs</Label>
 							{editingSchedule &&
 								editingSchedule.cronPattern !==
 									ONE_TIME_SCHEDULE_CRON_PATTERN && (
@@ -1909,7 +1901,7 @@ export function RoutineSchedulesContent({
 						</div>
 
 						<div className="space-y-2">
-							<Label>Provider</Label>
+							<Label>Which assistant</Label>
 							<Combobox
 								items={availableProviders}
 								onValueChange={(value) => {
@@ -1940,7 +1932,7 @@ export function RoutineSchedulesContent({
 									showTrigger
 								/>
 								<ComboboxContent>
-									<ComboboxEmpty>No providers found.</ComboboxEmpty>
+									<ComboboxEmpty>No services found.</ComboboxEmpty>
 									<ComboboxList>
 										{(item) => (
 											<ComboboxItem key={item} value={item}>
@@ -1984,7 +1976,7 @@ export function RoutineSchedulesContent({
 						</div>
 
 						<div className="sm:col-span-2 space-y-2">
-							<Label htmlFor="routine-workspace">Workspace</Label>
+							<Label htmlFor="routine-workspace">Project folder</Label>
 							<Input
 								id="routine-workspace"
 								value={createForm.workspaceRoot}
@@ -2073,7 +2065,7 @@ export function RoutineSchedulesContent({
 									: "Creating..."
 								: editingSchedule
 									? "Save Changes"
-									: "Create Schedule"}
+									: "Create routine"}
 						</Button>
 					</DialogFooter>
 				</DialogContent>

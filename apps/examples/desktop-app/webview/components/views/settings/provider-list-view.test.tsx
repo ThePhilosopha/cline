@@ -207,10 +207,9 @@ describe("ProviderListContent", () => {
 		const headings = Array.from(container.querySelectorAll("h2")).map(
 			(heading) => heading.textContent,
 		);
-		expect(headings).toEqual(["Configured", "Popular", "All providers"]);
+		expect(headings).toEqual(["Connected", "Popular", "All services"]);
 		// No per-provider enable toggles anymore.
 		expect(container.querySelector('[role="switch"]')).toBeNull();
-		expect(container.textContent).toContain("1 configured");
 
 		const rows = Array.from(container.querySelectorAll("button")).filter(
 			(button) => button.textContent?.includes("Anthropic"),
@@ -234,9 +233,11 @@ describe("ProviderListContent", () => {
 			Array.from(container.querySelectorAll("button")).find((button) =>
 				button.textContent?.includes(name),
 			);
-		expect(rowFor("Anthropic")?.textContent).toContain("Configured");
-		expect(rowFor("Cline")?.textContent).toContain("Sign in");
-		expect(rowFor("ElevenLabs")?.textContent).toContain("API key");
+		expect(rowFor("Anthropic")?.textContent).toContain("Connected");
+		expect(rowFor("Cline")?.textContent).toContain("Sign in with your account");
+		expect(rowFor("ElevenLabs")?.textContent).toContain(
+			"Uses a key from the service",
+		);
 	});
 
 	it("filters providers by search across every group", async () => {
@@ -251,7 +252,7 @@ describe("ProviderListContent", () => {
 		});
 
 		const search = container.querySelector<HTMLInputElement>(
-			'[aria-label="Search model providers"]',
+			'[aria-label="Search services"]',
 		);
 		await act(async () => {
 			const setter = Object.getOwnPropertyDescriptor(
@@ -319,7 +320,7 @@ describe("ProviderDetailContent auth flows", () => {
 		});
 
 		expect(container.textContent).toContain("Sign in with browser");
-		expect(container.textContent).toContain("Not configured");
+		expect(container.textContent).toContain("Not connected");
 		// The API key input stays collapsed until explicitly requested.
 		expect(container.querySelector('input[type="password"]')).toBeNull();
 
@@ -330,7 +331,7 @@ describe("ProviderDetailContent auth flows", () => {
 		expect(onOAuthLogin).toHaveBeenCalledOnce();
 
 		const manualKey = Array.from(container.querySelectorAll("button")).find(
-			(button) => button.textContent?.includes("Use an API key instead"),
+			(button) => button.textContent?.includes("Use a key instead"),
 		);
 		await act(async () => manualKey?.click());
 		expect(container.querySelector('input[type="password"]')).not.toBeNull();
@@ -354,7 +355,7 @@ describe("ProviderDetailContent auth flows", () => {
 		});
 
 		expect(container.textContent).toContain("Signed in via browser");
-		expect(container.textContent).toContain("Configured");
+		expect(container.textContent).toContain("Connected");
 		const signOut = Array.from(container.querySelectorAll("button")).find(
 			(button) => button.textContent === "Sign out",
 		);

@@ -41,25 +41,44 @@ import {
 	type MarketplaceTypeMeta,
 	MarketplaceTypePill,
 } from "./marketplace-list-row";
+import { PageHeader } from "./page-layout";
 import {
 	ComposioConnectorsView,
 	ConnectorLogo,
 } from "./settings/composio-connectors-view";
 
 /**
- * Marketplace explorer: a master/detail directory in the spirit of an IDE
- * extensions panel. Initially the catalog list fills the view, grouped by
- * primitive maturity (Skills, then MCP, then plugins); clicking an entry
- * opens a detail panel with the catalog's metadata (author, verified state,
- * tags, install command, env setup) and a link out to the entry's homepage.
+ * The Extensions page: a master/detail directory in the spirit of an IDE
+ * extensions panel. The catalogue list fills the view, grouped into everyday
+ * work and developer entries by the catalogue's own categories; clicking an
+ * entry opens a detail panel with its metadata (author, verified state, tags,
+ * env setup) and a link out to the entry's homepage.
  *
- * Every row carries its type's glyph on a per-type tint, and each section
- * header says what the type is, so a skill, an MCP server, and a connector
- * that share a name (Figma) read as different things rather than duplicates.
+ * Every row carries its type's glyph and name, so a skill, an added tool and a
+ * connector that share a name (Figma) read as different things.
  */
 
 /** Ordered most-mature first: skills > MCP servers > plugins. */
 const MATURITY_ORDER: MarketplacePrimitiveType[] = ["skill", "mcp", "plugin"];
+
+const DEVELOPER_TAGS = ["software", "databases", "security"];
+const EVERYDAY_TAGS = [
+	"productivity",
+	"research",
+	"marketing",
+	"sales",
+	"finance",
+	"business",
+	"creative",
+];
+
+/** Data-only and uncategorised entries are mostly developer plumbing. */
+function isEverydayEntry(entry: MarketplaceEntry): boolean {
+	return (
+		entry.tags.some((tag) => EVERYDAY_TAGS.includes(tag)) &&
+		!entry.tags.some((tag) => DEVELOPER_TAGS.includes(tag))
+	);
+}
 
 export type MarketplaceTypeFilter = MarketplacePrimitiveType | "connector";
 
@@ -70,8 +89,6 @@ const TYPE_META: Record<MarketplaceTypeFilter, MarketplaceTypeMeta> = {
 		short: "Skill",
 		icon: Zap,
 		blurb: "Step-by-step instructions Nimble follows for a workflow. No setup.",
-		text: "text-amber-600 dark:text-amber-300",
-		bg: "bg-amber-500/12",
 	},
 	mcp: {
 		label: "Added tool",
@@ -79,8 +96,6 @@ const TYPE_META: Record<MarketplaceTypeFilter, MarketplaceTypeMeta> = {
 		short: "Tool",
 		icon: Server,
 		blurb: "Lets Nimble use another app or service. You set it up yourself.",
-		text: "text-sky-600 dark:text-sky-300",
-		bg: "bg-sky-500/12",
 	},
 	plugin: {
 		label: "Plugin",
@@ -88,8 +103,6 @@ const TYPE_META: Record<MarketplaceTypeFilter, MarketplaceTypeMeta> = {
 		short: "Plugin",
 		icon: Puzzle,
 		blurb: "A bundle of tools and skills built for Nimble.",
-		text: "text-violet-600 dark:text-violet-300",
-		bg: "bg-violet-500/12",
 	},
 	connector: {
 		label: "Connector",
@@ -97,8 +110,6 @@ const TYPE_META: Record<MarketplaceTypeFilter, MarketplaceTypeMeta> = {
 		short: "Connector",
 		icon: Cable,
 		blurb: "Sign in with your account and get hosted tools instantly. No keys.",
-		text: "text-emerald-600 dark:text-emerald-300",
-		bg: "bg-emerald-500/12",
 	},
 };
 
@@ -416,11 +427,11 @@ function DetailPane({
 					<MarketplaceTypeGlyph className="size-12 rounded-xl" meta={meta} />
 					<div className="min-w-0 flex-1">
 						<div className="flex min-w-0 flex-wrap items-center gap-2">
-							<h1 className="min-w-0 truncate text-2xl font-semibold text-foreground">
+							<h2 className="min-w-0 truncate text-2xl font-semibold text-foreground">
 								{entry.name}
-							</h1>
+							</h2>
 							{entry.verified ? (
-								<Badge className="border border-sky-500/20 bg-sky-500/10 text-sky-700 dark:text-sky-300">
+								<Badge variant="outline">
 									<BadgeCheck />
 									Verified
 								</Badge>
@@ -484,15 +495,10 @@ function DetailPane({
 					</Button>
 				</div>
 
-				<div
-					className={cn(
-						"flex items-start gap-3 rounded-lg p-3 text-xs",
-						meta.bg,
-					)}
-				>
-					<meta.icon className={cn("mt-0.5 size-4 shrink-0", meta.text)} />
+				<div className="flex items-start gap-3 rounded-lg bg-surface-hover p-3 text-xs">
+					<meta.icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
 					<p className="text-foreground/80">
-						<span className={cn("font-medium", meta.text)}>{meta.label}.</span>{" "}
+						<span className="font-medium text-foreground">{meta.label}.</span>{" "}
 						{meta.blurb}
 					</p>
 				</div>
@@ -541,7 +547,7 @@ function DetailPane({
 				{requiredEnv.length > 0 || optionalEnv.length > 0 ? (
 					<section className="grid gap-2">
 						<h2 className="text-sm font-semibold text-foreground">
-							Environment setup
+							Setup it needs
 						</h2>
 						<div className="grid gap-2">
 							{[...requiredEnv, ...optionalEnv].map((env) => (
@@ -625,9 +631,6 @@ export function MarketplaceExplorerView({
 		connectorsAvailable &&
 		!selectedTag &&
 		(typeFilter === null || typeFilter === "connector");
-	// Search results across every type sit close together with short
-	// sections, so each row also names its type.
-	const showTypePills = typeFilter === null && query.trim().length > 0;
 
 	// Type + query filtering happens before tag filtering so the tag pill
 	// counts reflect what each tag would narrow the current list down to.
@@ -674,18 +677,23 @@ export function MarketplaceExplorerView({
 		[typeAndQueryEntries, selectedTag],
 	);
 
-	const groups = useMemo(
-		() =>
-			MATURITY_ORDER.map((type) => ({
-				type,
-				entries: filteredEntries
-					.filter((entry) => entry.type === type)
-					.sort(
-						(a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)),
-					),
-			})).filter((group) => group.entries.length > 0),
-		[filteredEntries],
-	);
+	const groups = useMemo(() => {
+		const ordered = [...filteredEntries].sort(
+			(a, b) =>
+				MATURITY_ORDER.indexOf(a.type) - MATURITY_ORDER.indexOf(b.type) ||
+				Number(Boolean(b.featured)) - Number(Boolean(a.featured)),
+		);
+		return [
+			{
+				title: "For everyday work",
+				entries: ordered.filter(isEverydayEntry),
+			},
+			{
+				title: "For developers",
+				entries: ordered.filter((entry) => !isEverydayEntry(entry)),
+			},
+		].filter((group) => group.entries.length > 0);
+	}, [filteredEntries]);
 
 	// Resolved against the full catalog so an open panel stays open while the
 	// list is filtered, rather than closing and reopening as filters change.
@@ -706,150 +714,165 @@ export function MarketplaceExplorerView({
 	}, [directory.catalog?.entries]);
 
 	return (
-		<div className="flex h-full min-h-0 min-w-0 select-text">
-			<aside
-				className={cn(
-					"flex flex-col",
-					selectedEntry
-						? "w-85 shrink-0 border-r max-[900px]:w-72"
-						: "min-w-0 flex-1",
-				)}
-			>
-				<div className="grid gap-2.5 border-b p-3">
-					<div className="relative">
-						<Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-						<Input
-							aria-label="Search marketplace"
-							className="h-9 pl-8"
-							onChange={(event) => setQuery(event.target.value)}
-							placeholder="Search marketplace"
-							value={query}
-						/>
-					</div>
-					<div className="flex flex-wrap items-center gap-1.5">
-						<Button
-							aria-pressed={typeFilter === null}
-							onClick={() => setTypeFilter(null)}
-							size="xs"
-							type="button"
-							variant={typeFilter === null ? "default" : "outline"}
-						>
-							All
-						</Button>
-						{MATURITY_ORDER.map((type) => {
-							const meta = TYPE_META[type];
-							const active = typeFilter === type;
-							return (
-								<Button
-									aria-pressed={active}
-									key={type}
-									onClick={() =>
-										setTypeFilter((current) => (current === type ? null : type))
-									}
-									size="xs"
-									type="button"
-									variant={active ? "default" : "outline"}
-								>
-									<meta.icon className={cn("size-3.5", !active && meta.text)} />
-									{meta.plural}
-									<span className="text-[10px] opacity-70">
-										{typeCounts.get(type) ?? 0}
-									</span>
-								</Button>
-							);
-						})}
-						{connectorsAvailable ? (
+		<div className="flex h-full min-h-0 min-w-0 flex-col select-text">
+			<div className="px-18 pt-10 max-[1200px]:px-8 max-[720px]:px-4 max-[720px]:pt-5">
+				<PageHeader
+					className="mb-4"
+					description="Extra abilities you can add to Nimble."
+					title="Extensions"
+				/>
+			</div>
+			<div className="flex min-h-0 min-w-0 flex-1">
+				<aside
+					className={cn(
+						"flex flex-col",
+						selectedEntry
+							? "w-85 shrink-0 border-r max-[900px]:w-72"
+							: "min-w-0 max-w-226 flex-1 px-15 max-[1200px]:px-5 max-[720px]:px-1",
+					)}
+				>
+					<div className="grid gap-2.5 border-b p-3">
+						<div className="relative">
+							<Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+							<Input
+								aria-label="Search extensions"
+								className="h-9 pl-8"
+								onChange={(event) => setQuery(event.target.value)}
+								placeholder="Search extensions"
+								value={query}
+							/>
+						</div>
+						<div className="flex flex-wrap items-center gap-1.5">
 							<Button
-								aria-pressed={typeFilter === "connector"}
-								onClick={() => {
-									setTypeFilter((current) =>
-										current === "connector" ? null : "connector",
-									);
-									setSelectedTag(null);
-									setSelectedKey(null);
-								}}
+								aria-pressed={typeFilter === null}
+								onClick={() => setTypeFilter(null)}
 								size="xs"
 								type="button"
-								variant={typeFilter === "connector" ? "default" : "outline"}
+								variant={typeFilter === null ? "default" : "outline"}
 							>
-								<Cable
-									className={cn(
-										"size-3.5",
-										typeFilter !== "connector" && TYPE_META.connector.text,
-									)}
-								/>
-								Connectors
-								<span className="text-[10px] opacity-70">
-									{connectorCount ?? "…"}
-								</span>
+								All
 							</Button>
-						) : null}
-						{typeFilter !== "connector" && visibleTags.length > 0 ? (
-							<DropdownMenu>
-								<DropdownMenuTrigger asChild>
+							{MATURITY_ORDER.map((type) => {
+								const meta = TYPE_META[type];
+								const active = typeFilter === type;
+								return (
 									<Button
-										aria-label="Filter by category"
-										className="ml-auto text-muted-foreground"
+										aria-pressed={active}
+										key={type}
+										onClick={() =>
+											setTypeFilter((current) =>
+												current === type ? null : type,
+											)
+										}
 										size="xs"
 										type="button"
-										variant="ghost"
+										variant={active ? "default" : "outline"}
 									>
-										{selectedTag
-											? (directory.tagLabels.get(selectedTag) ?? selectedTag)
-											: "All categories"}
-										<ChevronDown className="size-3.5" />
+										<meta.icon className="size-3.5" />
+										{meta.plural}
+										<span className="text-[10px] opacity-70">
+											{typeCounts.get(type) ?? 0}
+										</span>
 									</Button>
-								</DropdownMenuTrigger>
-								<DropdownMenuContent align="end" className="w-60">
-									<DropdownMenuRadioGroup
-										onValueChange={(value) =>
-											setSelectedTag(value === "" ? null : value)
-										}
-										value={selectedTag ?? ""}
-									>
-										<DropdownMenuRadioItem value="">
-											All categories
-										</DropdownMenuRadioItem>
-										{visibleTags.map((tag) => (
-											<DropdownMenuRadioItem key={tag.id} value={tag.id}>
-												{tag.label}
-												<span className="ml-auto text-xs text-muted-foreground">
-													{tagCounts.get(tag.id) ?? 0}
-												</span>
+								);
+							})}
+							{connectorsAvailable ? (
+								<Button
+									aria-pressed={typeFilter === "connector"}
+									onClick={() => {
+										setTypeFilter((current) =>
+											current === "connector" ? null : "connector",
+										);
+										setSelectedTag(null);
+										setSelectedKey(null);
+									}}
+									size="xs"
+									type="button"
+									variant={typeFilter === "connector" ? "default" : "outline"}
+								>
+									<Cable className="size-3.5" />
+									Connectors
+									<span className="text-[10px] opacity-70">
+										{connectorCount ?? "…"}
+									</span>
+								</Button>
+							) : null}
+							{typeFilter !== "connector" && visibleTags.length > 0 ? (
+								<DropdownMenu>
+									<DropdownMenuTrigger asChild>
+										<Button
+											aria-label="Filter by category"
+											className="ml-auto text-muted-foreground"
+											size="xs"
+											type="button"
+											variant="ghost"
+										>
+											{selectedTag
+												? (directory.tagLabels.get(selectedTag) ?? selectedTag)
+												: "All categories"}
+											<ChevronDown className="size-3.5" />
+										</Button>
+									</DropdownMenuTrigger>
+									<DropdownMenuContent align="end" className="w-60">
+										<DropdownMenuRadioGroup
+											onValueChange={(value) =>
+												setSelectedTag(value === "" ? null : value)
+											}
+											value={selectedTag ?? ""}
+										>
+											<DropdownMenuRadioItem value="">
+												All categories
 											</DropdownMenuRadioItem>
-										))}
-									</DropdownMenuRadioGroup>
-								</DropdownMenuContent>
-							</DropdownMenu>
-						) : null}
+											{visibleTags.map((tag) => (
+												<DropdownMenuRadioItem key={tag.id} value={tag.id}>
+													{tag.label}
+													<span className="ml-auto text-xs text-muted-foreground">
+														{tagCounts.get(tag.id) ?? 0}
+													</span>
+												</DropdownMenuRadioItem>
+											))}
+										</DropdownMenuRadioGroup>
+									</DropdownMenuContent>
+								</DropdownMenu>
+							) : null}
+						</div>
 					</div>
-				</div>
-				<ScrollArea className="min-h-0 flex-1">
-					<div className="grid gap-4 p-2 pb-6">
-						{typeFilter !== "connector" && directory.loading ? (
-							<p className="flex items-center justify-center p-6 text-sm text-muted-foreground">
-								<Spinner className="mr-2" />
-								Loading marketplace...
-							</p>
-						) : null}
-						{typeFilter !== "connector" && directory.errorMessage ? (
-							<p className="p-4 text-sm text-destructive" role="alert">
-								{directory.errorMessage}
-							</p>
-						) : null}
-						{groups.map((group) => {
-							const meta = TYPE_META[group.type];
-							return (
-								<div className="grid gap-0.5" key={group.type}>
-									<SectionHeader meta={meta} />
+					<ScrollArea className="min-h-0 flex-1">
+						<div className="grid gap-4 p-2 pb-6">
+							{typeFilter !== "connector" && directory.loading ? (
+								<p className="flex items-center justify-center p-6 text-sm text-muted-foreground">
+									<Spinner className="mr-2" />
+									Loading extensions...
+								</p>
+							) : null}
+							{typeFilter !== "connector" && directory.errorMessage ? (
+								<div className="p-4" role="alert">
+									<p className="text-sm text-destructive">
+										Nimble could not load the extensions. Check the connection
+										and open this page again.
+									</p>
+									<p className="break-words text-xs text-muted-foreground">
+										{directory.errorMessage}
+									</p>
+								</div>
+							) : null}
+							{groups.map((group) => (
+								<section
+									aria-label={group.title}
+									className="grid gap-0.5"
+									key={group.title}
+								>
+									<h2 className="px-2.5 pb-1.5 pt-1 text-[15px] font-semibold text-foreground">
+										{group.title}
+									</h2>
 									{group.entries.map((entry) => {
 										const key = entryKey(entry);
 										return (
 											<MarketplaceListRow
 												name={entry.name}
 												description={entry.tagline}
-												meta={meta}
-												showType={showTypePills}
+												meta={TYPE_META[entry.type]}
+												showType
 												verified={entry.verified}
 												installed={directory.installedKeys.has(key)}
 												key={key}
@@ -861,57 +884,61 @@ export function MarketplaceExplorerView({
 											/>
 										);
 									})}
-								</div>
-							);
-						})}
-						{groups.length === 0 &&
-						!showConnectors &&
-						!directory.loading &&
-						!directory.errorMessage ? (
-							<p className="px-3 py-6 text-center text-sm text-muted-foreground">
-								No entries match the current filters.
-							</p>
-						) : null}
-						{showConnectors ? (
-							<section className="grid gap-0.5" aria-label="Connectors">
-								<SectionHeader beta meta={TYPE_META.connector} />
-								<ComposioConnectorsView
-									appendOnScroll
-									searchQuery={query}
-									onCatalogCountChange={setConnectorCount}
-									renderItem={({ entry, status, onOpenDetails, selected }) => (
-										<MarketplaceListRow
-											name={entry.name}
-											description={entry.description}
-											glyph={
-												<ConnectorLogo
-													className="size-7 rounded-md"
-													logo={entry.logo}
-													name={entry.name}
-													slug={entry.slug}
-												/>
-											}
-											meta={TYPE_META.connector}
-											showType={showTypePills}
-											installed={status === "connected"}
-											selected={selected}
-											onSelect={onOpenDetails}
-										/>
-									)}
-								/>
-							</section>
-						) : null}
-					</div>
-				</ScrollArea>
-			</aside>
-			{selectedEntry ? (
-				<DetailPane
-					directory={directory}
-					entry={selectedEntry}
-					onClose={() => setSelectedKey(null)}
-					onSelectTag={setSelectedTag}
-				/>
-			) : null}
+								</section>
+							))}
+							{groups.length === 0 &&
+							!showConnectors &&
+							!directory.loading &&
+							!directory.errorMessage ? (
+								<p className="px-3 py-6 text-center text-sm text-muted-foreground">
+									No entries match the current filters.
+								</p>
+							) : null}
+							{showConnectors ? (
+								<section className="grid gap-0.5" aria-label="Connectors">
+									<SectionHeader beta meta={TYPE_META.connector} />
+									<ComposioConnectorsView
+										appendOnScroll
+										searchQuery={query}
+										onCatalogCountChange={setConnectorCount}
+										renderItem={({
+											entry,
+											status,
+											onOpenDetails,
+											selected,
+										}) => (
+											<MarketplaceListRow
+												name={entry.name}
+												description={entry.description}
+												glyph={
+													<ConnectorLogo
+														className="size-7 rounded-md"
+														logo={entry.logo}
+														name={entry.name}
+														slug={entry.slug}
+													/>
+												}
+												meta={TYPE_META.connector}
+												installed={status === "connected"}
+												selected={selected}
+												onSelect={onOpenDetails}
+											/>
+										)}
+									/>
+								</section>
+							) : null}
+						</div>
+					</ScrollArea>
+				</aside>
+				{selectedEntry ? (
+					<DetailPane
+						directory={directory}
+						entry={selectedEntry}
+						onClose={() => setSelectedKey(null)}
+						onSelectTag={setSelectedTag}
+					/>
+				) : null}
+			</div>
 		</div>
 	);
 }

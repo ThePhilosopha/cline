@@ -1,5 +1,6 @@
 "use client";
 
+import { isLocalRuntime } from "@cline/shared/browser";
 import { Switch } from "@cline/ui";
 import {
 	ArrowLeft,
@@ -11,15 +12,10 @@ import {
 	Eye,
 	EyeOff,
 	FileIcon,
-	Globe,
 	ImageIcon,
-	KeyRound,
-	Link as LinkIcon,
 	Loader2,
 	Mic,
-	MonitorSmartphone,
 	Plus,
-	PlusCircle,
 	RefreshCw,
 	Search,
 	Star,
@@ -48,8 +44,10 @@ import type {
 	ProviderSettingsUpdate,
 } from "@/lib/provider-schema";
 import { cn } from "@/lib/utils";
+import { PageFrame, PageHeader } from "../page-layout";
 import { AudioModelBadges } from "./audio-model-badges";
 import { InUseBadge } from "./in-use-badge";
+import { SettingsGroup } from "./settings-blocks";
 
 // Inputs nested inside a composed bordered box (icon + input + buttons in
 // one rounded frame) must strip the Input component's own chrome — border,
@@ -116,20 +114,38 @@ function writeFavoriteModels(value: Record<string, string[]>): void {
 // Shared bits
 // -----------------------------------------------------------
 
-const AUTH_KIND_LABEL: Record<ProviderAuthKind, string> = {
-	oauth: "Sign in",
-	local: "Local CLI",
-	"api-key": "API key",
+const AUTH_KIND_DETAIL: Record<ProviderAuthKind, string> = {
+	oauth: "Sign in with your account",
+	local: "Uses the sign-in already on this computer",
+	"api-key": "Uses a key from the service",
 };
 
-function AuthKindHint({ kind }: { kind: ProviderAuthKind }) {
-	const Icon =
-		kind === "oauth" ? Globe : kind === "local" ? MonitorSmartphone : KeyRound;
+/** What a service needs from the person, for its line in the list. */
+function connectionDetail(provider: Provider): string {
+	if (isLocalRuntime(provider.id)) return "Set up in On this computer";
+	if (isProviderConnected(provider)) return "Connected";
+	if (provider.id === "openai-compatible") {
+		return "Uses a web address and a key";
+	}
+	const kind = getProviderAuthKind(provider);
+	const fields = provider.configFields;
+	if (
+		kind !== "api-key" ||
+		!fields ||
+		fields.some((field) => field.path === "apiKey")
+	) {
+		return AUTH_KIND_DETAIL[kind];
+	}
+	return fields.length > 0 ? "Needs a few settings" : "Needs no sign-in or key";
+}
+
+/** A model's ID is worth showing only when it says more than its name. */
+function idAddsInformation(model: ProviderModel): boolean {
+	const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+	const name = plain(model.name);
 	return (
-		<span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-			<Icon aria-hidden="true" className="size-3" />
-			{AUTH_KIND_LABEL[kind]}
-		</span>
+		plain(model.id) !== name &&
+		plain(model.id.slice(model.id.lastIndexOf("/") + 1)) !== name
 	);
 }
 
@@ -192,59 +208,52 @@ function coerceFieldValue(
 function ProviderRow({
 	provider,
 	onConfigure,
-	selected,
 }: {
 	provider: Provider;
 	onConfigure: (id: string) => void;
-	selected: boolean;
 }) {
-	const connected = isProviderConnected(provider);
-	const authKind = getProviderAuthKind(provider);
 	return (
 		<button
-			className={cn(
-				"flex min-h-12 w-full items-center gap-3 border-b px-2 py-2 text-left hover:bg-surface-hover-lighter focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-				selected && "bg-surface-hover",
-			)}
+			className="flex w-full items-center gap-3 px-4 py-3 text-left first:rounded-t-[inherit] last:rounded-b-[inherit] hover:bg-surface-hover-lighter focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+			data-provider-row={provider.id}
 			onClick={() => onConfigure(provider.id)}
 			type="button"
 		>
-			<p className="min-w-0 flex-1 truncate text-base font-semibold text-foreground">
-				{provider.name}
-			</p>
-			{connected ? (
-				<span className="shrink-0 text-xs font-medium text-muted-foreground">
-					Configured
+			<span className="min-w-0 flex-1">
+				<span className="block truncate text-[13px] font-semibold text-foreground">
+					{provider.name}
 				</span>
-			) : (
-				<AuthKindHint kind={authKind} />
-			)}
-			<ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+				<span className="block text-[13px] text-muted-foreground">
+					{connectionDetail(provider)}
+				</span>
+			</span>
+			<ChevronRight
+				aria-hidden="true"
+				className="size-4 shrink-0 text-muted-foreground"
+			/>
 		</button>
 	);
 }
 
 function ProviderSection({
 	title,
-	description,
 	expanded,
 	onToggle,
 	children,
 }: {
 	title: string;
-	description?: string;
 	expanded: boolean;
 	onToggle: () => void;
 	children: ReactNode;
 }) {
 	const contentId = useId();
 	return (
-		<div className="mt-8 first:mt-0">
+		<div className="mb-8 last:mb-0">
 			<h2>
 				<button
-					aria-expanded={expanded}
 					aria-controls={contentId}
-					className="mb-2 flex w-full items-center gap-2 rounded text-left text-sm font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+					aria-expanded={expanded}
+					className="flex w-full items-center gap-2 rounded text-left text-[15px] font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 					onClick={onToggle}
 					type="button"
 				>
@@ -258,10 +267,11 @@ function ProviderSection({
 					{title}
 				</button>
 			</h2>
-			<div hidden={!expanded} id={contentId}>
-				{description ? (
-					<p className="mb-2 text-sm text-muted-foreground">{description}</p>
-				) : null}
+			<div
+				className="n-card mt-3 divide-y divide-border"
+				hidden={!expanded}
+				id={contentId}
+			>
 				{children}
 			</div>
 		</div>
@@ -272,14 +282,10 @@ export function ProviderListContent({
 	providers,
 	onConfigure,
 	onAddProvider,
-	selectedProviderId,
-	variant = "page",
 }: {
 	providers: Provider[];
 	onConfigure: (id: string) => void;
 	onAddProvider: () => void;
-	selectedProviderId?: string | null;
-	variant?: "page" | "panel";
 }) {
 	const [providerSearch, setProviderSearch] = useState("");
 	const [collapsedSections, setCollapsedSections] = useState<Set<string>>(
@@ -293,7 +299,6 @@ export function ProviderListContent({
 			return next;
 		});
 	};
-	const isPanel = variant === "panel";
 
 	const providerSearchQuery = providerSearch.trim().toLowerCase();
 	const filteredProviders = providerSearchQuery
@@ -316,141 +321,81 @@ export function ProviderListContent({
 	const otherProviders = availableProviders.filter(
 		(provider) => !provider.capabilities?.includes("popular"),
 	);
-	const connectedCount = providers.filter(isProviderConnected).length;
 
-	const renderRows = (entries: Provider[]) => (
-		<div className="overflow-hidden border-t">
-			{entries.map((provider) => (
-				<ProviderRow
-					key={provider.id}
-					onConfigure={onConfigure}
-					provider={provider}
-					selected={selectedProviderId === provider.id}
-				/>
-			))}
-		</div>
-	);
+	const groups = [
+		["Connected", connectedProviders],
+		["Popular", popularProviders],
+		["All services", otherProviders],
+	] as const;
 
 	return (
-		<div
-			className={cn(
-				"flex h-full min-h-0 min-w-0 flex-col overflow-hidden py-10 max-[720px]:px-4 max-[720px]:py-5",
-				isPanel ? "px-8" : "px-18 max-[1200px]:px-8",
+		<PageFrame contentClassName="max-w-190">
+			<PageHeader
+				actions={
+					<Button
+						onClick={onAddProvider}
+						size="sm"
+						type="button"
+						variant="ghost"
+					>
+						<Plus className="size-4" />
+						Add another service
+					</Button>
+				}
+				description="Connect an online service you already pay for or have a key for."
+				meta={<InUseBadge section="Providers" />}
+				title="Other services"
+			/>
+
+			<div className="mb-8 flex h-9 items-center gap-2 rounded-lg border bg-background px-3">
+				<Search className="size-4 shrink-0 text-muted-foreground" />
+				<Input
+					aria-label="Search services"
+					className={EMBEDDED_INPUT_CLASS}
+					onChange={(event) => {
+						setProviderSearch(event.target.value);
+						setCollapsedSections(new Set());
+					}}
+					placeholder="Search services"
+					value={providerSearch}
+				/>
+				{providerSearch ? (
+					<button
+						aria-label="Clear search"
+						className="grid size-5 place-items-center rounded text-muted-foreground hover:text-foreground"
+						onClick={() => setProviderSearch("")}
+						type="button"
+					>
+						<X className="size-3.5" />
+					</button>
+				) : null}
+			</div>
+
+			{filteredProviders.length === 0 ? (
+				<p className="text-[13px] text-muted-foreground">
+					No services match "{providerSearch.trim()}".
+				</p>
+			) : null}
+
+			{groups.map(([title, entries]) =>
+				entries.length > 0 ? (
+					<ProviderSection
+						expanded={!collapsedSections.has(title)}
+						key={title}
+						onToggle={() => toggleSection(title)}
+						title={title}
+					>
+						{entries.map((provider) => (
+							<ProviderRow
+								key={provider.id}
+								onConfigure={onConfigure}
+								provider={provider}
+							/>
+						))}
+					</ProviderSection>
+				) : null,
 			)}
-		>
-			<div
-				className={cn(
-					"mb-6 flex shrink-0 items-start justify-between gap-6 max-[860px]:flex-col max-[860px]:items-stretch",
-					isPanel ? "max-w-none" : "max-w-2xl",
-				)}
-			>
-				<div className="min-w-0">
-					<div className="flex min-w-0 items-center gap-3">
-						<h1
-							className={cn(
-								"truncate font-semibold leading-[1.15] text-foreground",
-								isPanel ? "text-2xl" : "text-3xl",
-							)}
-						>
-							Bring your own key
-						</h1>
-						<InUseBadge section="Providers" />
-					</div>
-					<p className="mt-3 text-base leading-6 text-muted-foreground">
-						{connectedCount === 0
-							? "Connect a provider to start using models."
-							: `${connectedCount} configured · ${providers.length} available`}
-					</p>
-				</div>
-				<Button
-					className="h-8 shrink-0 rounded-md bg-foreground px-3 text-sm text-background hover:bg-foreground/90 max-[860px]:self-start"
-					onClick={onAddProvider}
-					type="button"
-				>
-					<PlusCircle className="size-4" />
-					Add provider
-				</Button>
-			</div>
-
-			<div
-				className={cn("mb-6 shrink-0", isPanel ? "max-w-none" : "max-w-2xl")}
-			>
-				<div className="flex h-9 items-center gap-2 rounded border bg-background px-3">
-					<Search className="size-4 shrink-0 text-muted-foreground" />
-					<Input
-						aria-label="Search model providers"
-						className={EMBEDDED_INPUT_CLASS}
-						onChange={(event) => {
-							setProviderSearch(event.target.value);
-							setCollapsedSections(new Set());
-						}}
-						placeholder="Search providers"
-						value={providerSearch}
-					/>
-					{providerSearch ? (
-						<button
-							aria-label="Clear provider search"
-							className="grid size-5 place-items-center rounded text-muted-foreground hover:text-foreground"
-							onClick={() => setProviderSearch("")}
-							type="button"
-						>
-							<X className="size-3.5" />
-						</button>
-					) : null}
-				</div>
-			</div>
-
-			<section
-				aria-label="Model providers"
-				className={cn(
-					"min-h-0 flex-1 overflow-y-auto overscroll-contain",
-					isPanel ? "max-w-none" : "max-w-2xl",
-				)}
-				// biome-ignore lint/a11y/noNoninteractiveTabindex: Allow keyboard scrolling of the provider list.
-				tabIndex={0}
-			>
-				{filteredProviders.length === 0 ? (
-					<div className="border-y px-2 py-6 text-base text-muted-foreground">
-						No providers match "{providerSearch.trim()}".
-					</div>
-				) : null}
-
-				{connectedProviders.length > 0 ? (
-					<ProviderSection
-						title="Configured"
-						expanded={!collapsedSections.has("Configured")}
-						onToggle={() => toggleSection("Configured")}
-					>
-						{renderRows(connectedProviders)}
-					</ProviderSection>
-				) : null}
-
-				{popularProviders.length > 0 ? (
-					<ProviderSection
-						expanded={!collapsedSections.has("Popular")}
-						onToggle={() => toggleSection("Popular")}
-						description={
-							connectedProviders.length === 0 && !providerSearchQuery
-								? "Sign in or add an API key to connect."
-								: undefined
-						}
-						title="Popular"
-					>
-						{renderRows(popularProviders)}
-					</ProviderSection>
-				) : null}
-
-				{otherProviders.length > 0 ? (
-					<ProviderSection
-						title="All providers"
-						expanded={!collapsedSections.has("All providers")}
-						onToggle={() => toggleSection("All providers")}
-					>
-						{renderRows(otherProviders)}
-					</ProviderSection>
-				) : null}
-			</section>
-		</div>
+		</PageFrame>
 	);
 }
 
@@ -479,27 +424,29 @@ function ConfigFieldRow({
 	const isSecret = field.type === "password" || field.secret;
 	const providerKeyUrl = getProviderApiKeyUrl(provider);
 	return (
-		<div className="grid min-h-18 grid-cols-1 items-center gap-3 border-b py-4 @2xl:grid-cols-[minmax(12rem,0.55fr)_minmax(16rem,0.45fr)] @2xl:gap-6">
+		<div className="flex flex-col gap-2 px-4 py-3.5">
 			<header>
-				<h3 className="text-lg font-semibold text-foreground">{field.label}</h3>
+				<h3 className="text-[13px] font-semibold text-foreground">
+					{field.label}
+				</h3>
 				{field.description ? (
-					<p className="mt-1 text-base leading-relaxed text-muted-foreground">
+					<p className="text-[13px] text-muted-foreground">
 						{field.description}
 					</p>
 				) : null}
 				{field.path === "apiKey" && providerKeyUrl ? (
 					<button
-						className="mt-1 inline-flex items-center gap-1 text-sm text-primary underline-offset-2 transition-colors hover:underline"
+						className="mt-1 inline-flex items-center gap-1 text-[13px] text-primary underline-offset-2 transition-colors hover:underline"
 						onClick={() => void openExternalUrl(providerKeyUrl)}
 						type="button"
 					>
-						{provider.docLabel || `Get a ${provider.name} API key`}
+						{provider.docLabel || `Get a key from ${provider.name}`}
 						<ExternalLink className="size-3.5" />
 					</button>
 				) : null}
 			</header>
 			{field.type === "boolean" ? (
-				<div className="flex items-center justify-end">
+				<div className="flex items-center gap-3">
 					<span className="text-sm text-muted-foreground">{field.label}</span>
 					<Switch
 						aria-label={field.label}
@@ -509,6 +456,7 @@ function ConfigFieldRow({
 				</div>
 			) : field.type === "select" ? (
 				<select
+					aria-label={field.label}
 					className="h-9 w-full rounded border border-border bg-background px-3 text-sm text-foreground outline-none focus:ring-1 focus:ring-ring"
 					onChange={(event) => onCommit(event.target.value)}
 					value={valueText}
@@ -522,10 +470,8 @@ function ConfigFieldRow({
 				</select>
 			) : (
 				<div className="flex h-9 items-center gap-2 rounded border border-border bg-background px-3">
-					{field.type === "url" ? (
-						<LinkIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
-					) : null}
 					<Input
+						aria-label={field.label}
 						className={EMBEDDED_INPUT_CLASS}
 						onBlur={() => onCommit(valueText)}
 						onChange={(event) => onDraftChange(event.target.value)}
@@ -584,7 +530,7 @@ export function ProviderDetailContent({
 	oauthLoginPending = false,
 	onConnect,
 	onDisconnect,
-	variant = "page",
+	saveError,
 }: {
 	provider: Provider;
 	onBack: () => void;
@@ -597,7 +543,8 @@ export function ProviderDetailContent({
 	oauthLoginPending?: boolean;
 	onConnect?: () => void;
 	onDisconnect?: () => void;
-	variant?: "page" | "panel";
+	/** A plain sentence about what failed, with the raw reason. */
+	saveError?: { message: string; reason: string } | null;
 }) {
 	const deviceUserCode = useOAuthUserCode(oauthLoginPending);
 	const [shownSecrets, setShownSecrets] = useState<Record<string, boolean>>({});
@@ -687,8 +634,6 @@ export function ProviderDetailContent({
 		(a, b) =>
 			Number(favoriteModelIds.has(b.id)) - Number(favoriteModelIds.has(a.id)),
 	);
-	const isPanel = variant === "panel";
-
 	useEffect(
 		() => () => {
 			if (copiedModelTimeoutRef.current !== undefined) {
@@ -809,46 +754,47 @@ export function ProviderDetailContent({
 	};
 
 	const oauthConnected = Boolean(provider.oauthAccessTokenPresent);
+	// The key and anything the service requires sit under Connect; the rest
+	// (address, headers and so on) under More options.
+	const isConnectField = (field: ProviderConfigField) =>
+		field.path === "apiKey" || Boolean(field.required);
+	const connectFields = configFields.filter(isConnectField);
+	const otherFields = configFields.filter((field) => !isConnectField(field));
 
-	const connectionSection =
+	const connectionRows =
 		authKind === "oauth" ? (
-			<section className={cn("mb-8", isPanel ? "max-w-none" : "max-w-344")}>
-				{oauthConnected ? (
-					<div className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
-						<div className="min-w-0">
-							<p className="text-sm font-medium text-foreground">
-								Signed in via browser
-							</p>
-							<p className="text-xs text-muted-foreground">
-								This provider authenticates with your account — no API key
-								needed.
-							</p>
-						</div>
-					</div>
-				) : connected && apiKeyValue ? (
-					<div className="flex flex-col">
-						<div className="mb-2 flex items-center justify-between gap-4">
-							<p className="text-sm text-muted-foreground">
-								Configured with an API key.
-							</p>
-						</div>
-						{apiKeyField ? renderConfigFieldRow(apiKeyField) : null}
-					</div>
-				) : (
-					<div className="rounded-lg border px-4 py-4">
-						<p className="text-sm font-medium text-foreground">
+			oauthConnected ? (
+				<div className="px-4 py-3.5">
+					<p className="text-[13px] font-semibold text-foreground">
+						Signed in via browser
+					</p>
+					<p className="text-[13px] text-muted-foreground">
+						This service uses your account. No key is needed.
+					</p>
+				</div>
+			) : connected && apiKeyValue ? (
+				<>
+					<p className="px-4 py-3.5 text-[13px] text-muted-foreground">
+						Connected with a key.
+					</p>
+					{apiKeyField ? renderConfigFieldRow(apiKeyField) : null}
+				</>
+			) : (
+				<>
+					<div className="px-4 py-3.5">
+						<p className="text-[13px] font-semibold text-foreground">
 							Sign in to {provider.name}
 						</p>
-						<p className="mt-1 text-xs text-muted-foreground">
-							Connects through your browser. No API key needed.
+						<p className="text-[13px] text-muted-foreground">
+							Opens your browser. No key is needed.
 						</p>
 						{onOAuthLogin ? (
 							<Button
 								className="mt-3 inline-flex items-center gap-2"
 								disabled={oauthLoginPending}
 								onClick={onOAuthLogin}
+								size="sm"
 								type="button"
-								variant="default"
 							>
 								{oauthLoginPending ? (
 									<Loader2 className="h-4 w-4 animate-spin" />
@@ -869,71 +815,59 @@ export function ProviderDetailContent({
 							</p>
 						) : null}
 						{apiKeyField ? (
-							<div className="mt-3">
-								<Button
-									aria-expanded={manualKeyExpanded}
-									className="-ml-2"
-									onClick={() => setManualKeyExpanded((open) => !open)}
-									size="sm"
-									type="button"
-									variant="ghost"
-								>
-									Use an API key instead
-									<ChevronDown
-										aria-hidden="true"
-										className={cn(
-											"size-3.5 transition-transform",
-											manualKeyExpanded && "rotate-180",
-										)}
-									/>
-								</Button>
-								{manualKeyExpanded ? (
-									<div className="mt-1">
-										{renderConfigFieldRow(apiKeyField)}
-									</div>
-								) : null}
-							</div>
+							<Button
+								aria-expanded={manualKeyExpanded}
+								className="mt-2 -ml-2 flex"
+								onClick={() => setManualKeyExpanded((open) => !open)}
+								size="sm"
+								type="button"
+								variant="ghost"
+							>
+								Use a key instead
+								<ChevronDown
+									aria-hidden="true"
+									className={cn(
+										"size-3.5 transition-transform",
+										manualKeyExpanded && "rotate-180",
+									)}
+								/>
+							</Button>
 						) : null}
 					</div>
-				)}
-			</section>
+					{apiKeyField && manualKeyExpanded
+						? renderConfigFieldRow(apiKeyField)
+						: null}
+				</>
+			)
 		) : authKind === "local" ? (
-			<section className={cn("mb-8", isPanel ? "max-w-none" : "max-w-344")}>
-				<div className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
-					<div className="min-w-0">
-						<p className="text-sm font-medium text-foreground">
-							Uses your local CLI sign-in
-						</p>
-						<p className="text-xs text-muted-foreground">
-							Credentials come from the provider's own CLI on this machine — no
-							API key needed.
-						</p>
-					</div>
-					{!connected && onConnect && (
-						<Button
-							className="shrink-0"
-							onClick={onConnect}
-							size="sm"
-							type="button"
-						>
-							Connect
-						</Button>
-					)}
+			<div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5">
+				<div className="min-w-0 flex-1 basis-56">
+					<p className="text-[13px] font-semibold text-foreground">
+						Uses the sign-in already on this computer
+					</p>
+					<p className="text-[13px] text-muted-foreground">
+						Sign in with the service's own app first. No key is needed.
+					</p>
 				</div>
-			</section>
+				{!connected && onConnect && (
+					<Button
+						className="shrink-0"
+						onClick={onConnect}
+						size="sm"
+						type="button"
+					>
+						Connect
+					</Button>
+				)}
+			</div>
 		) : (
-			<section className={cn("mb-8", isPanel ? "max-w-none" : "max-w-344")}>
-				{configFields.length > 0 ? (
-					<div className="flex flex-col">
-						{configFields.map(renderConfigFieldRow)}
-					</div>
-				) : null}
+			<>
+				{connectFields.map(renderConfigFieldRow)}
 				{!connected ? (
-					<div className="mt-4 flex items-center justify-between gap-4">
-						<p className="text-xs text-muted-foreground">
-							Saving an API key configures this provider automatically. Use
-							Connect if it reads credentials from your environment or a local
-							endpoint.
+					<div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5">
+						<p className="min-w-0 flex-1 basis-56 text-[13px] text-muted-foreground">
+							Saving a key connects the service. Press Connect if it does not
+							need one here.
 						</p>
 						{onConnect ? (
 							<Button
@@ -947,109 +881,100 @@ export function ProviderDetailContent({
 							</Button>
 						) : null}
 					</div>
+				) : connectFields.length === 0 ? (
+					<p className="px-4 py-3.5 text-[13px] text-muted-foreground">
+						Connected.
+					</p>
 				) : null}
-			</section>
+			</>
 		);
 
 	return (
-		<div
-			className={cn(
-				"@container flex h-full min-h-0 min-w-0 flex-col overflow-y-auto py-10 max-[720px]:px-4 max-[720px]:py-5",
-				isPanel ? "px-6" : "px-18 max-[1200px]:px-8",
-			)}
-		>
-			<div className="max-h-1/2 shrink-0 overflow-y-auto overscroll-contain">
-				{/* Back + title (the panel variant is always open, so no close button) */}
-				<div className="mb-8 flex items-center gap-3">
-					{isPanel ? null : (
-						<Button
-							aria-label="Back to providers"
-							className="rounded-md p-1.5 text-muted-foreground hover:bg-surface-hover hover:text-foreground "
-							onClick={onBack}
-							variant="ghost"
-						>
-							<ArrowLeft className="size-4" />
-						</Button>
-					)}
-					<div className="min-w-0 flex-1">
-						<div className="flex min-w-0 flex-wrap items-center gap-3">
-							<h1
-								className={cn(
-									"min-w-0 truncate font-semibold leading-[1.15] text-foreground",
-									isPanel ? "text-2xl" : "text-3xl",
-								)}
-							>
-								{provider.name}
-							</h1>
-							<span className="inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-								{connected ? "Configured" : "Not configured"}
-							</span>
-						</div>
-						{connected && authKind !== "oauth" && authKind !== "local" ? (
-							<p className="mt-2 text-xs text-muted-foreground">
-								Changes to the fields below are saved automatically.
-							</p>
-						) : null}
+		<PageFrame contentClassName="max-w-190">
+			<Button
+				className="-ml-2 mb-4"
+				onClick={onBack}
+				size="sm"
+				type="button"
+				variant="ghost"
+			>
+				<ArrowLeft className="size-4" />
+				Back to other services
+			</Button>
+			<div className="mb-8">
+				<h1
+					className="text-2xl font-semibold tracking-[-0.02em] text-foreground"
+					tabIndex={-1}
+				>
+					{provider.name}
+				</h1>
+				<p className="mt-2 text-sm text-muted-foreground">
+					{connected ? "Connected" : "Not connected"}
+					{connected && authKind !== "oauth" && authKind !== "local"
+						? ". Changes below are saved automatically."
+						: ""}
+				</p>
+				{saveError ? (
+					<div className="mt-3" role="alert">
+						<p className="text-[13px] text-destructive">{saveError.message}</p>
+						<p className="break-words text-xs text-muted-foreground">
+							{saveError.reason}
+						</p>
 					</div>
-					{connected && onDisconnect ? (
-						<Button
-							className="shrink-0"
-							onClick={handleDisconnect}
-							size="sm"
-							type="button"
-							variant="outline"
-						>
-							{authKind === "oauth" && oauthConnected
-								? "Sign out"
-								: "Disconnect"}
-						</Button>
-					) : null}
-				</div>
-
-				{connectionSection}
+				) : null}
 			</div>
 
-			{/* Reserve usable space for model controls and rows. If the pane is too
-			    short, its outer scroll area keeps this section reachable. */}
-			<section
-				className={cn(
-					"flex min-h-64 flex-1 flex-col overflow-y-auto rounded-lg border",
-					isPanel ? "max-w-none" : "max-w-184",
-				)}
-			>
-				<div className="flex h-12 shrink-0 items-center justify-between bg-muted/40 px-4">
-					<div className="flex items-center gap-1">
-						<h2 className="mr-1 text-lg font-medium text-muted-foreground">
-							Models
-						</h2>
-						<Button
-							aria-label="Refresh models"
-							className="size-4 rounded-none p-0 text-muted-foreground transition-colors hover:bg-transparent hover:text-foreground"
-							disabled={modelsLoading}
-							onClick={onLoadModels}
-							variant="ghost"
-						>
-							<RefreshCw
-								className={cn("size-4", modelsLoading && "animate-spin")}
-							/>
-						</Button>
+			<SettingsGroup title="Connect">{connectionRows}</SettingsGroup>
+
+			<SettingsGroup title="Models">
+				<div className="flex flex-wrap items-center gap-2 px-4 py-3">
+					<div className="flex h-9 min-w-48 flex-1 items-center gap-2 rounded-lg border bg-background px-3">
+						<Search className="size-4 shrink-0 text-muted-foreground" />
+						<Input
+							aria-label="Search models"
+							className={EMBEDDED_INPUT_CLASS}
+							onChange={(event) =>
+								setModelSearchState({
+									providerId: provider.id,
+									value: event.target.value,
+								})
+							}
+							placeholder="Search models"
+							spellCheck={false}
+							value={modelSearch}
+						/>
 					</div>
+					<Button
+						aria-label="Refresh models"
+						disabled={modelsLoading}
+						onClick={onLoadModels}
+						size="sm"
+						type="button"
+						variant="ghost"
+					>
+						<RefreshCw
+							className={cn("size-4", modelsLoading && "animate-spin")}
+						/>
+						Refresh
+					</Button>
 					{onUpdateModels ? (
 						<Button
 							aria-label="Add model"
-							className="size-4 rounded-none p-0 text-muted-foreground transition-colors hover:bg-transparent hover:text-foreground"
 							disabled={modelsLoading}
 							onClick={() =>
 								setAddModelState({ providerId: provider.id, value: "" })
 							}
+							size="sm"
+							type="button"
 							variant="ghost"
 						>
 							<Plus className="size-4" />
+							Add model
 						</Button>
 					) : null}
 				</div>
 				{isAddingModel ? (
-					<div className="flex shrink-0 items-center gap-2 border-t px-4 py-3">
+					<div className="flex items-center gap-2 px-4 py-3">
 						<Input
 							aria-label="New model ID"
 							autoFocus
@@ -1064,7 +989,7 @@ export function ProviderDetailContent({
 								if (event.key === "Enter") addModel();
 								if (event.key === "Escape") setAddModelState(null);
 							}}
-							placeholder="Model ID"
+							placeholder="Model name as the service writes it"
 							value={newModelId}
 						/>
 						<Button disabled={!newModelId.trim()} onClick={addModel} size="sm">
@@ -1081,171 +1006,177 @@ export function ProviderDetailContent({
 				) : null}
 
 				{modelsError ? (
-					<div className="border-t border-destructive/30 bg-destructive/5 px-4 py-2">
-						<p className="text-sm text-destructive">{modelsError}</p>
-					</div>
-				) : null}
-				{/* A failed refresh means the endpoint's list is unknown; the
-					    bundled placeholder models would only read as a fallback. */}
-				{modelList.length > 0 && !modelsError ? (
-					<div className="flex min-h-0 flex-1 flex-col gap-3">
-						<div className="mx-4 mt-4 flex h-9 shrink-0 items-center gap-2 rounded border bg-background px-3">
-							<Search className="size-4 shrink-0 text-muted-foreground" />
-							<Input
-								aria-label="Search models"
-								className={EMBEDDED_INPUT_CLASS}
-								onChange={(event) =>
-									setModelSearchState({
-										providerId: provider.id,
-										value: event.target.value,
-									})
-								}
-								placeholder="Search models by name or ID"
-								spellCheck={false}
-								value={modelSearch}
-							/>
-						</div>
-						{filteredModelList.length > 0 ? (
-							<section
-								aria-label="Models"
-								className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t"
-								// biome-ignore lint/a11y/noNoninteractiveTabindex: Allow keyboard scrolling of the model list.
-								tabIndex={0}
-							>
-								{filteredModelList.map((model) => (
-									<div
-										className="group flex min-h-16 items-center gap-3 border-b px-4 py-3 hover:bg-surface-hover-lighter"
-										key={model.id}
-									>
-										<div className="min-w-0 flex-1 font-mono">
-											<div className="flex min-w-0 items-center gap-1.5 px-1 text-sm text-foreground">
-												<span className="truncate">{model.name}</span>
-												{featuredBadges(model).map((badge) => (
-													<span
-														className="inline-flex shrink-0 items-center rounded bg-surface-hover px-1 py-px font-sans text-[0.625rem] font-medium uppercase tracking-wide text-muted-foreground"
-														key={badge}
-													>
-														{badge}
-													</span>
-												))}
-												{/* Capability icons */}
-												{model.supportsAttachments && (
-													<span
-														aria-label="File support"
-														role="img"
-														title="File support"
-													>
-														<FileIcon
-															aria-hidden="true"
-															className="h-3.5 w-3.5 text-muted-foreground"
-														/>
-													</span>
-												)}
-												{model.supportsVision && (
-													<span
-														aria-label="Image support"
-														role="img"
-														title="Image support"
-													>
-														<ImageIcon
-															aria-hidden="true"
-															className="h-3.5 w-3.5 text-muted-foreground"
-														/>
-													</span>
-												)}
-												<AudioModelBadges model={model} />
-												{supportsAudio(model) &&
-													model.operation !== "transcription" &&
-													model.operation !== "realtime" && (
-														<span
-															aria-label="Audio support"
-															role="img"
-															title="Audio support"
-														>
-															<Mic
-																aria-hidden="true"
-																className="h-3.5 w-3.5 text-muted-foreground"
-															/>
-														</span>
-													)}
-												{model.supportsReasoning && (
-													<span
-														aria-label="Reasoning support"
-														role="img"
-														title="Reasoning support"
-													>
-														<Brain
-															aria-hidden="true"
-															className="h-3.5 w-3.5 text-muted-foreground"
-														/>
-													</span>
-												)}
-											</div>
-											{model.description ? (
-												<p className="mt-0.5 truncate px-1 font-sans text-xs text-muted-foreground">
-													{model.description}
-												</p>
-											) : null}
-											<button
-												aria-label={`Copy model ID ${model.id}`}
-												className="mt-1 flex max-w-full items-center gap-1.5 px-1 text-left text-xs text-muted-foreground  hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-												onClick={() => copyModelId(model.id)}
-												title="Copy model ID"
-												type="button"
-											>
-												<span className="min-w-0 truncate">{model.id}</span>
-												<Copy className="size-3 shrink-0" />
-												{copiedModelId === model.id ? (
-													<span className="shrink-0 text-foreground">
-														Copied
-													</span>
-												) : null}
-											</button>
-										</div>
-
-										<Button
-											aria-label={
-												favoriteModelIds.has(model.id)
-													? `Unfavorite ${model.name}`
-													: `Favorite ${model.name}`
-											}
-											className={cn(
-												"ml-auto shrink-0 rounded-md p-1.5 transition-colors hover:bg-surface-hover hover:text-foreground",
-												favoriteModelIds.has(model.id)
-													? "text-amber-400"
-													: "text-muted-foreground",
-											)}
-											onClick={() => toggleFavoriteModel(model.id)}
-											variant="ghost"
-										>
-											<Star
-												className={cn(
-													"size-4",
-													favoriteModelIds.has(model.id) && "fill-current",
-												)}
-											/>
-										</Button>
-									</div>
-								))}
-							</section>
-						) : (
-							<div className="rounded-lg border border-border px-4 py-8 text-center">
-								<p className="text-sm text-muted-foreground">
-									No models match "{modelSearch.trim()}".
-								</p>
-							</div>
-						)}
-					</div>
-				) : (
-					<div className="rounded-lg border border-border px-4 py-8 text-center">
-						<p className="text-sm text-muted-foreground">
-							{modelsLoading
-								? "Loading models..."
-								: "No models available. Click refresh to load models."}
+					<div className="px-4 py-3">
+						<p className="text-[13px] text-destructive">
+							Nimble could not get the list of models. Check the connection and
+							press Refresh.
+						</p>
+						<p className="break-words text-xs text-muted-foreground">
+							{modelsError}
 						</p>
 					</div>
+				) : /* A failed refresh means the endpoint's list is unknown; the
+				    bundled placeholder models would only read as a fallback. */
+				modelList.length === 0 ? (
+					<p className="px-4 py-6 text-center text-[13px] text-muted-foreground">
+						{modelsLoading
+							? "Loading models..."
+							: "No models yet. Press Refresh to load them."}
+					</p>
+				) : filteredModelList.length === 0 ? (
+					<p className="px-4 py-6 text-center text-[13px] text-muted-foreground">
+						No models match "{modelSearch.trim()}".
+					</p>
+				) : (
+					<section
+						aria-label="Models"
+						className="max-h-112 divide-y divide-border overflow-y-auto overscroll-contain"
+						// biome-ignore lint/a11y/noNoninteractiveTabindex: Allow keyboard scrolling of the model list.
+						tabIndex={0}
+					>
+						{filteredModelList.map((model) => (
+							<div
+								className="group flex items-center gap-3 px-4 py-3 hover:bg-surface-hover-lighter"
+								key={model.id}
+							>
+								<div className="min-w-0 flex-1">
+									<div className="flex min-w-0 items-center gap-1.5 px-1 text-[13px] font-semibold text-foreground">
+										<span className="truncate">{model.name}</span>
+										{featuredBadges(model).map((badge) => (
+											<span
+												className="inline-flex shrink-0 items-center rounded bg-surface-hover px-1 py-px font-sans text-[0.625rem] font-medium uppercase tracking-wide text-muted-foreground"
+												key={badge}
+											>
+												{badge}
+											</span>
+										))}
+										{/* Capability icons */}
+										{model.supportsAttachments && (
+											<span
+												aria-label="File support"
+												role="img"
+												title="File support"
+											>
+												<FileIcon
+													aria-hidden="true"
+													className="h-3.5 w-3.5 text-muted-foreground"
+												/>
+											</span>
+										)}
+										{model.supportsVision && (
+											<span
+												aria-label="Image support"
+												role="img"
+												title="Image support"
+											>
+												<ImageIcon
+													aria-hidden="true"
+													className="h-3.5 w-3.5 text-muted-foreground"
+												/>
+											</span>
+										)}
+										<AudioModelBadges model={model} />
+										{supportsAudio(model) &&
+											model.operation !== "transcription" &&
+											model.operation !== "realtime" && (
+												<span
+													aria-label="Audio support"
+													role="img"
+													title="Audio support"
+												>
+													<Mic
+														aria-hidden="true"
+														className="h-3.5 w-3.5 text-muted-foreground"
+													/>
+												</span>
+											)}
+										{model.supportsReasoning && (
+											<span
+												aria-label="Reasoning support"
+												role="img"
+												title="Reasoning support"
+											>
+												<Brain
+													aria-hidden="true"
+													className="h-3.5 w-3.5 text-muted-foreground"
+												/>
+											</span>
+										)}
+									</div>
+									{model.description ? (
+										<p className="mt-0.5 truncate px-1 font-sans text-xs text-muted-foreground">
+											{model.description}
+										</p>
+									) : null}
+									{idAddsInformation(model) ? (
+										<p className="mt-0.5 truncate px-1 font-mono text-xs text-muted-foreground">
+											{model.id}
+										</p>
+									) : null}
+								</div>
+
+								<button
+									aria-label={`Copy model ID ${model.id}`}
+									className="flex shrink-0 items-center gap-1 rounded-md p-1.5 text-xs text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+									onClick={() => copyModelId(model.id)}
+									title={`Copy model ID ${model.id}`}
+									type="button"
+								>
+									<Copy className="size-3.5 shrink-0" />
+									{copiedModelId === model.id ? (
+										<span className="text-foreground">Copied</span>
+									) : null}
+								</button>
+
+								<Button
+									aria-label={
+										favoriteModelIds.has(model.id)
+											? `Unfavorite ${model.name}`
+											: `Favorite ${model.name}`
+									}
+									className={cn(
+										"shrink-0 rounded-md p-1.5 transition-colors hover:bg-surface-hover hover:text-foreground",
+										favoriteModelIds.has(model.id)
+											? "text-amber-400"
+											: "text-muted-foreground",
+									)}
+									onClick={() => toggleFavoriteModel(model.id)}
+									variant="ghost"
+								>
+									<Star
+										className={cn(
+											"size-4",
+											favoriteModelIds.has(model.id) && "fill-current",
+										)}
+									/>
+								</Button>
+							</div>
+						))}
+					</section>
 				)}
-			</section>
-		</div>
+			</SettingsGroup>
+
+			{authKind === "api-key" && otherFields.length > 0 ? (
+				<details className="mb-8">
+					<summary className="w-fit cursor-pointer text-[13px] text-muted-foreground hover:text-foreground">
+						More options
+					</summary>
+					<div className="n-card mt-3 divide-y divide-border">
+						{otherFields.map(renderConfigFieldRow)}
+					</div>
+				</details>
+			) : null}
+
+			{connected && onDisconnect ? (
+				<Button
+					onClick={handleDisconnect}
+					size="sm"
+					type="button"
+					variant="outline"
+				>
+					{authKind === "oauth" && oauthConnected ? "Sign out" : "Disconnect"}
+				</Button>
+			) : null}
+		</PageFrame>
 	);
 }

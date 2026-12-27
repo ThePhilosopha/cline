@@ -168,7 +168,7 @@ describe("VoiceInputContent", () => {
 		});
 		fetchProviderCatalogMock.mockReturnValue(new Promise(() => {}));
 		await render();
-		expect(container.textContent).not.toContain("Loading providers");
+		expect(container.textContent).not.toContain("Loading...");
 		expect(container.textContent).toContain("Scribe v2 Realtime");
 		expect(
 			container.querySelector('[role="radio"][aria-checked="true"]')
@@ -184,10 +184,10 @@ describe("VoiceInputContent", () => {
 		const onOpenModelProviders = await render();
 
 		expect(container.textContent).toContain(
-			"Voice input needs a configured model provider",
+			"Voice needs an online service that can turn speech into text",
 		);
 		const openProviders = Array.from(container.querySelectorAll("button")).find(
-			(button) => button.textContent?.includes("Open Model Providers"),
+			(button) => button.textContent?.includes("Connect a service"),
 		);
 		await act(async () => openProviders?.click());
 		expect(onOpenModelProviders).toHaveBeenCalledOnce();
@@ -251,7 +251,7 @@ describe("VoiceInputContent", () => {
 		});
 		await render();
 		expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-			"Could not verify voice models for Vercel AI Gateway",
+			"Nimble could not check the voice models for Vercel AI Gateway",
 		);
 		expect(container.querySelectorAll('[role="radio"]').length).toBe(1);
 		expect(
@@ -277,7 +277,7 @@ describe("VoiceInputContent", () => {
 		await render();
 
 		expect(container.textContent).toContain(
-			"None of your configured providers offer streaming speech-to-text models",
+			"None of your connected services can turn speech into text",
 		);
 		expect(container.textContent).toContain("Groq");
 	});
@@ -296,7 +296,7 @@ describe("VoiceInputContent", () => {
 		await render();
 
 		const toggle = container.querySelector<HTMLInputElement>(
-			'[aria-label="Enable voice input"]',
+			'[aria-label="Turn on voice input"]',
 		);
 		expect(toggle?.checked).toBe(false);
 		await act(async () => toggle?.click());
@@ -328,7 +328,7 @@ describe("VoiceInputContent", () => {
 
 		invokeMock.mockResolvedValue({});
 		const toggle = container.querySelector<HTMLInputElement>(
-			'[aria-label="Enable voice input"]',
+			'[aria-label="Turn on voice input"]',
 		);
 		await act(async () => toggle?.click());
 		expect(invokeMock).toHaveBeenLastCalledWith("save_voice_input_settings", {

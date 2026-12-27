@@ -91,9 +91,8 @@ function StatusBadge({ label, value }: { label: string; value: string }) {
 			<Badge
 				className={cn(
 					isPositive &&
-						"border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-					isPending &&
-						"border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300",
+						"border-[var(--n-ok)] bg-[var(--n-ok-soft)] text-[var(--n-ok)]",
+					isPending && "text-muted-foreground",
 					isError && "border-destructive/30 bg-destructive/10 text-destructive",
 				)}
 				variant="outline"
@@ -372,11 +371,11 @@ export function RemoteEnvironmentsContent() {
 	};
 
 	return (
-		<PageFrame>
+		<PageFrame contentClassName="max-w-190">
 			<PageHeader
 				actions={
 					<Button
-						aria-label="Refresh remote environments"
+						aria-label="Refresh other computers"
 						disabled={isLoading || isBusy}
 						onClick={() => void loadProfiles()}
 						variant="ghost"
@@ -385,14 +384,14 @@ export function RemoteEnvironmentsContent() {
 						<RefreshCw className={cn(isLoading && "animate-spin")} />
 					</Button>
 				}
-				title="Remote Environments"
-				description="Manage your remote SSH hosts and their configurations."
+				title="Another computer"
+				description="Let Nimble work on a different computer that you can reach over your network."
 			/>
 
 			{error ? (
 				<Alert className="mb-5" variant="destructive">
 					<CircleAlert />
-					<AlertTitle>Remote environment error</AlertTitle>
+					<AlertTitle>Something went wrong</AlertTitle>
 					<AlertDescription>{error}</AlertDescription>
 				</Alert>
 			) : null}
@@ -401,7 +400,7 @@ export function RemoteEnvironmentsContent() {
 				<Card className="h-112 gap-4 overflow-hidden py-5">
 					<CardHeader className="flex shrink-0 flex-row items-center justify-between gap-3 px-5">
 						<CardTitle className="flex items-center gap-2">
-							SSH Hosts
+							Saved computers
 							<Badge variant="secondary">{profiles.length}</Badge>
 						</CardTitle>
 						<Button
@@ -411,19 +410,18 @@ export function RemoteEnvironmentsContent() {
 							size="xs"
 						>
 							<Plus />
-							New Host
+							Add a computer
 						</Button>
 					</CardHeader>
 					<CardContent className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3">
 						{isLoading ? (
 							<div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
 								<Loader2 className="size-4 animate-spin" />
-								Loading SSH hosts…
+								Loading computers…
 							</div>
 						) : profiles.length === 0 ? (
 							<PageEmptyState>
-								No SSH hosts yet. Add the address for your first remote
-								environment.
+								No computers yet. Add the address of your first one.
 							</PageEmptyState>
 						) : (
 							profiles.map((profile) => {
@@ -456,7 +454,7 @@ export function RemoteEnvironmentsContent() {
 											</div>
 											{isActive ? (
 												<Badge
-													className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+													className="border-[var(--n-ok)] bg-[var(--n-ok-soft)] text-[var(--n-ok)]"
 													variant="outline"
 												>
 													Active
@@ -475,9 +473,7 @@ export function RemoteEnvironmentsContent() {
 				<Card className="gap-5 py-5">
 					<CardHeader className="px-5">
 						<div className="flex items-center justify-between gap-3">
-							<CardTitle>
-								{selectedProfile?.name ?? "Adding New Host..."}
-							</CardTitle>
+							<CardTitle>{selectedProfile?.name ?? "New computer"}</CardTitle>
 							{draft.id ? (
 								<Button
 									disabled={isBusy}
@@ -491,7 +487,7 @@ export function RemoteEnvironmentsContent() {
 						</div>
 						{hasSavedDestination ? (
 							<CardDescription>
-								Create a new host to change the SSH host, user, or port.
+								Add a new computer to change the address, user or port.
 							</CardDescription>
 						) : null}
 					</CardHeader>
@@ -508,7 +504,7 @@ export function RemoteEnvironmentsContent() {
 								/>
 							</div>
 							<div className="space-y-2">
-								<Label htmlFor="remote-host">SSH host</Label>
+								<Label htmlFor="remote-host">Address</Label>
 								<Input
 									autoCapitalize="none"
 									disabled={isBusy || hasSavedDestination}
@@ -570,8 +566,8 @@ export function RemoteEnvironmentsContent() {
 								value={draft.identityFile ?? ""}
 							/>
 							<p className="text-xs text-muted-foreground">
-								Password sign-in is not supported. The host key must already be
-								trusted in your SSH known_hosts file.
+								Password sign-in is not supported. This computer must already
+								trust the other one (SSH known_hosts).
 							</p>
 						</div>
 
@@ -667,11 +663,11 @@ export function RemoteEnvironmentsContent() {
 			>
 				<AlertDialogContent>
 					<AlertDialogHeader>
-						<AlertDialogTitle>Delete SSH host?</AlertDialogTitle>
+						<AlertDialogTitle>Delete this computer?</AlertDialogTitle>
 						<AlertDialogDescription>
 							{deleteTarget
-								? `Delete “${deleteTarget.name}” from remote environments? Projects and Nimble session data remain on the remote host.`
-								: "Delete this SSH host from remote environments?"}
+								? `Delete “${deleteTarget.name}” from Nimble? Projects and conversations stay on that computer.`
+								: "Delete this computer from Nimble?"}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>

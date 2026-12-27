@@ -53,14 +53,14 @@ export function PageHeader({
 		>
 			<div className="min-w-0">
 				<div className="flex min-w-0 items-center gap-3">
-					{Icon ? <Icon className="size-8 shrink-0 text-primary" /> : null}
-					<h1 className="truncate text-3xl font-semibold  text-foreground">
+					{Icon ? <Icon className="size-6 shrink-0 text-primary" /> : null}
+					<h1 className="truncate text-2xl font-semibold tracking-[-0.02em] text-foreground">
 						{title}
 					</h1>
 					{meta}
 				</div>
 				{description ? (
-					<p className="mt-3 max-w-2xl text-base text-muted-foreground">
+					<p className="mt-2 max-w-2xl text-sm text-muted-foreground">
 						{description}
 					</p>
 				) : null}

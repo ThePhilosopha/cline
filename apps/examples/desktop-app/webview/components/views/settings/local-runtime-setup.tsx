@@ -46,9 +46,9 @@ function StatusLine({
 				className={cn(
 					"inline-block size-2 shrink-0 rounded-full",
 					tone === "ok"
-						? "bg-emerald-500"
+						? "bg-[var(--n-ok)]"
 						: tone === "error"
-							? "bg-destructive"
+							? "bg-[var(--n-err)]"
 							: "bg-muted-foreground/40",
 				)}
 			/>
@@ -211,11 +211,11 @@ export function LocalRuntimeSetup({
 		return (
 			<div className="flex flex-col gap-2">
 				<StatusLine onRefresh={onRefresh} refreshing={refreshing} tone="error">
-					Can't reach {name} at {url}
+					Cannot reach {name} at {url}
 				</StatusLine>
 				<p className="text-sm text-muted-foreground">
 					Make sure the server is running and reachable from this computer, or
-					change the URL under Provider → BYOK → {name}.
+					change the address under Technical details.
 				</p>
 			</div>
 		);
@@ -234,7 +234,7 @@ export function LocalRuntimeSetup({
 			}
 		};
 		return (
-			<div className="flex flex-col gap-3 rounded-lg border bg-card px-4 py-3">
+			<div className="flex flex-col gap-3">
 				<StatusLine onRefresh={onRefresh} refreshing={refreshing} tone="error">
 					{name} is installed but not running
 				</StatusLine>
@@ -263,7 +263,7 @@ export function LocalRuntimeSetup({
 	}
 
 	return (
-		<div className="flex flex-col gap-3 rounded-lg border bg-card px-4 py-3">
+		<div className="flex flex-col gap-3">
 			<StatusLine onRefresh={onRefresh} refreshing={refreshing} tone="error">
 				{name} isn't installed
 			</StatusLine>

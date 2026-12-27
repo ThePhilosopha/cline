@@ -1,7 +1,6 @@
 "use client";
 
 import { Kbd, KbdGroup } from "@cline/ui";
-import { Keyboard } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +22,16 @@ import {
 } from "@/lib/keybindings";
 import { cn } from "@/lib/utils";
 import { PageFrame, PageHeader } from "../page-layout";
+import { SettingsGroup, SettingsRow } from "./settings-blocks";
+
+/** Plain names for this page; the shared definitions keep their own. */
+const SHORTCUT_NAMES: Record<KeybindingActionId, string> = {
+	"new-session": "New conversation",
+	"command-bar": "Search conversations",
+	"open-settings": "Open settings",
+	"toggle-terminal": "Show or hide the terminal",
+	quit: "Quit Nimble",
+};
 
 function ShortcutRecorder({
 	value,
@@ -76,7 +85,7 @@ function ShortcutRecorder({
 				setRecording((current) => !current);
 			}}
 			size="sm"
-			title={`Click, then press a shortcut with ${modifierHint}, or F1–F24. Esc cancels, Backspace unbinds.`}
+			title={`Click, then press a shortcut with ${modifierHint}, or F1–F24. Esc cancels, Backspace removes it.`}
 			type="button"
 			variant="outline"
 		>
@@ -93,7 +102,7 @@ function ShortcutRecorder({
 					))}
 				</KbdGroup>
 			) : (
-				"Unbound"
+				"None"
 			)}
 		</Button>
 	);
@@ -133,77 +142,56 @@ export function KeybindingsContent() {
 		// Compare platform-resolved shortcuts so "Cmd+N" clashes with "Mod+N".
 		const key = canonicalAccelerator(draft[id].key);
 		if (!key) return null;
-		return (
-			KEYBINDING_DEFINITIONS.find(
-				(other) =>
-					other.id !== id && canonicalAccelerator(draft[other.id].key) === key,
-			)?.label ?? null
+		const other = KEYBINDING_DEFINITIONS.find(
+			(other) =>
+				other.id !== id && canonicalAccelerator(draft[other.id].key) === key,
 		);
+		return other ? SHORTCUT_NAMES[other.id] : null;
 	};
 
 	return (
-		<PageFrame>
+		<PageFrame contentClassName="max-w-190">
 			<PageHeader
-				actions={
-					<div className="flex gap-2">
-						<Button
-							onClick={() =>
-								void desktopClient
-									.invoke("open_keybindings_file")
-									.catch(() => {})
-							}
-							type="button"
-							variant="outline"
-						>
-							Open keybindings.json
-						</Button>
-						<Button
-							onClick={() => persist(defaultKeybindings())}
-							type="button"
-							variant="outline"
-						>
-							Reset to defaults
-						</Button>
-					</div>
-				}
-				description="Click a shortcut to record a new one. Changes are saved to local keybindings.json file"
-				icon={Keyboard}
-				title="Keybindings"
+				description="Press a shortcut to change it."
+				title="Keyboard shortcuts"
 			/>
 			{error ? (
-				<p className="mb-4 text-sm text-destructive">
-					Could not save keybindings: {error}
-				</p>
+				<div className="mb-4" role="alert">
+					<p className="text-[13px] text-destructive">
+						Nimble could not save that shortcut. Try again.
+					</p>
+					<p className="break-words text-xs text-muted-foreground">{error}</p>
+				</div>
 			) : null}
-			<div className="divide-y rounded-lg border">
+			<SettingsGroup title="Shortcuts">
 				{KEYBINDING_DEFINITIONS.map((definition) => {
 					const entry = draft[definition.id];
 					const conflict = conflicts(definition.id);
+					const name = SHORTCUT_NAMES[definition.id];
 					return (
-						<div
-							className="flex items-center justify-between gap-6 px-4 py-3"
+						<SettingsRow
+							description={
+								definition.supportsHold
+									? "Holding the keys avoids quitting by accident. Use 0 to quit at once."
+									: undefined
+							}
+							error={
+								conflict
+									? `Also used for "${conflict}". Choose a different shortcut.`
+									: null
+							}
 							key={definition.id}
+							title={name}
 						>
-							<div className="min-w-0">
-								<p className="text-sm font-medium">{definition.label}</p>
-								<p className="text-xs text-muted-foreground">
-									{definition.description}
-								</p>
-								{conflict ? (
-									<p className="mt-1 text-xs text-destructive">
-										Also assigned to “{conflict}”.
-									</p>
-								) : null}
-							</div>
-							<div className="flex shrink-0 items-center gap-3">
+							<div className="flex shrink-0 flex-wrap items-center gap-3">
 								{definition.supportsHold && entry.key ? (
 									<label
 										className="flex items-center gap-2 text-xs text-muted-foreground"
 										htmlFor={`keybinding-hold-${definition.id}`}
 									>
-										Hold (s)
+										Hold for (seconds)
 										<Input
-											aria-label={`${definition.label} hold time in seconds`}
+											aria-label={`${name}: hold for (seconds)`}
 											id={`keybinding-hold-${definition.id}`}
 											className="h-8 w-16"
 											min={0}
@@ -235,10 +223,36 @@ export function KeybindingsContent() {
 									value={entry.key}
 								/>
 							</div>
-						</div>
+						</SettingsRow>
 					);
 				})}
-			</div>
+			</SettingsGroup>
+			<Button
+				onClick={() => persist(defaultKeybindings())}
+				size="sm"
+				type="button"
+				variant="outline"
+			>
+				Put back the originals
+			</Button>
+			<details className="mt-6 text-[13px] text-muted-foreground">
+				<summary className="w-fit cursor-pointer hover:text-foreground">
+					Technical details
+				</summary>
+				<div className="mt-3 flex flex-col items-start gap-2">
+					<p>Shortcuts are saved in a file on this computer.</p>
+					<Button
+						onClick={() =>
+							void desktopClient.invoke("open_keybindings_file").catch(() => {})
+						}
+						size="sm"
+						type="button"
+						variant="outline"
+					>
+						Open keybindings.json
+					</Button>
+				</div>
+			</details>
 		</PageFrame>
 	);
 }

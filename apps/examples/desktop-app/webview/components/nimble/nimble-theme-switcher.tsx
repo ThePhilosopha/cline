@@ -53,13 +53,14 @@ export function NimbleThemeSwatches({ className }: { className?: string }) {
 	);
 }
 
-/** Settings switch: slow ambient drift of the backdrop blobs. */
-export function NimbleAmbientSwitch() {
+/** Settings switch: the backdrop blobs wander slowly. */
+export function NimbleAmbientSwitch({ disabled }: { disabled?: boolean }) {
 	const { ambient, setAmbient } = useNimbleTheme();
 	return (
 		<Switch
-			aria-label="Move the background gently"
-			checked={ambient}
+			aria-label="Moving background"
+			checked={ambient && !disabled}
+			disabled={disabled}
 			onCheckedChange={setAmbient}
 		/>
 	);
@@ -71,12 +72,8 @@ export function NimbleThemeCard() {
 	return (
 		<div
 			aria-label="Theme"
-			className="grid grid-cols-[repeat(auto-fit,minmax(128px,1fr))] gap-2 rounded-[15px] border border-border p-3"
+			className="grid grid-cols-[repeat(auto-fit,minmax(128px,1fr))] gap-2"
 			role="group"
-			style={{
-				backgroundColor: "var(--n-glass)",
-				boxShadow: "inset 0 1px 0 var(--n-hi)",
-			}}
 		>
 			{NIMBLE_THEMES.map((option) => (
 				<button

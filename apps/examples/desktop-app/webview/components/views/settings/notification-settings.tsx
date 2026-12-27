@@ -11,6 +11,7 @@ import {
 	requestDesktopNotificationPermission,
 	writeDesktopNotificationSettings,
 } from "@/lib/desktop-notifications";
+import { SettingsGroup } from "./settings-blocks";
 
 const EVENT_COPY: Record<
 	DesktopNotificationEventType,
@@ -97,74 +98,61 @@ export function NotificationSettings() {
 			</Button>
 		);
 
-	// One settings section: a top-level header row like the other General
-	// settings, with the per-event matrix nested in a card so its rows read
-	// as children of "Desktop notifications" rather than as siblings of
-	// top-level settings like Dark mode.
 	return (
-		<div className="border-b py-4">
-			<div className="flex items-center justify-between gap-5 max-[720px]:flex-col max-[720px]:items-stretch">
-				<div className="flex flex-col gap-1">
-					<p className="text-base font-semibold text-foreground">
-						Desktop notifications
-					</p>
-					<p className="text-sm text-muted-foreground">
-						Notify only while the Nimble window is in the background. Clicking a
-						notification opens its conversation.
-					</p>
+		<SettingsGroup
+			description="Only while Nimble is in the background."
+			title="Notifications"
+		>
+			<div className="grid grid-cols-[minmax(0,1fr)_4rem_4rem] items-center gap-3 px-4 py-2 text-xs font-medium text-muted-foreground">
+				<div className="flex min-w-0 flex-wrap items-center gap-2">
+					{permissionControl}
 					{permission === "denied" ? (
-						<p className="mt-1 text-xs text-destructive">
+						<span className="text-destructive">
 							Notifications are blocked in system settings.
-						</p>
+						</span>
 					) : null}
 				</div>
-				{permissionControl}
+				<span className="text-center">Notify</span>
+				<span className="text-center">Sound</span>
 			</div>
-			<div className="mt-4 rounded-lg border bg-card px-4">
-				<div className="grid grid-cols-[minmax(0,1fr)_5rem_4rem] items-center gap-3 border-b py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-					<span>Event</span>
-					<span className="text-center">Notify</span>
-					<span className="text-center">Sound</span>
-				</div>
-				{DESKTOP_NOTIFICATION_EVENT_TYPES.map((eventType) => {
-					const copy = EVENT_COPY[eventType];
-					const preference = settings[eventType];
-					return (
-						<div
-							className="grid grid-cols-[minmax(0,1fr)_5rem_4rem] items-center gap-3 border-b py-3 last:border-b-0"
-							key={eventType}
-						>
-							<div className="min-w-0">
-								<p className="text-sm font-medium text-foreground">
-									{copy.label}
-								</p>
-								<p className="text-xs text-muted-foreground">
-									{copy.description}
-								</p>
-							</div>
-							<div className="flex justify-center">
-								<Switch
-									aria-label={`${copy.label} notifications`}
-									checked={preference.enabled}
-									onCheckedChange={(checked) =>
-										updatePreference(eventType, "enabled", checked)
-									}
-								/>
-							</div>
-							<div className="flex justify-center">
-								<Switch
-									aria-label={`${copy.label} sound`}
-									checked={preference.sound}
-									disabled={!preference.enabled}
-									onCheckedChange={(checked) =>
-										updatePreference(eventType, "sound", checked)
-									}
-								/>
-							</div>
+			{DESKTOP_NOTIFICATION_EVENT_TYPES.map((eventType) => {
+				const copy = EVENT_COPY[eventType];
+				const preference = settings[eventType];
+				return (
+					<div
+						className="grid grid-cols-[minmax(0,1fr)_4rem_4rem] items-center gap-3 px-4 py-3"
+						key={eventType}
+					>
+						<div className="min-w-0">
+							<p className="text-[13px] font-semibold text-foreground">
+								{copy.label}
+							</p>
+							<p className="text-[13px] text-muted-foreground">
+								{copy.description}
+							</p>
 						</div>
-					);
-				})}
-			</div>
-		</div>
+						<div className="flex justify-center">
+							<Switch
+								aria-label={`${copy.label} notifications`}
+								checked={preference.enabled}
+								onCheckedChange={(checked) =>
+									updatePreference(eventType, "enabled", checked)
+								}
+							/>
+						</div>
+						<div className="flex justify-center">
+							<Switch
+								aria-label={`${copy.label} sound`}
+								checked={preference.sound}
+								disabled={!preference.enabled}
+								onCheckedChange={(checked) =>
+									updatePreference(eventType, "sound", checked)
+								}
+							/>
+						</div>
+					</div>
+				);
+			})}
+		</SettingsGroup>
 	);
 }

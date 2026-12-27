@@ -42,6 +42,10 @@ interface never assumes it.
 | Another computer        | SSH host                         |
 | Routines                | Schedules                        |
 | Advanced → Diagnostics  | Debug, Remote, Hub, BYOK         |
+| Shortcuts / Keyboard shortcuts | Keys, keybindings         |
+| Save a problem report   | Export diagnostics               |
+| About Nimble, Report a problem | About, Report an issue    |
+| Built in / Added by you | Built-in and plugin, installed   |
 | Allow Nimble to work in this folder | Workspace trust          |
 
 ---
@@ -139,13 +143,15 @@ headings. Numbers in tables and counts are tabular. Never centre body copy.
 - Screen change (`NimbleScreen`): out 160ms (fade, lift -4px, blur 3px),
   80ms beat, in 420ms (fade, rise 10px, blur 4px), 80ms delay. Under reduced
   motion a 200ms fade only.
-- Backdrop: the three blobs rest static. On a screen change they drift once
-  (3.2s) via the `driftNonce` nonce, then rest. Optional ambient mode (below)
-  drifts them very slowly forever.
-- Ambient backdrop: setting "Move the background gently" (default on unless the
-  OS asks for reduced motion; stored in `localStorage` key
-  `nimble.backdrop.motion.v1`). When on, each blob slowly alternates (≈72–90s,
-  40–60px, scale 1.05–1.07) continuously, and pauses while the window is hidden
+- Backdrop: with "Moving background" off the three blobs rest static, and on a
+  screen change they drift once (3.2s) via the `driftNonce` nonce, then rest.
+- Moving background: the setting "Moving background" (default on unless the OS
+  asks for reduced motion; stored in `localStorage` key
+  `nimble.backdrop.motion.v1`). When on, each blob wanders the whole window on a
+  curved path for ever, about 14px a second on a 1280x800 window (9 to 21 at any
+  moment), with no stops, no jumps and no scaling; the one-off drift is skipped.
+  X and Y run separately, X taking twice as long, with fixed delays that stop
+  both slowing at once. It pauses while the window is hidden
   (`html[data-nimble-hidden="true"]`).
 - Hover: transform/background/shadow only (≤ 250ms), never blur.
 - Every animation has a `prefers-reduced-motion` fallback, and every state
@@ -245,7 +251,24 @@ headings. Numbers in tables and counts are tabular. Never centre body copy.
 
 ### Theme controls
 - Four gradient-dot swatches in the top bar; wide cards in Settings → General,
-  in the Theme block, alongside the "Move the background gently" switch.
+  in the Appearance group above the "Moving background" switch. No box of their
+  own inside that card. Under reduced motion the switch is off, disabled and
+  says why.
+
+### Lists of abilities
+- Skills, plugins, added tools, actions, rules and connectors are compact rows
+  in one card per group ("Built in", "Added by you"), never a box per item.
+  Name and one line, switch on the right; locations, commands and identifiers
+  sit under a disclosure. Search appears above about eight items. Switching a
+  whole group is a quiet "Turn all off" / "Turn all on" button.
+
+### Settings page
+- `settings-blocks.tsx`: `SettingsGroup` (15px/600 `h2`, optional one line, one
+  `.n-card` of rows split by hairlines) and `SettingsRow` (13px title and one
+  line on the left, control on the right and wrapping when narrow; `stacked`
+  puts the control below at full width).
+- Page title 24px/600/-0.02em, description 14px, column 760px, left aligned.
+  Cards sit straight on the backdrop: no pane behind them, no glass inside them.
 
 ---
 
@@ -265,9 +288,32 @@ headings. Numbers in tables and counts are tabular. Never centre body copy.
   edge (`.n-edge`); approvals and questions inline as raised glass.
 - **Conversation history**: grouped Today / Yesterday / Earlier, search at the
   top, rows as card glass, rename/delete in the context menu.
-- **Settings**: General (appearance, theme, ambient backdrop, font size), Account,
-  Which assistant, Voice, Keys, Routines, Extensions, Advanced (Diagnostics,
-  Remote), About. General is the default and holds appearance.
+- **Settings**: General, Which assistant, Voice, Shortcuts, Routines,
+  Diagnostics, Another computer, About (Skills & tools holds Installed and
+  Extensions). General is the default:
+  Appearance (theme, moving background, text size, app icon), Notifications,
+  Privacy and help (reports, welcome steps). Diagnostics holds Send a report,
+  Background service (restart, with technical details closed) and Terminal.
+- **On this computer** (Settings): In use now, Your models (one line each, "Use"
+  or "In use"; memory, load, details and delete under More options), Get another
+  model, Runs with (Ollama or LM Studio; address and machine facts under
+  Technical details). Models too large for the computer sit in one closed list
+  after those that fit, with one neutral line of reason; red is for errors only.
+  A running model always has a row with Unload. Runs with and its setup help move to the top while the
+  chosen app cannot be used. Online Ollama models say "Runs online through
+  Ollama", never a size.
+- **Other services** (Settings): one list (search, Connected, Popular, All
+  services). A service opens its own page: Back to other services, Connect,
+  Models, More options, Disconnect. Ollama and LM Studio rows go to On this
+  computer instead. Focus goes to the heading, and back to the
+  row on return. A failed save says what to do in an alert on that page.
+- **Extensions**: page header, then one list grouped "For everyday work" and
+  "For developers" from the catalogue's categories, with neutral type icons.
+- **About Nimble**: version and update check, help rows, and upstream release
+  notes closed under "Technical release notes".
+- **Voice** (Settings): always reachable. With nothing suitable connected it
+  says what is needed and offers Connect a service; otherwise the microphone
+  switch, then service and model.
 - **Onboarding**: Welcome (orb, plain description) → choose assistant → send a
   first request. Skippable, three short steps.
 - **Startup / errors**: plain status sentence and a Try again button; never a

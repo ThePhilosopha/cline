@@ -257,8 +257,8 @@ describe("installed connectors", () => {
 			root.render(<ComposioConnectorsView variant="installed" />),
 		);
 		const installed = container.querySelector("section");
-		expect(installed?.textContent).toContain("Installed0");
-		expect(installed?.textContent).toContain("No connectors installed");
+		expect(installed?.textContent).toContain("Added by you0");
+		expect(installed?.textContent).toContain("No connectors added yet");
 		expect(installed?.textContent).not.toContain("Gmail");
 		// Every recipe is suggested; chips install their connector.
 		expect(container.textContent).toContain("Suggested");
@@ -344,6 +344,15 @@ describe("installed connectors", () => {
 	});
 
 	it("browses the catalog below the suggestions, skipping installed connectors", async () => {
+		// Enough added connectors for their own search box to appear.
+		mocks.integrations = [
+			...mocks.integrations,
+			...Array.from({ length: 8 }, (_, index) => ({
+				toolkit: `extra_${index}`,
+				name: `Extra ${index}`,
+				status: "connected",
+			})),
+		] as typeof mocks.integrations;
 		mocks.catalog.mockResolvedValue({
 			configured: true,
 			toolkits: [
@@ -375,7 +384,7 @@ describe("installed connectors", () => {
 		expect(installed?.textContent).toContain("Gmail");
 		await type('input[aria-label="Search installed connectors"]', "zzz");
 		expect(installed?.textContent).toContain(
-			'No installed connectors match "zzz"',
+			'No connectors of yours match "zzz"',
 		);
 		expect(browse?.textContent).toContain("Notion");
 	});

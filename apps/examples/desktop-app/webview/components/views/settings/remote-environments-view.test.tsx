@@ -102,16 +102,16 @@ describe("RemoteEnvironmentsContent", () => {
 		expect(inputById("remote-name").disabled).toBe(false);
 		expect(inputById("remote-identity").disabled).toBe(false);
 		expect(container.textContent).toContain(
-			"Create a new host to change the SSH host, user, or port.",
+			"Add a new computer to change the address, user or port.",
 		);
 
-		await click(buttonWithText("New Host"));
+		await click(buttonWithText("Add a computer"));
 
 		expect(inputById("remote-host").disabled).toBe(false);
 		expect(inputById("remote-user").disabled).toBe(false);
 		expect(inputById("remote-port").disabled).toBe(false);
 		expect(container.textContent).not.toContain(
-			"Create a new host to change the SSH host, user, or port.",
+			"Add a new computer to change the address, user or port.",
 		);
 	});
 
@@ -138,7 +138,7 @@ describe("RemoteEnvironmentsContent", () => {
 		await type(inputById("remote-name"), "Build box");
 		expect(buttonWithText("Save").disabled).toBe(true);
 
-		await click(buttonWithText("New Host"));
+		await click(buttonWithText("Add a computer"));
 		expect(
 			[...container.querySelectorAll("button")].some((button) =>
 				button.textContent?.includes("Save"),
@@ -170,7 +170,7 @@ describe("RemoteEnvironmentsContent", () => {
 		expect(container.textContent).not.toContain("Connect & Open");
 		expect(container.textContent).not.toContain("Disconnect");
 		expect(container.textContent).toContain(
-			"Manage your remote SSH hosts and their configurations.",
+			"Let Nimble work on a different computer that you can reach over your network.",
 		);
 		expect(container.textContent).toContain(
 			"Password sign-in is not supported.",

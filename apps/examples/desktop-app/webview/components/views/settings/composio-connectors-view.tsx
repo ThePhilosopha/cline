@@ -572,7 +572,7 @@ export function ComposioConnectorsView({
 					<div className="flex items-center justify-between gap-3">
 						<p className="text-sm text-muted-foreground">
 							Connect your accounts to give Nimble tools for your favorite apps.
-							Tools become available in new sessions.
+							Tools become available in new conversations.
 						</p>
 						<Button
 							aria-label="Refresh connectors"
@@ -597,13 +597,13 @@ export function ComposioConnectorsView({
 				<section className="grid min-w-0 gap-3">
 					<div className="flex items-center justify-between gap-3">
 						<h2 className="text-base font-semibold text-foreground">
-							Installed
+							Added by you
 						</h2>
 						<span className="text-sm text-muted-foreground">
 							{installedEntries.length}
 						</span>
 					</div>
-					{installedEntries.length > 0 ? (
+					{installedEntries.length > 8 ? (
 						<div className="relative">
 							<Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 							<Input
@@ -616,7 +616,7 @@ export function ComposioConnectorsView({
 						</div>
 					) : null}
 					{matchingInstalled.length > 0 ? (
-						<div className="grid min-w-0 gap-3">
+						<div className="n-card grid min-w-0 divide-y divide-border">
 							{matchingInstalled.map((entry) => (
 								<ConnectorCard
 									busy={busyToolkit === entry.slug}
@@ -636,11 +636,11 @@ export function ComposioConnectorsView({
 							))}
 						</div>
 					) : (
-						<div className="rounded-lg border border-dashed bg-card p-6 text-center text-sm text-muted-foreground">
+						<p className="text-[13px] text-muted-foreground">
 							{trimmedInstalledQuery
-								? `No installed connectors match "${installedQuery.trim()}".`
-								: "No connectors installed. Install a connector below or ask Nimble about it in a task."}
-						</div>
+								? `No connectors of yours match "${installedQuery.trim()}".`
+								: "No connectors added yet. Add one below to let Nimble use that app."}
+						</p>
 					)}
 				</section>
 
@@ -955,7 +955,7 @@ function ConnectorCard({
 		// biome-ignore lint/a11y/useSemanticElements: The card contains a nested action button, so the wrapper cannot be a native button.
 		<div
 			aria-label={`Open ${entry.name} details`}
-			className="relative grid min-w-0 cursor-pointer gap-2 rounded-lg border bg-card p-4 text-left transition-colors hover:bg-surface-hover-lighter focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+			className="relative grid min-w-0 cursor-pointer gap-2 px-4 py-3 text-left transition-colors hover:bg-surface-hover-lighter focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
 			onClick={(event) => {
 				if (
 					event.target instanceof HTMLElement &&
@@ -975,7 +975,7 @@ function ConnectorCard({
 			role="button"
 			tabIndex={0}
 		>
-			<div className="absolute top-4 right-4" data-connector-action>
+			<div className="absolute top-3 right-4" data-connector-action>
 				<ConnectorActionButton
 					busy={busy}
 					configured

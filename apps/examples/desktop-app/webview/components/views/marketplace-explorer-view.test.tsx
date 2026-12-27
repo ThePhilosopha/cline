@@ -112,7 +112,7 @@ describe("Marketplace directory", () => {
 		expect(connectorFilter()).toBeUndefined();
 		expect(mocks.catalog).not.toHaveBeenCalled();
 		expect(
-			container.querySelector('input[aria-label="Search marketplace"]'),
+			container.querySelector('input[aria-label="Search extensions"]'),
 		).not.toBeNull();
 	});
 	it("hides connectors in the removed Cline provider stage", async () => {
@@ -140,7 +140,7 @@ describe("Marketplace directory", () => {
 		await act(async () => connectorFilter()?.click());
 		expect(connectorFilter()?.getAttribute("aria-pressed")).toBe("true");
 		const input = container.querySelector(
-			'input[aria-label="Search marketplace"]',
+			'input[aria-label="Search extensions"]',
 		) as HTMLInputElement;
 		await act(async () => {
 			Object.getOwnPropertyDescriptor(
@@ -209,7 +209,7 @@ describe("Marketplace directory", () => {
 		);
 		expect(section?.querySelectorAll("button")).toHaveLength(24);
 		const input = container.querySelector(
-			'input[aria-label="Search marketplace"]',
+			'input[aria-label="Search extensions"]',
 		) as HTMLInputElement;
 		await act(async () => {
 			Object.getOwnPropertyDescriptor(
@@ -253,7 +253,7 @@ describe("Marketplace directory", () => {
 			).size,
 		).toBe(73);
 		const input = container.querySelector(
-			'input[aria-label="Search marketplace"]',
+			'input[aria-label="Search extensions"]',
 		) as HTMLInputElement;
 		await act(async () => {
 			Object.getOwnPropertyDescriptor(

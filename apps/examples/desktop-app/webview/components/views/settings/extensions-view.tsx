@@ -3,9 +3,9 @@
 import { Switch } from "@cline/ui";
 import {
 	Bot,
+	ChevronRight,
 	Code,
 	Copy,
-	FileText,
 	MoreVertical,
 	Play,
 	Puzzle,
@@ -14,13 +14,11 @@ import {
 	Server,
 	Trash2,
 	TriangleAlert,
-	Wrench,
 	Zap,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -40,6 +38,7 @@ import {
 	MarketplaceView,
 } from "../marketplace-view";
 import { PageFrame, PageHeader } from "../page-layout";
+import { SettingsGroup } from "./settings-blocks";
 import { WebSearchProviderGuidance } from "./web-search-provider-guidance";
 
 export type CustomizationSection =
@@ -52,12 +51,12 @@ export type CustomizationSection =
 	| "Tools";
 
 const sectionDescriptions: Record<CustomizationSection, string> = {
-	Rules: "Review project and global rule files that shape Nimble behavior.",
+	Rules: "Standing instructions Nimble follows in your conversations.",
 	Hooks: "Inspect hook configuration and recent execution status.",
-	MCP: "Manage added tools and find new ones in the marketplace.",
-	Skills: "Manage installed skills and add new skills from the marketplace.",
+	MCP: "Let Nimble use other apps and services.",
+	Skills: "Steps Nimble can follow for a particular job.",
 	Agents: "Review configured agents discovered from local settings.",
-	Plugins: "Manage installed plugins and add new plugins from the marketplace.",
+	Plugins: "Bundles that give Nimble extra abilities.",
 	Tools: "Choose what Nimble is able to do.",
 };
 
@@ -967,19 +966,6 @@ export function CustomizationSectionView({
 			),
 		[pluginTools, normalizedToolsSearchQuery],
 	);
-	const allBuiltinToolsEnabled = useMemo(
-		() =>
-			filteredBuiltinTools.length > 0 &&
-			filteredBuiltinTools.every((tool) => tool.enabled),
-		[filteredBuiltinTools],
-	);
-	const allPluginToolsEnabled = useMemo(
-		() =>
-			filteredPluginTools.length > 0 &&
-			filteredPluginTools.every((tool) => tool.enabled),
-		[filteredPluginTools],
-	);
-
 	const scopedPlugins = useMemo(
 		() => [
 			...globalPlugins.map((plugin) => ({
@@ -1106,34 +1092,40 @@ export function CustomizationSectionView({
 		context?: MarketplaceLocalInstalledItemRenderContext,
 	) => {
 		const key = `${item.type}:${item.path}`;
+		const summary = item.description?.trim() || previewText(item.instructions);
 		return (
-			<div
-				key={key}
-				className="grid min-w-0 gap-2 rounded-lg border bg-card p-4"
-			>
-				<div className="flex min-w-0 items-center gap-2">
-					{item.type === "workflow" ? (
-						<Play className="h-4 w-4 shrink-0 text-primary" />
-					) : (
-						<Zap className="h-4 w-4 shrink-0 text-primary" />
-					)}
-					<h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
-						{item.name}
-					</h3>
-					<ScopeBadge scope={item.scope} />
-					<Badge variant="outline" className="shrink-0 text-muted-foreground">
-						{item.type}
-					</Badge>
-					{item.agentPlugin === true ? (
-						<Badge variant="outline" className="shrink-0 text-muted-foreground">
-							Agent Plugin
-						</Badge>
-					) : null}
-					{context?.matchedEntries?.length ? (
-						<Badge variant="outline" className="shrink-0 text-muted-foreground">
-							Marketplace
-						</Badge>
-					) : null}
+			<div key={key} className="min-w-0 px-4 py-2.5">
+				<div className="flex min-w-0 items-start gap-3">
+					<details className="group min-w-0 flex-1">
+						<summary className="flex cursor-pointer list-none items-center gap-2">
+							<ChevronRight
+								aria-hidden="true"
+								className="size-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
+							/>
+							<span className="min-w-0 flex-1">
+								<h3 className="truncate text-[13px] font-semibold text-foreground">
+									{item.name}
+								</h3>
+								<span className="block truncate text-[13px] text-muted-foreground group-open:hidden">
+									{summary}
+								</span>
+							</span>
+						</summary>
+						<div className="mt-2 flex flex-col gap-2 pl-5.5 text-xs text-muted-foreground">
+							<p>{summary}</p>
+							<p className="break-all font-mono">{item.path}</p>
+							<div className="flex flex-wrap gap-1">
+								<ScopeBadge scope={item.scope} />
+								<Badge variant="outline">{item.type}</Badge>
+								{item.agentPlugin === true ? (
+									<Badge variant="outline">Agent Plugin</Badge>
+								) : null}
+								{context?.matchedEntries?.length ? (
+									<Badge variant="outline">Extensions</Badge>
+								) : null}
+							</div>
+						</div>
+					</details>
 					<Switch
 						checked={item.enabled !== false}
 						onCheckedChange={() => {
@@ -1161,12 +1153,6 @@ export function CustomizationSectionView({
 							})
 						: null}
 				</div>
-				<p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
-					{item.description?.trim() || previewText(item.instructions)}
-				</p>
-				<p className="truncate text-xs font-mono text-muted-foreground">
-					{item.path}
-				</p>
 				{context?.matchedEntries?.length ? (
 					<MarketplaceEntrySetupDetails entries={context.matchedEntries} />
 				) : null}
@@ -1200,28 +1186,19 @@ export function CustomizationSectionView({
 			{ label: "Hooks", items: plugin.contributions?.hooks ?? [] },
 			{ label: "Commands", items: plugin.contributions?.commands ?? [] },
 			{ label: "Added tools", items: plugin.contributions?.mcpServers ?? [] },
-			{ label: "Providers", items: plugin.contributions?.providers ?? [] },
+			{ label: "Services", items: plugin.contributions?.providers ?? [] },
 			{
 				label: "Capabilities",
 				items: plugin.contributions?.capabilities ?? [],
 			},
 		].filter((group) => group.items.length > 0);
 		return (
-			<details key={plugin.path} className="rounded-lg border bg-card p-4">
+			<details key={plugin.path} className="px-4 py-3">
 				<summary className="flex cursor-pointer list-none items-center gap-2">
 					<Puzzle className="h-4 w-4 shrink-0 text-primary" />
 					<h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
 						{plugin.name}
 					</h3>
-					<ScopeBadge scope={scope} />
-					<Badge variant="outline" className="shrink-0 text-muted-foreground">
-						{plugin.agentPlugin === true ? "Agent Plugin" : "Nimble Plugin"}
-					</Badge>
-					{context?.matchedEntries?.length ? (
-						<Badge variant="outline" className="shrink-0 text-muted-foreground">
-							Marketplace
-						</Badge>
-					) : null}
 					<Switch
 						checked={plugin.enabled}
 						onCheckedChange={() => {
@@ -1245,6 +1222,15 @@ export function CustomizationSectionView({
 						: null}
 				</summary>
 				<div className="mt-3">
+					<div className="mb-2 flex flex-wrap gap-1">
+						<ScopeBadge scope={scope} />
+						<Badge variant="outline">
+							{plugin.agentPlugin === true ? "Agent Plugin" : "Nimble Plugin"}
+						</Badge>
+						{context?.matchedEntries?.length ? (
+							<Badge variant="outline">Extensions</Badge>
+						) : null}
+					</div>
 					{plugin.description?.trim() ? (
 						<p className="mb-2 whitespace-pre-line text-xs text-muted-foreground">
 							{plugin.description}
@@ -1257,13 +1243,13 @@ export function CustomizationSectionView({
 					) : null}
 					{plugin.contributions?.inspectionStatus === "disabled" ? (
 						<p className="mb-2 text-xs text-muted-foreground">
-							Enable this plugin to inspect its dynamic contributions.
+							Turn this plugin on to see what it adds.
 						</p>
 					) : null}
 					{contributionGroups.length > 0 ? (
 						<div>
 							<div className="flex flex-wrap items-center gap-2 py-2 text-xs font-medium text-foreground">
-								<span className="mr-1">Contributions</span>
+								<span className="mr-1">What it adds</span>
 								{contributionGroups.map((group) => (
 									<Badge key={group.label} variant="outline">
 										{group.label} {group.items.length}
@@ -1289,7 +1275,7 @@ export function CustomizationSectionView({
 						</div>
 					) : (
 						<p className="text-xs text-muted-foreground">
-							No plugin contributions found.
+							Nothing listed for this plugin.
 						</p>
 					)}
 				</div>
@@ -1311,11 +1297,8 @@ export function CustomizationSectionView({
 	) => {
 		const key = server.name;
 		return (
-			<div
-				key={server.name}
-				className="relative grid min-w-0 gap-2 rounded-lg border bg-card p-4"
-			>
-				<div className="absolute top-4 right-4">
+			<div key={server.name} className="relative grid min-w-0 gap-2 px-4 py-3">
+				<div className="absolute top-3 right-4">
 					{renderLocalActionButton({
 						key,
 						type: "mcp",
@@ -1334,7 +1317,7 @@ export function CustomizationSectionView({
 					</Badge>
 					{context?.matchedEntries?.length ? (
 						<Badge variant="outline" className="shrink-0 text-muted-foreground">
-							Marketplace
+							Extensions
 						</Badge>
 					) : null}
 					{server.disabled ? (
@@ -1360,6 +1343,77 @@ export function CustomizationSectionView({
 				) : null}
 				{renderLocalActionMessage(key)}
 			</div>
+		);
+	};
+
+	const renderToolGroup = (title: string, list: ToolItem[], kind: string) => {
+		if (list.length === 0) {
+			return null;
+		}
+		const allEnabled = list.every((tool) => tool.enabled);
+		return (
+			<section aria-label={title} className="mb-8 last:mb-0">
+				<div className="flex items-center justify-between gap-3">
+					<h2 className="text-[15px] font-semibold text-foreground">
+						{title}{" "}
+						<span className="font-normal text-muted-foreground">
+							{list.length}
+						</span>
+					</h2>
+					<Button
+						aria-label={`Turn ${allEnabled ? "off" : "on"} all ${kind} actions`}
+						className="text-muted-foreground"
+						disabled={list.some((tool) => togglingToolIds.has(tool.id))}
+						onClick={() => void setAllToolsEnabled(list, !allEnabled)}
+						size="sm"
+						type="button"
+						variant="ghost"
+					>
+						{allEnabled ? "Turn all off" : "Turn all on"}
+					</Button>
+				</div>
+				<div className="n-card mt-3 divide-y divide-border">
+					{list.map((tool) => (
+						<div key={tool.id} className="min-w-0 px-4 py-3">
+							<div className="flex min-w-0 items-center gap-3">
+								<div className="min-w-0 flex-1">
+									<h3 className="text-[13px] font-semibold text-foreground">
+										{plainActionName(tool.name)}
+									</h3>
+									<p className="line-clamp-2 text-[13px] text-muted-foreground">
+										{(tool.source === "builtin"
+											? plainActionDetail(tool.id)
+											: undefined) ??
+											(tool.description?.trim() || "No description available.")}
+									</p>
+								</div>
+								{tool.source !== "builtin" && tool.pluginName ? (
+									<Badge
+										variant="muted"
+										className="shrink-0"
+										title={tool.path || tool.pluginName}
+									>
+										{tool.pluginName}
+									</Badge>
+								) : null}
+								<Switch
+									checked={tool.enabled}
+									onCheckedChange={() => {
+										void setToolEnabled(tool);
+									}}
+									disabled={togglingToolIds.has(tool.id)}
+									aria-label={`Allow: ${plainActionName(tool.name)}`}
+								/>
+							</div>
+							{tool.id === "web_search" && tool.source === "builtin" ? (
+								<WebSearchProviderGuidance
+									onOpenModelProviders={onOpenModelProviders}
+								/>
+							) : null}
+						</div>
+					))}
+				</div>
+			</section>
 		);
 	};
 
@@ -1400,6 +1454,7 @@ export function CustomizationSectionView({
 		<Button
 			variant="outline"
 			size="sm"
+			aria-label="Refresh"
 			onClick={() => {
 				void refresh(true);
 				if (activeTab === "Hooks") {
@@ -1454,15 +1509,16 @@ export function CustomizationSectionView({
 
 			{errorMessage && (
 				<div className="mb-4 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-					Failed to load configuration lists: {errorMessage}
+					Nimble could not load this list. Press Refresh to try again. (
+					{errorMessage})
 				</div>
 			)}
 
 			{warnings.length > 0 && (
-				<div className="mb-4 rounded-lg border border-yellow-500/40 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-700 dark:text-yellow-300">
+				<div className="mb-4 rounded-lg border border-border bg-card px-4 py-3 text-sm text-foreground">
 					<div className="mb-2 flex items-center gap-2 font-medium">
 						<TriangleAlert className="h-4 w-4" />
-						Partial results
+						Some items could not be read
 					</div>
 					<ul className="list-disc space-y-1 pl-5">
 						{warnings.map((warning) => (
@@ -1482,61 +1538,53 @@ export function CustomizationSectionView({
 				/>
 			) : null}
 
-			{activeTab === "Rules" && (
-				<div>
-					<div className="grid gap-3">
-						<div className="flex items-center justify-between gap-3">
-							<h3 className="text-base font-semibold text-foreground">
-								Installed
-							</h3>
-							<span className="text-sm text-muted-foreground">
-								{scopedRules.length}
-							</span>
-						</div>
-						<div className="flex flex-col gap-2">
-							{scopedRules.map(({ rule, scope }) => (
-								<div
-									key={rule.path}
-									className="grid min-w-0 gap-2 rounded-lg border bg-card p-4"
-								>
-									<div className="flex min-w-0 items-center gap-2">
-										<FileText className="h-4 w-4 shrink-0 text-primary" />
-										<span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
-											{rule.name}
-										</span>
-										<ScopeBadge scope={scope} />
-										<Switch
-											checked
-											onCheckedChange={() => {}}
-											disabled
-											title="Toggling rules isn't supported yet"
-											aria-label={`Toggle ${rule.name}`}
-										/>
-										{renderLocalItemMenu(
-											{
-												key: rule.path,
-												type: "rule",
-												id: rule.path,
-												name: rule.name,
-												path: rule.path,
-											},
-											{ showDelete: false },
-										)}
-									</div>
-									<p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
-										{previewText(rule.instructions)}
-									</p>
+			{activeTab === "Rules" &&
+				(scopedRules.length === 0 ? (
+					<p className="text-[13px] text-muted-foreground">
+						No rules added yet. A rule is an instruction Nimble follows every
+						time, such as how to write for your team.
+					</p>
+				) : (
+					<SettingsGroup title="Added by you">
+						{scopedRules.map(({ rule, scope }) => (
+							<div key={rule.path} className="grid min-w-0 gap-1 px-4 py-2.5">
+								<div className="flex min-w-0 items-center gap-2">
+									<span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">
+										{rule.name}
+									</span>
+									<ScopeBadge scope={scope} />
+									<Switch
+										checked
+										onCheckedChange={() => {}}
+										disabled
+										title="Toggling rules isn't supported yet"
+										aria-label={`Toggle ${rule.name}`}
+									/>
+									{renderLocalItemMenu(
+										{
+											key: rule.path,
+											type: "rule",
+											id: rule.path,
+											name: rule.name,
+											path: rule.path,
+										},
+										{ showDelete: false },
+									)}
 								</div>
-							))}
-							{scopedRules.length === 0 && (
-								<p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
-									No rules found.
+								<p className="truncate text-[13px] text-muted-foreground">
+									{previewText(rule.instructions)}
 								</p>
-							)}
-						</div>
-					</div>
-				</div>
-			)}
+								<details className="text-xs text-muted-foreground">
+									<summary className="w-fit cursor-pointer hover:text-foreground">
+										Location
+										<span className="sr-only"> of {rule.name}</span>
+									</summary>
+									<p className="mt-1 break-all font-mono">{rule.path}</p>
+								</details>
+							</div>
+						))}
+					</SettingsGroup>
+				))}
 
 			{activeTab === "Hooks" && (
 				<div>
@@ -1741,189 +1789,28 @@ export function CustomizationSectionView({
 
 			{activeTab === "Tools" && (
 				<div>
-					<div className="relative mb-6 block">
-						<Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-						<Input
-							aria-label="Search actions"
-							className="h-10 pl-8"
-							onChange={(event) => setToolsSearchQuery(event.target.value)}
-							placeholder="Search actions"
-							value={toolsSearchQuery}
-						/>
-					</div>
-
-					<div className="mb-6 grid gap-3">
-						<div className="flex items-center justify-between gap-3">
-							<h3 className="text-base font-semibold text-foreground">
-								Built in{" "}
-								<span className="text-muted-foreground">
-									{filteredBuiltinTools.length}
-								</span>
-							</h3>
-							<div className="flex items-center gap-2 text-sm text-muted-foreground">
-								<Checkbox
-									checked={allBuiltinToolsEnabled}
-									onCheckedChange={() => {
-										void setAllToolsEnabled(
-											filteredBuiltinTools,
-											!allBuiltinToolsEnabled,
-										);
-									}}
-									disabled={
-										filteredBuiltinTools.length === 0 ||
-										filteredBuiltinTools.some((tool) =>
-											togglingToolIds.has(tool.id),
-										)
-									}
-									id="builtin-tools-toggle-all"
-									aria-label={
-										allBuiltinToolsEnabled
-											? "Disable all built-in actions"
-											: "Enable all built-in actions"
-									}
-								/>
-								<label
-									className="cursor-pointer"
-									htmlFor="builtin-tools-toggle-all"
-								>
-									{allBuiltinToolsEnabled ? "Disable all" : "Enable all"}
-								</label>
-							</div>
+					{tools.length > 8 ? (
+						<div className="relative mb-6 block">
+							<Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+							<Input
+								aria-label="Search actions"
+								className="h-10 pl-8"
+								onChange={(event) => setToolsSearchQuery(event.target.value)}
+								placeholder="Search actions"
+								value={toolsSearchQuery}
+							/>
 						</div>
-						<div className="flex flex-col gap-2">
-							{filteredBuiltinTools.map((tool) =>
-								(() => {
-									const isToggling = togglingToolIds.has(tool.id);
-									return (
-										<div
-											key={tool.id}
-											className="grid min-w-0 gap-2 rounded-lg border bg-card p-4"
-										>
-											<div className="flex min-w-0 items-center gap-2">
-												<Wrench className="h-4 w-4 shrink-0 text-primary" />
-												<h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
-													{plainActionName(tool.name)}
-												</h3>
-												<Switch
-													checked={tool.enabled}
-													onCheckedChange={() => {
-														void setToolEnabled(tool);
-													}}
-													disabled={isToggling}
-													aria-label={`Allow: ${plainActionName(tool.name)}`}
-												/>
-											</div>
-											<p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
-												{plainActionDetail(tool.id) ??
-													(tool.description?.trim() ||
-														"No description available.")}
-											</p>
-											{tool.id === "web_search" && (
-												<WebSearchProviderGuidance
-													onOpenModelProviders={onOpenModelProviders}
-												/>
-											)}
-										</div>
-									);
-								})(),
-							)}
-							{filteredBuiltinTools.length === 0 && (
-								<p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
-									{builtinTools.length === 0
-										? "No built-in actions found."
-										: "No actions match your search."}
-								</p>
-							)}
-						</div>
-					</div>
-
-					<div className="grid gap-3">
-						<div className="flex items-center justify-between gap-3">
-							<h3 className="text-base font-semibold text-foreground">
-								From plugins{" "}
-								<span className="text-muted-foreground">
-									{filteredPluginTools.length}
-								</span>
-							</h3>
-							<div className="flex items-center gap-2 text-sm text-muted-foreground">
-								<Checkbox
-									checked={allPluginToolsEnabled}
-									onCheckedChange={() => {
-										void setAllToolsEnabled(
-											filteredPluginTools,
-											!allPluginToolsEnabled,
-										);
-									}}
-									disabled={
-										filteredPluginTools.length === 0 ||
-										filteredPluginTools.some((tool) =>
-											togglingToolIds.has(tool.id),
-										)
-									}
-									id="plugin-tools-toggle-all"
-									aria-label={
-										allPluginToolsEnabled
-											? "Disable all plugin actions"
-											: "Enable all plugin actions"
-									}
-								/>
-								<label
-									className="cursor-pointer"
-									htmlFor="plugin-tools-toggle-all"
-								>
-									{allPluginToolsEnabled ? "Disable all" : "Enable all"}
-								</label>
-							</div>
-						</div>
-						<div className="flex flex-col gap-2">
-							{filteredPluginTools.map((tool) =>
-								(() => {
-									const isToggling = togglingToolIds.has(tool.id);
-									return (
-										<div
-											key={tool.id}
-											className="grid min-w-0 gap-2 rounded-lg border bg-card p-4"
-										>
-											<div className="flex min-w-0 items-center gap-2">
-												<Wrench className="h-4 w-4 shrink-0 text-primary" />
-												<h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
-													{plainActionName(tool.name)}
-												</h3>
-												{tool.pluginName && (
-													<Badge
-														variant="muted"
-														className="shrink-0"
-														title={tool.path || tool.pluginName}
-													>
-														{tool.pluginName}
-													</Badge>
-												)}
-												<Switch
-													checked={tool.enabled}
-													onCheckedChange={() => {
-														void setToolEnabled(tool);
-													}}
-													disabled={isToggling}
-													aria-label={`Allow: ${plainActionName(tool.name)}`}
-												/>
-											</div>
-											<p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
-												{tool.description?.trim() ||
-													"No description available."}
-											</p>
-										</div>
-									);
-								})(),
-							)}
-							{filteredPluginTools.length === 0 && (
-								<p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
-									{pluginTools.length === 0
-										? "No plugin tools found."
-										: "No actions match your search."}
-								</p>
-							)}
-						</div>
-					</div>
+					) : null}
+					{renderToolGroup("Built in", filteredBuiltinTools, "built-in")}
+					{renderToolGroup("Added by you", filteredPluginTools, "added")}
+					{filteredBuiltinTools.length + filteredPluginTools.length === 0 &&
+					!isLoading ? (
+						<p className="text-[13px] text-muted-foreground">
+							{tools.length === 0
+								? "No actions yet. Actions are the things Nimble can do for you, such as reading files."
+								: "No actions match your search."}
+						</p>
+					) : null}
 				</div>
 			)}
 		</>

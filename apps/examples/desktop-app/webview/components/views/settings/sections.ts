@@ -59,8 +59,8 @@ export function readProviderSectionInUse(): ProviderSection {
 
 // Customize is the unified hub for everything that extends Cline — skills,
 // MCP servers, plugins, rules, hooks, and tools. "Customize" is the installed
-// inventory (labeled "Installed" in the sidebar group); "Marketplace" is the
-// dedicated browse-and-install directory.
+// inventory (labeled "Installed" in the sidebar group); "Marketplace" (shown as
+// "Extensions") is the dedicated browse-and-install directory.
 const ALL_CUSTOMIZATION_SECTIONS = ["Customize", "Marketplace"] as const;
 
 // Sidebar labels for the Customize group: the Customize section shows what is
@@ -70,7 +70,7 @@ export const CUSTOMIZATION_SECTION_LABELS: Record<
 	string
 > = {
 	Customize: "Installed",
-	Marketplace: "Marketplace",
+	Marketplace: "Extensions",
 };
 
 export type SettingsSection =

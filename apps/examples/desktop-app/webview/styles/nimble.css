@@ -152,6 +152,11 @@ html[data-nimble-theme] :focus-visible {
 	outline-offset: 2px;
 }
 
+/* Headings take focus only so that reading starts there; they are not controls. */
+html[data-nimble-theme] :is(h1, h2)[tabindex="-1"]:focus-visible {
+	outline: none;
+}
+
 /* Blur for surfaces that use the remapped `bg-background` token: dialogs,
  * the settings overlay, the inset pane and any other large surface. */
 html[data-nimble-theme] .bg-background {
@@ -274,16 +279,16 @@ html[data-nimble-theme] .n-pill {
 	opacity: 0.72;
 }
 
-.n-backdrop.is-drifting .n-blob--1 {
+html:not([data-nimble-ambient="on"]) .n-backdrop.is-drifting .n-blob--1 {
 	animation: n-drift-1 3.2s var(--n-ease) both;
 }
 
-.n-backdrop.is-drifting .n-blob--2 {
+html:not([data-nimble-ambient="on"]) .n-backdrop.is-drifting .n-blob--2 {
 	animation: n-drift-2 3.2s var(--n-ease) both;
 	animation-delay: 0.05s;
 }
 
-.n-backdrop.is-drifting .n-blob--3 {
+html:not([data-nimble-ambient="on"]) .n-backdrop.is-drifting .n-blob--3 {
 	animation: n-drift-3 3.2s var(--n-ease) both;
 	animation-delay: 0.1s;
 }
@@ -315,43 +320,75 @@ html[data-nimble-theme] .n-pill {
 	}
 }
 
-/* Optional ambient drift ("Move the background gently"): very slow, subtle
- * loops that run forever. The one-shot screen-change drift above has higher
- * specificity, so it plays first and then hands back to the ambient loop. */
+/* "Moving background": each blob wanders the whole window for ever. X runs on
+ * `translate` and Y on `transform`, so one element carries both without a
+ * wrapper and both stay on the compositor. Y takes half as long as X, and the
+ * negative delays lock the two so they never slow down together: at 1280x800
+ * each blob keeps between 9 and 21px a second (about 14 on average). Change
+ * the durations and delays together, never one alone. */
 html[data-nimble-theme][data-nimble-ambient="on"] .n-blob--1 {
-	animation: n-ambient-1 84s ease-in-out infinite alternate;
+	animation:
+		n-wander-x-1 90s cubic-bezier(0.37, 0, 0.63, 1) -14s infinite alternate,
+		n-wander-y-1 45s cubic-bezier(0.37, 0, 0.63, 1) -81.5s infinite alternate;
 }
 html[data-nimble-theme][data-nimble-ambient="on"] .n-blob--2 {
-	animation: n-ambient-2 96s ease-in-out infinite alternate;
-	animation-delay: -12s;
+	animation:
+		n-wander-x-2 86s cubic-bezier(0.37, 0, 0.63, 1) -93s infinite alternate,
+		n-wander-y-2 43s cubic-bezier(0.37, 0, 0.63, 1) -71.5s infinite alternate;
 }
 html[data-nimble-theme][data-nimble-ambient="on"] .n-blob--3 {
-	animation: n-ambient-3 110s ease-in-out infinite alternate;
-	animation-delay: -24s;
+	animation:
+		n-wander-x-3 92s cubic-bezier(0.37, 0, 0.63, 1) -127s infinite alternate,
+		n-wander-y-3 46s cubic-bezier(0.37, 0, 0.63, 1) -58s infinite alternate;
 }
 
-@keyframes n-ambient-1 {
+/* Distances are measured from each blob's resting place, in window units. */
+@keyframes n-wander-x-1 {
 	from {
-		transform: translate3d(-30px, -20px, 0) scale(1.04);
+		translate: -4vw;
 	}
 	to {
-		transform: translate3d(32px, 26px, 0) scale(1.09);
+		translate: 60vw;
 	}
 }
-@keyframes n-ambient-2 {
+@keyframes n-wander-y-1 {
 	from {
-		transform: translate3d(28px, -24px, 0) scale(1.06);
+		transform: translateY(-7vh);
 	}
 	to {
-		transform: translate3d(-30px, 22px, 0) scale(1.02);
+		transform: translateY(45vh);
 	}
 }
-@keyframes n-ambient-3 {
+@keyframes n-wander-x-2 {
 	from {
-		transform: translate3d(-18px, 24px, 0) scale(1.03);
+		translate: -63vw;
 	}
 	to {
-		transform: translate3d(24px, -22px, 0) scale(1.09);
+		translate: -3vw;
+	}
+}
+@keyframes n-wander-y-2 {
+	from {
+		transform: translateY(-16vh);
+	}
+	to {
+		transform: translateY(36vh);
+	}
+}
+@keyframes n-wander-x-3 {
+	from {
+		translate: -45vw;
+	}
+	to {
+		translate: 19vw;
+	}
+}
+@keyframes n-wander-y-3 {
+	from {
+		transform: translateY(-70vh);
+	}
+	to {
+		transform: translateY(-14vh);
 	}
 }
 
@@ -783,17 +820,6 @@ html[data-nimble-theme] .cline-ui-agent-ask-question {
 		0 10px 24px -14px rgba(0, 0, 0, 0.4);
 }
 
-/* Settings: the general column is a single calm glass card. */
-html[data-nimble-theme] .cline-settings-content section.max-w-344 {
-	border: 1px solid var(--n-line);
-	border-radius: 15px;
-	background: var(--n-glass);
-	-webkit-backdrop-filter: blur(24px) saturate(170%);
-	backdrop-filter: blur(24px) saturate(170%);
-	box-shadow: inset 0 1px 0 var(--n-hi);
-	padding-inline: 1rem;
-}
-
 /* Sessions: table becomes one glass card. */
 html[data-nimble-theme] .n-sessions-card {
 	border-radius: 15px;
@@ -875,9 +901,9 @@ html[data-nimble-theme] .n-sessions-card {
 /* ------------------------------------------------------------------ */
 
 @media (prefers-reduced-motion: reduce) {
-	.n-backdrop.is-drifting .n-blob--1,
-	.n-backdrop.is-drifting .n-blob--2,
-	.n-backdrop.is-drifting .n-blob--3,
+	html:not([data-nimble-ambient="on"]) .n-backdrop.is-drifting .n-blob--1,
+	html:not([data-nimble-ambient="on"]) .n-backdrop.is-drifting .n-blob--2,
+	html:not([data-nimble-ambient="on"]) .n-backdrop.is-drifting .n-blob--3,
 	html[data-nimble-theme][data-nimble-ambient="on"] .n-blob--1,
 	html[data-nimble-theme][data-nimble-ambient="on"] .n-blob--2,
 	html[data-nimble-theme][data-nimble-ambient="on"] .n-blob--3 {

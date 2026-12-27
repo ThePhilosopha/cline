@@ -23,7 +23,7 @@ import {
 type NimbleThemeContextValue = {
 	theme: NimbleTheme;
 	setTheme: (next: NimbleTheme) => void;
-	/** Very slow ambient drift of the backdrop blobs ("Move the background gently"). */
+	/** Slow wandering of the backdrop blobs ("Moving background"). */
 	ambient: boolean;
 	setAmbient: (next: boolean) => void;
 };

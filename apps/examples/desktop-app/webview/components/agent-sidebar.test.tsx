@@ -1164,7 +1164,7 @@ describe("AgentSidebar session organization", () => {
 		expect(onSettingsSectionChange).toHaveBeenCalledWith("Customize");
 	});
 
-	it("shows Installed and Marketplace sub-tabs under the open Customize row", async () => {
+	it("shows Installed and Extensions sub-tabs under the open Customize row", async () => {
 		const onSettingsSectionChange = vi.fn();
 		const renderSidebar = async (section: "Customize" | "Marketplace") => {
 			await act(async () => {
@@ -1191,7 +1191,7 @@ describe("AgentSidebar session organization", () => {
 			'[aria-label="Sidebar actions"]',
 		) as ParentNode;
 		const installedRow = buttonWithText("Installed", actionsNav);
-		const marketplaceRow = buttonWithText("Marketplace", actionsNav);
+		const marketplaceRow = buttonWithText("Extensions", actionsNav);
 		const customizeRow = buttonWithText("Skills & tools", actionsNav);
 
 		// The active sub-tab carries the full selected background; the parent
@@ -1199,9 +1199,7 @@ describe("AgentSidebar session organization", () => {
 		// simultaneous highlights read differently.
 		expect(installedRow.getAttribute("aria-current")).toBe("page");
 		expect(installedRow.className.split(" ")).toContain("bg-surface-hover");
-		expect(customizeRow.className.split(" ")).toContain(
-			"bg-surface-hover-lighter",
-		);
+		expect(customizeRow.className.split(" ")).toContain("font-semibold");
 		expect(customizeRow.className.split(" ")).not.toContain("bg-surface-hover");
 		// Sub-tabs are indented under the parent row.
 		expect(installedRow.className.split(" ")).toContain("pl-8!");
@@ -1210,7 +1208,7 @@ describe("AgentSidebar session organization", () => {
 		expect(onSettingsSectionChange).toHaveBeenCalledWith("Marketplace");
 		await renderSidebar("Marketplace");
 		expect(
-			buttonWithText("Marketplace", actionsNav).getAttribute("aria-current"),
+			buttonWithText("Extensions", actionsNav).getAttribute("aria-current"),
 		).toBe("page");
 		expect(
 			buttonWithText("Installed", actionsNav).getAttribute("aria-current"),
@@ -1267,7 +1265,19 @@ describe("AgentSidebar session organization", () => {
 		).toBe("page");
 		expect(
 			buttonWithText("Which assistant", openNav).className.split(" "),
-		).toContain("bg-surface-hover-lighter");
+		).toContain("font-semibold");
+		// Only the open sub-page takes the filled highlight.
+		expect(buttonWithText("Which assistant", openNav).className).not.toMatch(
+			/(^| )bg-surface/,
+		);
+		expect(
+			buttonWithText("Which assistant", openNav).getAttribute("aria-label"),
+		).toBe("Which assistant");
+		// Voice stays open even before any service is connected.
+		expect(
+			openNav.querySelector<HTMLButtonElement>('[aria-label="Voice"]')
+				?.disabled,
+		).toBe(false);
 		await click(buttonWithText("Other services", openNav));
 		expect(onSettingsSectionChange).toHaveBeenCalledWith("Providers");
 	});

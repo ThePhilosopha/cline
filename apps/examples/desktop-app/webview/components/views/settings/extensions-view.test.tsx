@@ -282,11 +282,13 @@ describe("tool state controls", () => {
 		await act(async () => {
 			root.render(<CustomizationSectionView section="Tools" />);
 		});
-		await act(async () => {
-			container
-				.querySelector<HTMLInputElement>('[aria-label="Allow: Search the web"]')
-				?.click();
-		});
+		const toggle = () =>
+			container.querySelector<HTMLInputElement>(
+				'[aria-label="Allow: Search the web"]',
+			);
+		// The list loads on a timer, which may not have run when render settles.
+		await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+		await act(async () => toggle()?.click());
 		expect(enabled).toBe(!initialEnabled);
 		expect(invoke).toHaveBeenCalledWith("set_tool_disabled", {
 			names: ["web_search", "web_search"],
@@ -297,5 +299,38 @@ describe("tool state controls", () => {
 				'[aria-label="Allow: Search the web"]',
 			)?.checked,
 		).toBe(!initialEnabled);
+	});
+});
+
+describe("action groups", () => {
+	const tool = (id: string, source: string) => ({
+		id,
+		name: id,
+		source,
+		enabled: true,
+	});
+	it.each([
+		[[tool("read_file", "builtin")], ["Built in"]],
+		[
+			[tool("read_file", "builtin"), tool("mine", "plugin")],
+			["Built in", "Added by you"],
+		],
+	])("shows only the groups that hold something", async (tools, groups) => {
+		invoke.mockImplementation(async (command: string) =>
+			command === "list_user_instruction_configs"
+				? { tools }
+				: { installedKeys: [] },
+		);
+		await act(async () => {
+			root.render(<CustomizationSectionView section="Tools" />);
+		});
+		await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+		expect(
+			[...container.querySelectorAll("section[aria-label]")].map((section) =>
+				section.getAttribute("aria-label"),
+			),
+		).toEqual(groups);
+		expect(container.textContent).toContain("Turn all off");
+		expect(container.querySelector('[aria-label="Search actions"]')).toBeNull();
 	});
 });

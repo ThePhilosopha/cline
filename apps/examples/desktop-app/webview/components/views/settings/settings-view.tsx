@@ -1,7 +1,5 @@
-import { Switch } from "@cline/ui";
-import { Minus, Plus, RotateCcw } from "lucide-react";
+import { isLocalRuntime } from "@cline/shared/browser";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
@@ -9,40 +7,17 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import { Slider } from "@/components/ui/slider";
 import { useAccount } from "@/contexts/account-context";
 import { useFeatureFlags } from "@/hooks/use-feature-flags";
-import {
-	DEFAULT_APP_FONT_SIZE,
-	isAppFontSize,
-	MAX_APP_FONT_SIZE,
-	MIN_APP_FONT_SIZE,
-	readStoredAppFontSize,
-	setStoredAppFontSize,
-	subscribeToAppFontSize,
-} from "@/lib/app-font-size";
-import {
-	APP_ICONS,
-	type AppIconId,
-	appIconAssetPath,
-	appIconSurface,
-	DEFAULT_APP_ICON,
-	readStoredAppIcon,
-	setStoredAppIcon,
-} from "@/lib/app-icon";
 import {
 	isClineManagedProvider,
 	isPausedProvider,
 } from "@/lib/cline-provider-stage";
 import { desktopClient } from "@/lib/desktop-client";
-import { readModelSelectionStorageFromWindow } from "@/lib/model-selection";
-import { resetOnboarding } from "@/lib/onboarding";
 import {
 	getProviderAuthKind,
-	isProviderConnected,
 	runProviderOAuthLogin,
 } from "@/lib/provider-connection";
-import { normalizeProviderId } from "@/lib/provider-id";
 import {
 	invalidateProviderCatalogCache,
 	notifyVoiceInputSettingsChanged,
@@ -54,27 +29,20 @@ import type {
 	ProviderModelsResponse,
 	ProviderSettingsUpdate,
 } from "@/lib/provider-schema";
-import { cn } from "@/lib/utils";
 import {
 	MarketplaceExplorerView,
 	type MarketplaceTypeFilter,
 } from "../marketplace-explorer-view";
-import { PageFrame, PageHeader } from "../page-layout";
 import { AboutContent } from "./about-view";
 import { AccountView } from "./account-view";
 import { AddProviderContent, type AddProviderPayload } from "./add-provider";
 import { ChannelsContent } from "./channels-view";
 import { CustomizeView } from "./customize-view";
 import { DebugContent } from "./debug-view";
-import { HubPanel } from "./hub-panel";
+import { GeneralSettingsContent } from "./general-view";
 import { ImportContent } from "./import-view";
 import { KeybindingsContent } from "./keybindings-view";
-import {
-	NimbleAmbientSwitch,
-	NimbleThemeCard,
-} from "@/components/nimble/nimble-theme-switcher";
-import { LocalModelsContent } from "./local-models-view";
-import { NotificationSettings } from "./notification-settings";
+import { LocalModelsContent, RUNTIME_STORAGE_KEY } from "./local-models-view";
 import {
 	ProviderDetailContent,
 	ProviderListContent,
@@ -92,11 +60,6 @@ export {
 	SETTINGS_SECTIONS,
 	type SettingsSection,
 } from "./sections";
-
-type GlobalSettingsResponse = {
-	telemetryOptOut: boolean;
-	autoUpdateEnabled: boolean;
-};
 
 const PROVIDER_CATALOG_CACHE_TTL_MS = 60_000;
 
@@ -145,9 +108,13 @@ export function SettingsView({
 	const [selectedProviderId, setSelectedProviderId] = useState<string | null>(
 		null,
 	);
-	const [inUseProviderId] = useState(() =>
-		normalizeProviderId(readModelSelectionStorageFromWindow().lastProvider),
-	);
+	const [saveError, setSaveError] = useState<{
+		providerId: string;
+		message: string;
+		reason: string;
+	} | null>(null);
+	const contentRef = useRef<HTMLDivElement>(null);
+	const openedProviderRef = useRef<string | null>(null);
 	const [addingProvider, setAddingProvider] = useState(false);
 	// Bumped by every optimistic provider mutation and catalog load. An
 	// in-flight catalog response is discarded when the generation moved on,
@@ -269,6 +236,7 @@ export function SettingsView({
 				configValues?: ProviderSettingsUpdate["configValues"];
 			},
 		): Promise<boolean> => {
+			setSaveError(null);
 			try {
 				await desktopClient.invoke("save_provider_settings", {
 					provider: id,
@@ -286,7 +254,11 @@ export function SettingsView({
 				return true;
 			} catch (error) {
 				const message = error instanceof Error ? error.message : String(error);
-				window.alert(`Failed to save provider settings for ${id}: ${message}`);
+				setSaveError({
+					providerId: id,
+					message: "Nimble could not save this. Check the key and try again.",
+					reason: message,
+				});
 				// The optimistic list update no longer matches disk: resync from
 				// the authoritative catalog. Retry when a concurrent edit
 				// superseded the in-flight response (that edit performs no
@@ -455,27 +427,33 @@ export function SettingsView({
 			(capabilities.canUseClineProvider ||
 				!isClineManagedProvider(provider.id)),
 	);
-	// The detail panel is always open: with no explicit selection, default to
-	// the provider the chat uses, then the first connected one, then the first.
-	const effectiveSelectedProviderId =
-		selectedProviderId ??
-		visibleProviders.find(
-			(provider) =>
-				provider.id === inUseProviderId && isProviderConnected(provider),
-		)?.id ??
-		visibleProviders.find(isProviderConnected)?.id ??
-		visibleProviders[0]?.id ??
-		null;
-	const selectedProvider = effectiveSelectedProviderId
-		? (visibleProviders.find((p) => p.id === effectiveSelectedProviderId) ??
-			null)
-		: null;
+	const selectedProvider =
+		visibleProviders.find((p) => p.id === selectedProviderId) ?? null;
+	const openedProviderId = selectedProvider?.id ?? null;
+
+	// Focus follows the page: to the heading on opening a service, back to its
+	// row on returning to the list.
+	useEffect(() => {
+		const previous = openedProviderRef.current;
+		openedProviderRef.current = openedProviderId;
+		if (openedProviderId === previous) {
+			return;
+		}
+		const root = contentRef.current;
+		const target = openedProviderId
+			? root?.querySelector("h1")
+			: Array.from(
+					root?.querySelectorAll<HTMLElement>("[data-provider-row]") ?? [],
+				).find((row) => row.dataset.providerRow === previous);
+		target?.focus();
+	}, [openedProviderId]);
 
 	const usesOAuth = (provider: Provider) =>
 		getProviderAuthKind(provider) === "oauth";
 
 	const runOAuthProviderLogin = async (id: string) => {
 		setOauthSigningProviderId(id);
+		setSaveError(null);
 		try {
 			const result = await runProviderOAuthLogin(id);
 			setProvidersWithCache((prev) =>
@@ -498,29 +476,45 @@ export function SettingsView({
 			// arrive late and overwrite the just-connected state, and its own
 			// response also covers any provider saved moments earlier.
 			void resyncProviderCatalog();
-			setSelectedProviderId(id);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
-			window.alert(`Failed to sign in to ${id}: ${message}`);
+			setSaveError({
+				providerId: id,
+				message:
+					"Nimble could not sign you in. Try again and finish signing in in your browser.",
+				reason: message,
+			});
 		} finally {
 			setOauthSigningProviderId(null);
 		}
 	};
 
 	const openProviderDetail = (id: string) => {
+		setSaveError(null);
 		onNavigateSection("Providers");
 		setSelectedProviderId(id);
 	};
 
+	// Models load only once a service's page is open.
 	useEffect(() => {
-		if (!effectiveSelectedProviderId) {
+		if (!openedProviderId) {
 			return;
 		}
 		const timeoutId = window.setTimeout(() => {
-			void loadProviderModels(effectiveSelectedProviderId);
+			void loadProviderModels(openedProviderId);
 		}, 0);
 		return () => window.clearTimeout(timeoutId);
-	}, [loadProviderModels, effectiveSelectedProviderId]);
+	}, [loadProviderModels, openedProviderId]);
+
+	// Ollama and LM Studio are set up on their own page.
+	const openServiceFromList = (id: string) => {
+		if (!isLocalRuntime(id)) {
+			openProviderDetail(id);
+			return;
+		}
+		window.localStorage.setItem(RUNTIME_STORAGE_KEY, id);
+		onNavigateSection("Local Models");
+	};
 
 	const backToProviderList = () => {
 		onNavigateSection("Providers");
@@ -566,16 +560,16 @@ export function SettingsView({
 		>
 			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
 				<DialogHeader>
-					<DialogTitle>Add Provider</DialogTitle>
+					<DialogTitle>Add another service</DialogTitle>
 					<DialogDescription>
-						Add an OpenAI-compatible provider and choose its available models.
+						For services that work like OpenAI. You will need its web address
+						and a key.
 					</DialogDescription>
 				</DialogHeader>
 				<AddProviderContent
 					existingProviderIds={providers.map((provider) => provider.id)}
 					onBack={() => setAddingProvider(false)}
 					onSave={saveNewProvider}
-					variant="dialog"
 				/>
 			</DialogContent>
 		</Dialog>
@@ -583,56 +577,43 @@ export function SettingsView({
 
 	const providerContent = providersLoading ? (
 		<div className="flex h-full items-center justify-center">
-			<p className="text-sm text-muted-foreground">Loading providers...</p>
+			<p className="text-sm text-muted-foreground">Loading services...</p>
 		</div>
 	) : providerCatalogError ? (
 		<div className="flex h-full items-center justify-center">
 			<p className="max-w-xl px-4 text-center text-sm text-destructive">
-				Failed to load providers: {providerCatalogError}
+				Nimble could not load the services. Restart Nimble and try again. (
+				{providerCatalogError})
 			</p>
 		</div>
 	) : selectedProvider ? (
-		<div className="grid h-full grid-cols-[minmax(24rem,0.95fr)_minmax(28rem,1.05fr)] overflow-hidden max-[1100px]:grid-cols-1 max-[1100px]:grid-rows-[minmax(0,0.9fr)_minmax(0,1fr)]">
-			{/* min-h-0/min-w-0: grid items default to min-size auto, which lets
-			    the pane grow past its track and leaves the inner ScrollArea with
-			    nothing to scroll. */}
-			<div className="min-h-0 min-w-0 overflow-hidden">
-				<ProviderListContent
-					onAddProvider={openAddProvider}
-					onConfigure={openProviderDetail}
-					providers={visibleProviders}
-					selectedProviderId={selectedProvider.id}
-					variant="panel"
-				/>
-			</div>
-			<aside className="min-h-0 min-w-0 overflow-hidden border-l bg-background max-[1100px]:border-l-0 max-[1100px]:border-t">
-				<ProviderDetailContent
-					key={`${selectedProvider.id}:${detailResetToken}`}
-					modelsError={modelsErrorByProvider[selectedProvider.id] ?? null}
-					modelsLoading={modelsLoadingByProvider[selectedProvider.id] ?? false}
-					oauthLoginPending={oauthSigningProviderId === selectedProvider.id}
-					onBack={backToProviderList}
-					onConnect={() => connectProvider(selectedProvider.id)}
-					onDisconnect={() => void disconnectProvider(selectedProvider.id)}
-					onLoadModels={() => void loadProviderModels(selectedProvider.id)}
-					onUpdateModels={(models) =>
-						void updateProviderModels(selectedProvider.id, models)
-					}
-					onOAuthLogin={
-						usesOAuth(selectedProvider)
-							? () => void runOAuthProviderLogin(selectedProvider.id)
-							: undefined
-					}
-					onUpdate={(updates) => updateProvider(selectedProvider.id, updates)}
-					provider={selectedProvider}
-					variant="panel"
-				/>
-			</aside>
-		</div>
+		<ProviderDetailContent
+			key={`${selectedProvider.id}:${detailResetToken}`}
+			modelsError={modelsErrorByProvider[selectedProvider.id] ?? null}
+			modelsLoading={modelsLoadingByProvider[selectedProvider.id] ?? false}
+			oauthLoginPending={oauthSigningProviderId === selectedProvider.id}
+			onBack={backToProviderList}
+			onConnect={() => connectProvider(selectedProvider.id)}
+			onDisconnect={() => void disconnectProvider(selectedProvider.id)}
+			onLoadModels={() => void loadProviderModels(selectedProvider.id)}
+			onUpdateModels={(models) =>
+				void updateProviderModels(selectedProvider.id, models)
+			}
+			onOAuthLogin={
+				usesOAuth(selectedProvider)
+					? () => void runOAuthProviderLogin(selectedProvider.id)
+					: undefined
+			}
+			onUpdate={(updates) => updateProvider(selectedProvider.id, updates)}
+			provider={selectedProvider}
+			saveError={
+				saveError?.providerId === selectedProvider.id ? saveError : null
+			}
+		/>
 	) : (
 		<ProviderListContent
 			onAddProvider={openAddProvider}
-			onConfigure={openProviderDetail}
+			onConfigure={openServiceFromList}
 			providers={visibleProviders}
 		/>
 	);
@@ -644,7 +625,7 @@ export function SettingsView({
 				{addProviderDialog}
 			</>
 		) : activeNav === "Local Models" ? (
-			<LocalModelsContent />
+			<LocalModelsContent onOpenService={openProviderDetail} />
 		) : activeNav === "Voice" ? (
 			<VoiceInputContent
 				onOpenModelProviders={() => onNavigateSection("Providers")}
@@ -686,329 +667,10 @@ export function SettingsView({
 		);
 
 	return (
-		<div className="cline-settings-content h-full overflow-hidden bg-background">
-			<div className="h-full min-h-0 overflow-hidden">{content}</div>
+		<div className="cline-settings-content h-full overflow-hidden">
+			<div className="h-full min-h-0 overflow-hidden" ref={contentRef}>
+				{content}
+			</div>
 		</div>
-	);
-}
-
-function GeneralSettingsContent() {
-	const [fontSize, setFontSize] = useState(() => {
-		if (typeof window === "undefined") return DEFAULT_APP_FONT_SIZE;
-		return readStoredAppFontSize();
-	});
-	const [appIcon, setAppIcon] = useState<AppIconId>(() => {
-		if (typeof window === "undefined") return DEFAULT_APP_ICON;
-		return readStoredAppIcon();
-	});
-	const [appIconLocation, setAppIconLocation] = useState<
-		"Dock" | "Taskbar" | "desktop"
-	>("desktop");
-	const [appIconError, setAppIconError] = useState<string | null>(null);
-	const appIconRequestRef = useRef(0);
-	const [telemetryOptOut, setTelemetryOptOut] = useState(false);
-	const [telemetryLoading, setTelemetryLoading] = useState(true);
-	const [telemetrySaving, setTelemetrySaving] = useState(false);
-	const [telemetryError, setTelemetryError] = useState<string | null>(null);
-	const [autoUpdateEnabled, setAutoUpdateEnabled] = useState(true);
-	const [autoUpdateLoading, setAutoUpdateLoading] = useState(true);
-	const [autoUpdateSaving, setAutoUpdateSaving] = useState(false);
-	const [autoUpdateError, setAutoUpdateError] = useState<string | null>(null);
-
-	useEffect(() => setAppIconLocation(appIconSurface(navigator.userAgent)), []);
-	useEffect(() => subscribeToAppFontSize(setFontSize), []);
-
-	const loadGlobalSettings = useCallback(async () => {
-		setTelemetryLoading(true);
-		setTelemetryError(null);
-		setAutoUpdateLoading(true);
-		setAutoUpdateError(null);
-		try {
-			const settings = await desktopClient.invoke<GlobalSettingsResponse>(
-				"get_global_settings",
-			);
-			setTelemetryOptOut(settings.telemetryOptOut);
-			setAutoUpdateEnabled(settings.autoUpdateEnabled);
-		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
-			setTelemetryError(message);
-			setAutoUpdateError(message);
-		} finally {
-			setTelemetryLoading(false);
-			setAutoUpdateLoading(false);
-		}
-	}, []);
-
-	useEffect(() => {
-		const timeoutId = window.setTimeout(() => {
-			void loadGlobalSettings();
-		}, 0);
-		return () => window.clearTimeout(timeoutId);
-	}, [loadGlobalSettings]);
-
-	const updateTelemetryOptOut = async (nextValue: boolean) => {
-		const previousValue = telemetryOptOut;
-		setTelemetryOptOut(nextValue);
-		setTelemetrySaving(true);
-		setTelemetryError(null);
-		try {
-			const settings = await desktopClient.invoke<GlobalSettingsResponse>(
-				"set_telemetry_opt_out",
-				{ telemetry_opt_out: nextValue },
-			);
-			setTelemetryOptOut(settings.telemetryOptOut);
-		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
-			setTelemetryOptOut(previousValue);
-			setTelemetryError(message);
-		} finally {
-			setTelemetrySaving(false);
-		}
-	};
-
-	const updateAutoUpdateEnabled = async (nextValue: boolean) => {
-		const previousValue = autoUpdateEnabled;
-		setAutoUpdateEnabled(nextValue);
-		setAutoUpdateSaving(true);
-		setAutoUpdateError(null);
-		try {
-			const settings = await desktopClient.invoke<GlobalSettingsResponse>(
-				"set_auto_update_enabled",
-				{ auto_update_enabled: nextValue },
-			);
-			setAutoUpdateEnabled(settings.autoUpdateEnabled);
-		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
-			setAutoUpdateEnabled(previousValue);
-			setAutoUpdateError(message);
-		} finally {
-			setAutoUpdateSaving(false);
-		}
-	};
-
-	const updateFontSizePreference = (nextFontSize: number) => {
-		if (isAppFontSize(nextFontSize)) {
-			setFontSize(setStoredAppFontSize(nextFontSize));
-		}
-	};
-
-	const updateFontSize = ([nextFontSize]: number[]) => {
-		updateFontSizePreference(nextFontSize);
-	};
-
-	const updateAppIcon = async (nextIcon: AppIconId) => {
-		const requestId = ++appIconRequestRef.current;
-		const previousIcon = appIcon;
-		setAppIcon(nextIcon);
-		setAppIconError(null);
-		try {
-			await setStoredAppIcon(nextIcon);
-		} catch (error) {
-			// A newer selection supersedes this request; rolling back now
-			// would clobber it.
-			if (appIconRequestRef.current !== requestId) {
-				return;
-			}
-			setAppIcon(previousIcon);
-			setAppIconError(error instanceof Error ? error.message : String(error));
-		}
-	};
-
-	// resetOnboarding dispatches ONBOARDING_RESET_EVENT, which the app shell
-	// listens for to re-enter the first-run flow immediately.
-	const replayOnboarding = () => {
-		resetOnboarding();
-	};
-
-	return (
-		<PageFrame>
-			<PageHeader
-				description="Choose how Nimble looks, tells you things and works."
-				title="Settings"
-			/>
-			<section className="max-w-344">
-				<NotificationSettings />
-				<div className="flex items-center justify-between gap-5 border-b py-4 max-[720px]:flex-col max-[720px]:items-stretch">
-					<div className="flex flex-col gap-1">
-						<p className="text-base font-semibold text-foreground">Font size</p>
-						<p className="text-sm text-muted-foreground">
-							Adjust the size of text and interface elements throughout the app.
-						</p>
-					</div>
-					<div className="flex w-64 shrink-0 items-center gap-3 max-[720px]:w-full">
-						<Button
-							aria-label="Decrease font size"
-							className="size-7"
-							disabled={fontSize === MIN_APP_FONT_SIZE}
-							onClick={() => updateFontSizePreference(fontSize - 1)}
-							size="icon"
-							type="button"
-							variant="outline"
-						>
-							<Minus />
-						</Button>
-						<Slider
-							aria-label="Font size"
-							aria-valuetext={`${fontSize} pixels`}
-							max={MAX_APP_FONT_SIZE}
-							min={MIN_APP_FONT_SIZE}
-							onValueChange={updateFontSize}
-							step={1}
-							value={[fontSize]}
-						/>
-						<Button
-							aria-label="Increase font size"
-							className="size-7"
-							disabled={fontSize === MAX_APP_FONT_SIZE}
-							onClick={() => updateFontSizePreference(fontSize + 1)}
-							size="icon"
-							type="button"
-							variant="outline"
-						>
-							<Plus />
-						</Button>
-						<output
-							aria-label="Selected font size"
-							className="w-10 shrink-0 text-right font-mono text-sm tabular-nums text-foreground"
-						>
-							{fontSize}px
-						</output>
-					</div>
-				</div>
-				<div className="flex flex-col gap-2 border-b py-4">
-					<div className="flex flex-col gap-1">
-						<p className="text-base font-semibold text-foreground">Theme</p>
-						<p className="text-sm text-muted-foreground">
-							Pick Nimble's colour theme. It sets the backdrop and accents
-							together.
-						</p>
-					</div>
-					<NimbleThemeCard />
-				</div>
-				<div className="flex items-center justify-between gap-5 border-b py-4 max-[720px]:flex-col max-[720px]:items-stretch">
-					<div className="flex flex-col gap-1">
-						<p className="text-base font-semibold text-foreground">
-							Move the background gently
-						</p>
-						<p className="text-sm text-muted-foreground">
-							Let the coloured lights behind Nimble drift very slowly. Off
-							automatically if your computer asks for reduced motion.
-						</p>
-					</div>
-					<NimbleAmbientSwitch />
-				</div>
-				<div className="flex items-center justify-between gap-5 border-b py-4 max-[720px]:flex-col max-[720px]:items-stretch">
-					<div className="flex flex-col gap-1">
-						<p className="text-base font-semibold text-foreground">App icon</p>
-						<p className="text-sm text-muted-foreground">
-							Pick the icon Nimble shows in the {appIconLocation}.
-						</p>
-						{appIconError ? (
-							<p className="mt-2 text-xs text-destructive" role="alert">
-								Failed to change app icon: {appIconError}
-							</p>
-						) : null}
-					</div>
-					<div className="flex shrink-0 items-start gap-2.5">
-						{APP_ICONS.map((icon) => (
-							<button
-								aria-label={icon.label}
-								aria-pressed={appIcon === icon.id}
-								className="group flex flex-col items-center gap-2"
-								key={icon.id}
-								onClick={() => void updateAppIcon(icon.id)}
-								type="button"
-							>
-								<img
-									alt=""
-									className={cn(
-										"size-14 rounded-2xl transition-transform group-hover:scale-105",
-										appIcon === icon.id &&
-											"ring-2 ring-ring ring-offset-2 ring-offset-background",
-									)}
-									draggable={false}
-									height={112}
-									src={appIconAssetPath(icon.id)}
-									width={112}
-								/>
-								<span
-									className={cn(
-										"text-xs",
-										appIcon === icon.id
-											? "font-medium text-foreground"
-											: "text-muted-foreground",
-									)}
-								>
-									{icon.label}
-								</span>
-							</button>
-						))}
-					</div>
-				</div>
-				<div className="flex py-4 items-center justify-between gap-5 border-b max-[720px]:flex-col max-[720px]:items-stretch max-[720px]:py-4">
-					<div className="flex flex-col gap-1">
-						<p className="text-base font-semibold text-foreground">
-							Keep the terminal command up to date
-						</p>
-						<p className="text-sm text-muted-foreground">
-							Only matters if you also use the cline command in a terminal. The
-							app itself updates separately.
-						</p>
-						{autoUpdateError ? (
-							<p className="mt-2 text-xs text-destructive" role="alert">
-								Could not save this setting: {autoUpdateError}
-							</p>
-						) : null}
-					</div>
-					<Switch
-						aria-label="Keep the terminal command up to date"
-						checked={autoUpdateEnabled}
-						disabled={autoUpdateLoading || autoUpdateSaving}
-						onCheckedChange={(checked) => void updateAutoUpdateEnabled(checked)}
-					/>
-				</div>
-				<div className="flex py-4 items-center justify-between gap-5 border-b max-[720px]:flex-col max-[720px]:items-stretch max-[720px]:py-4">
-					<div className="flex flex-col gap-1">
-						<p className="text-base font-semibold text-foreground">Telemetry</p>
-						<p className="text-sm text-muted-foreground">
-							Enable error and usage reports to help improve Nimble.
-						</p>
-						{telemetryError ? (
-							<p className="mt-2 text-xs text-destructive" role="alert">
-								Failed to update telemetry setting: {telemetryError}
-							</p>
-						) : null}
-					</div>
-					<Switch
-						aria-label="Telemetry"
-						checked={!telemetryOptOut}
-						disabled={telemetryLoading || telemetrySaving}
-						onCheckedChange={(checked) => void updateTelemetryOptOut(!checked)}
-					/>
-				</div>
-				<div className="flex py-4 items-center justify-between gap-5 border-b max-[720px]:flex-col max-[720px]:items-stretch max-[720px]:py-4">
-					<div className="flex flex-col gap-1">
-						<p className="text-base font-semibold text-foreground">
-							New user experience
-						</p>
-						<p className="text-sm text-muted-foreground">
-							Replay the first-run experience new users see when they open
-							Nimble for the first time.
-						</p>
-					</div>
-					<Button
-						className="w-24 shrink-0"
-						onClick={replayOnboarding}
-						size="sm"
-						type="button"
-						variant="outline"
-					>
-						<RotateCcw className="size-3" />
-						Replay
-					</Button>
-				</div>
-				<HubPanel />
-			</section>
-		</PageFrame>
 	);
 }

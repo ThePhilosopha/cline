@@ -11,12 +11,9 @@ export type MarketplaceTypeMeta = {
 	icon: LucideIcon;
 	/** One-line answer to "what is this and what does adding it involve". */
 	blurb: string;
-	/** Tailwind tint classes so each type reads the same everywhere. */
-	text: string;
-	bg: string;
 };
 
-/** The type's glyph on its tint; every row gets one so rows look alike. */
+/** The type's glyph on a neutral tile; every row gets one so rows look alike. */
 export function MarketplaceTypeGlyph({
 	meta,
 	className,
@@ -28,9 +25,7 @@ export function MarketplaceTypeGlyph({
 	return (
 		<span
 			className={cn(
-				"flex shrink-0 items-center justify-center rounded-md",
-				meta.bg,
-				meta.text,
+				"flex shrink-0 items-center justify-center rounded-md bg-surface-hover text-muted-foreground",
 				className,
 			)}
 		>
@@ -44,9 +39,7 @@ export function MarketplaceTypePill({ meta }: { meta: MarketplaceTypeMeta }) {
 	return (
 		<span
 			className={cn(
-				"inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium",
-				meta.bg,
-				meta.text,
+				"inline-flex shrink-0 items-center gap-1 rounded-md bg-surface-hover px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground",
 			)}
 		>
 			<Icon className="size-3" />
@@ -95,7 +88,11 @@ export function MarketplaceListRow({
 						{name}
 					</span>
 					{verified ? (
-						<BadgeCheck className="size-3.5 shrink-0 text-sky-500" />
+						<BadgeCheck
+							aria-label="Verified"
+							className="size-3.5 shrink-0 text-[var(--n-accent)]"
+							role="img"
+						/>
 					) : null}
 				</span>
 				<span className="block truncate text-xs text-muted-foreground">
@@ -106,7 +103,7 @@ export function MarketplaceListRow({
 			{installed ? (
 				<Check
 					aria-label="Installed"
-					className="size-3.5 shrink-0 text-emerald-500"
+					className="size-3.5 shrink-0 text-[var(--n-ok)]"
 				/>
 			) : null}
 		</button>

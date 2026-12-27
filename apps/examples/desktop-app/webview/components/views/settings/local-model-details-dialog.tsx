@@ -199,7 +199,7 @@ export function LocalModelDetailsDialog({
 					<DialogTitle className="font-mono text-base">{model}</DialogTitle>
 					<DialogDescription>
 						The settings {LOCAL_RUNTIMES[runtime].name} runs this model with.
-						They're read-only for now.
+						They cannot be changed here.
 					</DialogDescription>
 				</DialogHeader>
 
@@ -398,8 +398,8 @@ export function LocalModelDetailsDialog({
 										>
 											Modelfile
 										</button>{" "}
-										with <code>ollama create</code>. It then shows up under
-										Downloaded models.
+										with <code>ollama create</code>. It then shows up under Your
+										models.
 									</p>
 								</Section>
 							</>

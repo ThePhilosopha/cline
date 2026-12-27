@@ -97,7 +97,6 @@ import {
 	visibleSettingsSections,
 } from "@/components/views/settings/sections";
 import { useAccount } from "@/contexts/account-context";
-import { useHasConnectedProvider } from "@/hooks/use-has-connected-provider";
 import type {
 	SessionThread,
 	UseSessionHistoryResult,
@@ -185,8 +184,9 @@ const SETTINGS_SECTION_ICONS = {
 // User-facing labels for the settings nav (see DESIGN.md §1 glossary). The
 // section ids stay as they are; only the text changes.
 const SETTINGS_SECTION_TEXT: Partial<Record<SettingsSection, string>> = {
-	"Local Models": "Local",
-	Keybindings: "Keys",
+	"Local Models": PROVIDER_SECTION_LABELS["Local Models"],
+	Providers: PROVIDER_SECTION_LABELS.Providers,
+	Keybindings: "Shortcuts",
 	Schedules: "Routines",
 	Debug: "Diagnostics",
 	Remote: "Another computer",
@@ -216,14 +216,10 @@ function SettingsSectionNavigation({
 	sections: readonly SettingsSection[];
 	onSelect: (section: SettingsSection) => void;
 }) {
-	// Voice input only works with a connected model provider, so its section
-	// stays disabled until one is set up (null = catalog still loading).
-	const hasConnectedProvider = useHasConnectedProvider();
 	const renderSectionButton = (section: SettingsSection) => {
 		const Icon = SETTINGS_SECTION_ICONS[section];
 		const label = settingsSectionLabel(section);
-		const disabled = section === "Voice" && hasConnectedProvider === false;
-		const button = (
+		return (
 			<Button
 				aria-current={activeSection === section ? "page" : undefined}
 				aria-label={label}
@@ -232,10 +228,8 @@ function SettingsSectionNavigation({
 					activeSection === section &&
 						"bg-surface-hover text-sidebar-foreground",
 					collapsed && "size-9 justify-center px-0",
-					disabled && !collapsed && "w-full",
 				)}
-				disabled={disabled}
-				key={disabled ? undefined : section}
+				key={section}
 				onClick={() => onSelect(section)}
 				title={label}
 				type="button"
@@ -245,20 +239,6 @@ function SettingsSectionNavigation({
 				{!collapsed ? <span className="truncate">{label}</span> : null}
 			</Button>
 		);
-		if (!disabled) {
-			return button;
-		}
-		// Disabled buttons swallow pointer events, so the explanation lives on
-		// a wrapping span for the native tooltip to work.
-		return (
-			<span
-				className={cn("block", collapsed && "flex w-full justify-start")}
-				key={section}
-				title="Connect an assistant to set up voice input"
-			>
-				{button}
-			</span>
-		);
 	};
 
 	const renderProvidersGroup = () => {
@@ -266,13 +246,13 @@ function SettingsSectionNavigation({
 		return (
 			<Fragment key="providers">
 				<Button
-					aria-label="Provider"
+					aria-label="Which assistant"
 					className={cn(
 						"min-w-0 justify-start",
-						open && "bg-surface-hover-lighter text-sidebar-foreground",
+						open && "font-semibold text-sidebar-foreground",
 					)}
 					onClick={() => onSelect(readProviderSectionInUse())}
-					title="Provider"
+					title="Which assistant"
 					type="button"
 					variant="sidebarItem"
 				>
@@ -1067,8 +1047,7 @@ export function AgentSidebar({
 						<Button
 							aria-label="Skills and tools"
 							className={cn(
-								customizeSectionOpen &&
-									"bg-surface-hover-lighter text-sidebar-foreground",
+								customizeSectionOpen && "font-semibold text-sidebar-foreground",
 							)}
 							onClick={() => openSettingsSection("Customize")}
 							title="Skills and tools"

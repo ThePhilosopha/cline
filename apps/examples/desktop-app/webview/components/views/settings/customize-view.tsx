@@ -128,7 +128,7 @@ export function CustomizeView({
 	}, [refreshCounts]);
 
 	return (
-		<PageFrame>
+		<PageFrame contentClassName="max-w-190">
 			<PageHeader
 				actions={
 					onOpenMarketplace ? (
@@ -139,15 +139,15 @@ export function CustomizeView({
 							variant="outline"
 						>
 							<Store className="size-4" />
-							Marketplace
+							Extensions
 						</Button>
 					) : undefined
 				}
-				description="Extend what Nimble can do and how it works. Explore the marketplace for more options."
+				description="What Nimble can do, and the extras you have added."
 				title="Skills & tools"
 			/>
 
-			<div className="mb-6 flex items-center gap-0 border-b border-border">
+			<div className="mb-6 flex flex-wrap items-center border-b border-border">
 				{tabs.map((customizeTab) => {
 					const count = counts[customizeTab.id];
 					const active = tab === customizeTab.id;
@@ -155,7 +155,7 @@ export function CustomizeView({
 						<Button
 							aria-current={active ? "page" : undefined}
 							className={cn(
-								"relative rounded-none px-4 py-2.5 text-sm font-medium transition-colors",
+								"relative rounded-none px-3 py-2.5 text-sm font-medium transition-colors",
 								active
 									? "text-foreground"
 									: "text-muted-foreground hover:text-foreground",

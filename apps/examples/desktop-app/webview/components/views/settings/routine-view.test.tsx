@@ -175,7 +175,7 @@ describe("schedule execution updates", () => {
 		await act(async () =>
 			container
 				.querySelector<HTMLButtonElement>(
-					'button[aria-label="Refresh schedules"]',
+					'button[aria-label="Refresh routines"]',
 				)
 				?.click(),
 		);
@@ -237,7 +237,7 @@ describe("schedule execution updates", () => {
 		expect(container.textContent).toContain("Overview request timed out");
 		expect(
 			container.querySelector<HTMLButtonElement>(
-				'button[aria-label="Refresh schedules"]',
+				'button[aria-label="Refresh routines"]',
 			)?.disabled,
 		).toBe(false);
 		invoke.mockResolvedValue(overview("success"));
@@ -281,7 +281,7 @@ describe("schedule execution updates", () => {
 describe("Cline provider stage", () => {
 	function providerInput() {
 		const label = Array.from(document.querySelectorAll("label")).find(
-			(element) => element.textContent === "Provider",
+			(element) => element.textContent === "Which assistant",
 		);
 		return label?.parentElement?.querySelector("input")?.value;
 	}
@@ -290,7 +290,7 @@ describe("Cline provider stage", () => {
 		await mount();
 		await act(async () =>
 			Array.from(container.querySelectorAll("button"))
-				.find((button) => button.textContent?.trim() === "New Schedule")
+				.find((button) => button.textContent?.trim() === "New routine")
 				?.click(),
 		);
 		await act(async () => vi.advanceTimersByTimeAsync(0));
@@ -328,10 +328,10 @@ describe("Cline provider stage", () => {
 		const calls = invoke.mock.calls.length;
 		await act(async () =>
 			Array.from(document.querySelectorAll("button"))
-				.find((button) => button.textContent?.trim() === "Create Schedule")
+				.find((button) => button.textContent?.trim() === "Create routine")
 				?.click(),
 		);
-		expect(document.body.textContent).toContain("Choose a provider.");
+		expect(document.body.textContent).toContain("Choose a service.");
 		expect(
 			invoke.mock.calls
 				.slice(calls)

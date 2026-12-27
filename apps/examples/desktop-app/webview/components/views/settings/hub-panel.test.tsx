@@ -59,17 +59,17 @@ it("shows clients and events, and refreshes while mounted", async () => {
 });
 it("requires confirmation before restarting and reports restart failures", async () => {
 	await act(async () => root.render(<HubPanel />));
-	await click("Restart Hub");
+	await click("Restart");
 	expect(invoke).not.toHaveBeenCalledWith("restart_hub");
-	expect(document.body.textContent).toContain("active sessions");
+	expect(document.body.textContent).toContain("Jobs in progress will stop");
 	await click("Cancel");
 	expect(invoke).not.toHaveBeenCalledWith("restart_hub");
-	await click("Restart Hub");
+	await click("Restart");
 	invoke.mockRejectedValueOnce(new Error("Shutdown refused"));
 	const dialog = document.querySelector('[role="alertdialog"]');
 	if (!dialog) throw new Error("Missing restart confirmation");
 	const confirm = [...dialog.querySelectorAll("button")].find(
-		(button) => button.textContent === "Restart Hub",
+		(button) => button.textContent === "Restart",
 	);
 	if (!confirm) throw new Error("Missing restart button");
 	await act(async () => confirm.click());

@@ -1662,7 +1662,7 @@ function App() {
 										</div>
 									) : null}
 									{view === "settings" ? (
-										<div className="absolute inset-0 z-30 bg-background text-foreground">
+										<div className="absolute inset-0 z-30 text-foreground">
 											<SettingsView
 												onExportDiagnostics={() =>
 													setExportDiagnosticsOpen(true)
