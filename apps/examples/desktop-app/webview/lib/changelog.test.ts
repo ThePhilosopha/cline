@@ -1,6 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { parseChangelog, releaseUrl } from "./changelog";
+import { ISSUES_URL, parseChangelog, releaseUrl } from "./changelog";
+
+describe("ISSUES_URL", () => {
+	it("sends problem reports to Nimble, not to Cline", () => {
+		expect(ISSUES_URL).toBe(
+			"https://github.com/ThePhilosopha/cline/issues/new",
+		);
+	});
+});
 
 describe("parseChangelog", () => {
 	it("splits versions and bullets, folding continuation lines", () => {

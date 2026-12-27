@@ -23,7 +23,8 @@ export function releaseUrl(version: string): string {
 }
 
 export const CHANGELOG_URL_ON_GITHUB = `${REPO_URL}/blob/main/apps/examples/desktop-app/CHANGELOG.md`;
-export const ISSUES_URL = `${REPO_URL}/issues/new/choose`;
+/** Problem reports go to Nimble's own page, not to Cline. */
+export const ISSUES_URL = "https://github.com/ThePhilosopha/cline/issues/new";
 
 /**
  * Parses CHANGELOG.md: `## X.Y.Z` headings with `- ` bullets below. Wrapped or
