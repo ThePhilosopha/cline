@@ -6,6 +6,7 @@ const {
 	mkdirSync,
 	openSync,
 	rememberRecoverableLocalHubUrl,
+	rememberLocalHubAuthToken,
 	verifyHubConnection,
 	queryHubSessionActivity,
 	requestHubDrain,
@@ -31,6 +32,7 @@ const {
 	mkdirSync: vi.fn(),
 	openSync: vi.fn(() => 17),
 	rememberRecoverableLocalHubUrl: vi.fn((url: string) => url),
+	rememberLocalHubAuthToken: vi.fn(),
 	verifyHubConnection: vi.fn(),
 	// Idle by default, so existing replacement cases are unaffected.
 	queryHubSessionActivity: vi.fn(
@@ -155,6 +157,7 @@ vi.mock("@cline/shared", () => ({
 
 vi.mock("../client", () => ({
 	queryHubSessionActivity,
+	rememberLocalHubAuthToken,
 	rememberRecoverableLocalHubUrl,
 	requestHubDrain,
 	requestHubShutdown,
@@ -792,6 +795,29 @@ describe("ensureDetachedHubServer", () => {
 		expect(writeHubDiscovery).toHaveBeenCalled();
 		expect(spawn).not.toHaveBeenCalled();
 		expect(beforeSpawn).not.toHaveBeenCalled();
+	});
+
+	it("records the auth token for a pinned endpoint without marking it recoverable", async () => {
+		readHubDiscovery.mockResolvedValue({
+			url: "ws://127.0.0.1:29417/hub",
+			authToken: "pinned-token",
+			pid: 4242,
+		});
+		probeHubServer.mockResolvedValue({
+			url: "ws://127.0.0.1:29417/hub",
+			protocolVersion: "v1",
+			buildId: "current-build",
+		});
+		verifyHubConnection.mockResolvedValue(true);
+
+		const { ensureDetachedHubServer } = await import(".");
+		await ensureDetachedHubServer("/workspace", { port: 29417 });
+
+		expect(rememberLocalHubAuthToken).toHaveBeenCalledWith(
+			"ws://127.0.0.1:29417/hub",
+			"pinned-token",
+		);
+		expect(rememberRecoverableLocalHubUrl).not.toHaveBeenCalled();
 	});
 
 	it("uses matching discovery pid and token when retiring an incompatible expected-url hub", async () => {

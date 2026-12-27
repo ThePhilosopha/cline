@@ -19,6 +19,7 @@ import {
 } from "@cline/shared";
 import {
 	queryHubSessionActivity,
+	rememberLocalHubAuthToken,
 	rememberRecoverableLocalHubUrl,
 	requestHubDrain,
 	requestHubShutdown,
@@ -599,7 +600,11 @@ async function ensureDetachedHubServerLocked(
 	const rememberIfManaged = (
 		result: DetachedHubResolution,
 	): DetachedHubResolution => {
-		if (!hasExplicitEndpoint) {
+		// A pinned endpoint is never auto-recovered, but this process still
+		// needs the token to open further connections to it.
+		if (hasExplicitEndpoint) {
+			rememberLocalHubAuthToken(result.url, result.authToken);
+		} else {
 			rememberRecoverableLocalHubUrl(result.url, result.authToken);
 		}
 		return result;

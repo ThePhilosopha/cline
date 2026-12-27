@@ -338,6 +338,17 @@ function isRecoverableLocalHubUrl(url: string): boolean {
 	return !!key && RECOVERABLE_LOCAL_HUB_URLS.has(key);
 }
 
+/** Lets later clients of this process authenticate to a local hub by URL. */
+export function rememberLocalHubAuthToken(
+	url: string,
+	authToken?: string,
+): void {
+	const key = localHubUrlKey(url);
+	if (key && authToken?.trim()) {
+		LOCAL_HUB_AUTH_TOKENS.set(key, authToken);
+	}
+}
+
 export function rememberRecoverableLocalHubUrl(
 	url: string,
 	authToken?: string,
@@ -345,9 +356,7 @@ export function rememberRecoverableLocalHubUrl(
 	const key = localHubUrlKey(url);
 	if (key) {
 		RECOVERABLE_LOCAL_HUB_URLS.add(key);
-		if (authToken?.trim()) {
-			LOCAL_HUB_AUTH_TOKENS.set(key, authToken);
-		}
+		rememberLocalHubAuthToken(url, authToken);
 	}
 	return url;
 }
