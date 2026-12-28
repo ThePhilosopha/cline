@@ -49,7 +49,7 @@ it("offers Retry and diagnostics export when the Hub fails", async () => {
 		root.render(
 			<HubStartupScreen
 				transport="connected"
-				hub={{ state: "failed", error: "Cline couldn't start its Hub." }}
+				hub={{ state: "failed", error: "Nimble couldn't start its Hub." }}
 			/>,
 		),
 	);
